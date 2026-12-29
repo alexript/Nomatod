@@ -485,6 +485,7 @@ mod tests {
                     },
                 },
                 rewards: Vec::new(),
+                interactives: Vec::new(),
             }],
             localizations: vec![crate::content::Localization {
                 language: "en".to_owned(),

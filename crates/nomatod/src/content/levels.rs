@@ -14,6 +14,8 @@ pub struct Level {
     pub geometry: Vec<CollisionPolygon>,
     pub spawns: Vec<EnemySpawn>,
     pub extraction: TriggerZone,
+    #[serde(default)]
+    pub interactives: Vec<InteractiveObject>,
     pub rewards: Vec<Id>,
 }
 
@@ -61,4 +63,22 @@ pub enum SpawnTrigger {
 #[serde(deny_unknown_fields)]
 pub struct TriggerZone {
     pub bounds: Rect,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InteractiveObject {
+    pub id: Id,
+    pub zone: TriggerZone,
+    pub kind: InteractiveKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum InteractiveKind {
+    Trigger { message: TextKey, targets: Vec<Id> },
+    Pickup { artifact_id: Id },
+    Door { initially_open: bool },
+    Checkpoint { spawn: Vec2 },
+    BossZone { boss_id: Id },
 }

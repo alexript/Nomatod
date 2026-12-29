@@ -314,6 +314,61 @@ impl Validator {
                 &level.extraction.bounds,
                 &format!("{path}.extraction.bounds"),
             );
+            let mut interactive_ids = BTreeMap::new();
+            let mut trigger_targets = Vec::new();
+            for (interactive_index, interactive) in level.interactives.iter().enumerate() {
+                let interactive_path = format!("{path}.interactives[{interactive_index}]");
+                self.id(&interactive.id, &format!("{interactive_path}.id"));
+                if interactive.id.0 == "extraction" {
+                    self.error(format!("{interactive_path}.id"), "reserved id `extraction`");
+                }
+                if interactive_ids
+                    .insert(&interactive.id, &interactive.kind)
+                    .is_some()
+                {
+                    self.error(format!("{interactive_path}.id"), "duplicate interactive id");
+                }
+                self.rect(
+                    &interactive.zone.bounds,
+                    &format!("{interactive_path}.zone.bounds"),
+                );
+                match &interactive.kind {
+                    super::InteractiveKind::Trigger { targets, .. } => {
+                        for target in targets {
+                            trigger_targets.push((target, interactive_path.clone()));
+                        }
+                    }
+                    super::InteractiveKind::Pickup { artifact_id } => self.reference(
+                        artifact_id,
+                        &indexes.artifacts,
+                        &format!("{interactive_path}.kind.artifact_id"),
+                        "artifact",
+                    ),
+                    super::InteractiveKind::Checkpoint { spawn } => {
+                        self.vec2(spawn, &format!("{interactive_path}.kind.spawn"));
+                    }
+                    super::InteractiveKind::BossZone { boss_id } => self.reference(
+                        boss_id,
+                        &indexes.enemies,
+                        &format!("{interactive_path}.kind.boss_id"),
+                        "enemy",
+                    ),
+                    super::InteractiveKind::Door { .. } => {}
+                }
+            }
+            for (target, interactive_path) in trigger_targets {
+                match interactive_ids.get(target) {
+                    Some(super::InteractiveKind::Door { .. }) => {}
+                    Some(_) => self.error(
+                        format!("{interactive_path}.kind.targets"),
+                        format!("target `{}` is not a door", target.0),
+                    ),
+                    None => self.error(
+                        format!("{interactive_path}.kind.targets"),
+                        format!("unknown interactive target `{}`", target.0),
+                    ),
+                }
+            }
             for (geometry_index, polygon) in level.geometry.iter().enumerate() {
                 if polygon.points.len() < 3 {
                     self.error(

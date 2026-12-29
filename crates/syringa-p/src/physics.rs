@@ -98,6 +98,7 @@ pub struct MovementResult {
 #[derive(Debug, Clone, Default)]
 pub struct CollisionWorld {
     solids: Vec<Aabb>,
+    disabled_solids: BTreeSet<ColliderId>,
     hazards: Vec<Aabb>,
 }
 
@@ -135,15 +136,35 @@ impl CollisionWorld {
         }
     }
 
+    pub fn set_solid_enabled(&mut self, id: ColliderId, enabled: bool) -> bool {
+        if id.0 >= self.solids.len() {
+            return false;
+        }
+        if enabled {
+            self.disabled_solids.remove(&id);
+        } else {
+            self.disabled_solids.insert(id);
+        }
+        true
+    }
+
+    pub fn solid_enabled(&self, id: ColliderId) -> bool {
+        id.0 < self.solids.len() && !self.disabled_solids.contains(&id)
+    }
+
     pub fn sweep_solids(&self, body: Aabb, delta: Vec2) -> Option<(ColliderId, SweepHit)> {
         self.earliest_solid(body, delta)
     }
 
     pub fn support(&self, body: Aabb, epsilon: f32) -> Option<ColliderId> {
         self.solids.iter().enumerate().find_map(|(index, solid)| {
+            let id = ColliderId(index);
+            if self.disabled_solids.contains(&id) {
+                return None;
+            }
             let horizontal_overlap = body.min.x < solid.max.x && body.max.x > solid.min.x;
             if horizontal_overlap && (body.min.y - solid.max.y).abs() <= epsilon {
-                Some(ColliderId(index))
+                Some(id)
             } else {
                 None
             }
@@ -208,6 +229,9 @@ impl CollisionWorld {
     fn earliest_solid(&self, body: Aabb, delta: Vec2) -> Option<(ColliderId, SweepHit)> {
         let mut earliest: Option<(ColliderId, SweepHit)> = None;
         for (index, solid) in self.solids.iter().enumerate() {
+            if self.disabled_solids.contains(&ColliderId(index)) {
+                continue;
+            }
             if let Some(hit) = sweep_aabb(body, delta, *solid) {
                 if earliest
                     .as_ref()
@@ -354,6 +378,18 @@ mod tests {
         let result = world.move_body(unit(), Vec2::new(20.0, 0.0));
         assert!(result.hazards.is_empty());
         assert_eq!(result.body.min.x, 2.0);
+    }
+
+    #[test]
+    fn disabled_solid_stops_blocking_sweeps_and_support_until_reenabled() {
+        let mut world = CollisionWorld::new();
+        let wall = world.add_solid(Aabb::new(Vec2::new(2.0, 0.0), Vec2::new(3.0, 3.0)));
+        assert!(world.set_solid_enabled(wall, false));
+        assert!(!world.solid_enabled(wall));
+        assert_eq!(world.move_body(unit(), Vec2::new(5.0, 0.0)).body.min.x, 5.0);
+        assert!(world.set_solid_enabled(wall, true));
+        assert_eq!(world.move_body(unit(), Vec2::new(5.0, 0.0)).body.min.x, 1.0);
+        assert!(!world.set_solid_enabled(ColliderId(99), false));
     }
 
     #[test]
