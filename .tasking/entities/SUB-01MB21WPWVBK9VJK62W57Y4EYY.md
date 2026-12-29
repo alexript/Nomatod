@@ -7,9 +7,10 @@ priority: 20
 parent: TSK-01MB1KNEKC7RXR3WJPF623NC62
 depends_on:
     - SUB-01MB21WPWVBK9VJK62W291MC98
+result: Добавлен реальный --effects-smoke, коммит 2637c31. Единый wgpu-сценарий создаёт Shot/Explosion/Hit и continuous Ambient, меняет intensity/reduced_motion/light direction во время работы, заполняет world/UI до точных лимитов 512/128 с dropped observations, проверяет finite mesh и динамические тени движущегося тела. Full filters → reduced filters → bypass → filters выполняются в runtime; Telegraph emits все 16 частиц и рендерится при intensity=0 и reduced glow. Resize подтверждён событием, 90+ кадров после него представлены; общий frame cap предотвращает зависание. Smoke успешно завершён, cargo fmt/clippy -D warnings/test workspace прошли (156 тестов).
 created_at: 2026-12-29T23:24:13.5956681Z
-updated_at: 2026-12-29T23:24:13.5956681Z
-completed_at: null
+updated_at: 2026-12-29T23:44:27.3344826Z
+completed_at: 2026-12-29T23:44:27.3344826Z
 reopened_at: null
 deleted_at: null
 ---
