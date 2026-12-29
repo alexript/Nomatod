@@ -5,8 +5,11 @@ kind: task
 title: Реализовать единый ввод с клавиатуры и геймпада
 priority: 10
 parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
+depends_on:
+    - TSK-01MB1KNCWMF262RQNHW0M2S52M
+    - TSK-01MB1KND7H441HQN6FCDP0BSR9
 created_at: 2026-12-29T19:17:09.6394139Z
-updated_at: 2026-12-29T19:17:09.6394139Z
+updated_at: 2026-12-29T19:23:53.143507Z
 completed_at: null
 reopened_at: null
 deleted_at: null
