@@ -667,17 +667,21 @@ impl Validator {
         let bytes = id.0.as_bytes();
         let valid = !bytes.is_empty()
             && bytes.len() <= 64
-            && bytes[0].is_ascii_lowercase()
-            && bytes
-                .iter()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_')
-            && bytes.last() != Some(&b'_')
-            && !id.0.contains("__");
+            && id.0.split('.').all(|segment| {
+                let bytes = segment.as_bytes();
+                !bytes.is_empty()
+                    && bytes[0].is_ascii_lowercase()
+                    && bytes.iter().all(|byte| {
+                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_'
+                    })
+                    && bytes.last() != Some(&b'_')
+                    && !segment.contains("__")
+            });
         if !valid {
             self.error(
                 path,
                 format!(
-                    "invalid id `{}`; expected lowercase snake_case ASCII, 1..=64 bytes",
+                    "invalid id `{}`; expected dot-separated lowercase snake_case ASCII segments, 1..=64 bytes",
                     id.0
                 ),
             );
