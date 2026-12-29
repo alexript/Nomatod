@@ -3,6 +3,7 @@ pub mod character_animation;
 pub mod combat;
 pub mod content;
 pub mod controls;
+pub mod enemy_actor;
 pub mod enemy_ai;
 pub mod health;
 pub mod localization;
