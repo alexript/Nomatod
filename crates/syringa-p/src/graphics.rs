@@ -1,3 +1,4 @@
+pub mod camera;
 pub mod effects;
 pub mod layers;
 mod postprocess;
