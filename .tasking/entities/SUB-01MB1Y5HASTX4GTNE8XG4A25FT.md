@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KYANK394BC8DGQX1DJC9S
 depends_on:
     - SUB-01MB1Y5HASTX4GTNE8XEDH1P29
+result: 'Добавлен Sequencer с sample-accurate integer tick offsets, FmSynth scheduling, ProgramChange/NoteOn/NoteOff/Marker/End, loops и switch_at_loop. Два Score slots и fixed [32] track indices позволяют подготовить переход без allocations/drop в render; active notes/programs имеют fixed [256]. Добавлены compiled::relay (2 tracks) и tundra (1 track) как Rust Note instructions. Добавлены 3 unit-теста: exact 6000/96000 sample offsets, два loops без drift, смена tempo 120→140 и loop 96000/72000 на границе. --sequencer-smoke прошёл: compiled tracks, two loops, exact transition, no drift. Всего 94 unit-теста, Clippy/fmt зелёные.'
 created_at: 2026-12-29T22:19:08.5057281Z
-updated_at: 2026-12-29T22:19:08.5057281Z
-completed_at: null
+updated_at: 2026-12-29T22:27:00.3285045Z
+completed_at: 2026-12-29T22:27:00.3285045Z
 reopened_at: null
 deleted_at: null
 ---
