@@ -10,6 +10,7 @@ use winit::event::WindowEvent as WinitWindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
+use crate::graphics::vector::{Camera2, Scene, VectorPoint};
 use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer};
 use crate::input::{Input, InputSnapshot};
 use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
@@ -85,6 +86,54 @@ pub enum WindowAction {
     FocusWindow,
 }
 
+pub struct Frame {
+    scene: Scene,
+}
+
+impl Frame {
+    fn new(size: WindowSize) -> Self {
+        Self {
+            scene: Scene::new(
+                CLEAR_COLOR,
+                Camera2 {
+                    center: VectorPoint::default(),
+                    viewport: VectorPoint::new(size.width as f32, size.height as f32),
+                    world_height: 12.0,
+                },
+            ),
+        }
+    }
+
+    pub fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
+    pub fn scene_mut(&mut self) -> &mut Scene {
+        &mut self.scene
+    }
+}
+
+struct FrameOutput {
+    action: WindowAction,
+    scene: Option<Scene>,
+}
+
+impl FrameOutput {
+    fn new(action: WindowAction) -> Self {
+        Self {
+            action,
+            scene: None,
+        }
+    }
+
+    fn with_scene(action: WindowAction, scene: Scene) -> Self {
+        Self {
+            action,
+            scene: Some(scene),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EngineConfig {
     pub window: WindowConfig,
@@ -94,7 +143,7 @@ pub struct EngineConfig {
 pub trait Game {
     fn update(&mut self, tick: Tick, input: &InputSnapshot) -> WindowAction;
 
-    fn render(&mut self, interpolation: f32) -> WindowAction;
+    fn render(&mut self, interpolation: f32, frame: &mut Frame) -> WindowAction;
 
     fn event(&mut self, _event: PlatformEvent, _state: &WindowState) -> WindowAction {
         WindowAction::Continue
@@ -156,12 +205,14 @@ pub fn run_window<F>(config: WindowConfig, mut handler: F) -> Result<(), WindowE
 where
     F: FnMut(PlatformEvent, &WindowState) -> WindowAction + 'static,
 {
-    run_window_raw(config, move |event, state, _input| handler(event, state))
+    run_window_raw(config, move |event, state, _input| {
+        FrameOutput::new(handler(event, state))
+    })
 }
 
 fn run_window_raw<F>(config: WindowConfig, handler: F) -> Result<(), WindowError>
 where
-    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction + 'static,
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> FrameOutput + 'static,
 {
     let event_loop = EventLoop::new().map_err(WindowError::EventLoop)?;
     let state = WindowState::new(config.size);
@@ -213,19 +264,31 @@ where
                         Tick(timing.tick.0 - u64::from(timing.updates) + u64::from(offset) + 1);
                     let action = game.update(tick, &input.snapshot());
                     if action != WindowAction::Continue {
-                        return action;
+                        return FrameOutput::new(action);
                     }
                 }
                 if clock.is_paused() {
                     let _ = input.snapshot();
                 }
-                return game.render(timing.interpolation);
+                let mut frame = Frame::new(state.size);
+                let action = game.render(timing.interpolation, &mut frame);
+                return FrameOutput::with_scene(action, frame.scene);
             }
             _ => {}
         }
-        game.event(event, state)
+        FrameOutput::new(game.event(event, state))
     })
     .map_err(EngineError::Window)
+}
+
+fn render_scene(
+    renderer: &mut Renderer,
+    scene: Option<&Scene>,
+) -> Result<RenderOutcome, GraphicsError> {
+    match scene {
+        Some(scene) => renderer.render_scene(scene),
+        None => renderer.render(CLEAR_COLOR),
+    }
 }
 
 struct WindowApplication<F> {
@@ -240,10 +303,25 @@ struct WindowApplication<F> {
 
 impl<F> WindowApplication<F>
 where
-    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction,
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> FrameOutput,
 {
     fn dispatch(&mut self, event: PlatformEvent, event_loop: &ActiveEventLoop) {
-        match (self.handler)(event, &self.state, &mut self.input) {
+        let output = (self.handler)(event, &self.state, &mut self.input);
+        self.apply_action(output.action, event_loop);
+    }
+
+    fn dispatch_frame(
+        &mut self,
+        event: PlatformEvent,
+        event_loop: &ActiveEventLoop,
+    ) -> Option<Scene> {
+        let output = (self.handler)(event, &self.state, &mut self.input);
+        self.apply_action(output.action, event_loop);
+        output.scene
+    }
+
+    fn apply_action(&mut self, action: WindowAction, event_loop: &ActiveEventLoop) {
+        match action {
             WindowAction::Continue => {}
             WindowAction::Exit => event_loop.exit(),
             WindowAction::Resize(size) => {
@@ -285,11 +363,11 @@ where
         Ok(())
     }
 
-    fn render_frame(&mut self) -> Result<RenderOutcome, GraphicsError> {
+    fn render_frame(&mut self, scene: Option<&Scene>) -> Result<RenderOutcome, GraphicsError> {
         let Some(renderer) = &mut self.renderer else {
             return Ok(RenderOutcome::Skipped);
         };
-        match renderer.render(CLEAR_COLOR) {
+        match render_scene(renderer, scene) {
             Err(GraphicsError::Surface { source, .. })
                 if source != wgpu::SurfaceError::OutOfMemory =>
             {
@@ -298,7 +376,7 @@ where
                 self.renderer
                     .as_mut()
                     .map_or(Ok(RenderOutcome::Skipped), |renderer| {
-                        renderer.render(CLEAR_COLOR)
+                        render_scene(renderer, scene)
                     })
             }
             result => result,
@@ -308,7 +386,7 @@ where
 
 impl<F> ApplicationHandler for WindowApplication<F>
 where
-    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction,
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> FrameOutput,
 {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let created = self.window.is_none();
@@ -379,11 +457,11 @@ where
             }
             WinitWindowEvent::RedrawRequested if !self.state.suspended => {
                 self.input.poll_gamepads();
-                self.dispatch(PlatformEvent::RedrawRequested, event_loop);
+                let scene = self.dispatch_frame(PlatformEvent::RedrawRequested, event_loop);
                 if event_loop.exiting() {
                     return;
                 }
-                match self.render_frame() {
+                match self.render_frame(scene.as_ref()) {
                     Ok(RenderOutcome::Presented) => {
                         self.dispatch(PlatformEvent::FramePresented, event_loop);
                     }

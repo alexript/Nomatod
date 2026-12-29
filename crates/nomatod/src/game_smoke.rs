@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use syringa_p::app::{
-    EngineConfig, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
+    EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
 };
 use syringa_p::input::InputSnapshot;
 use syringa_p::time::{FixedClockConfig, Tick};
@@ -41,7 +41,7 @@ impl Game for SmokeGame {
         WindowAction::Continue
     }
 
-    fn render(&mut self, interpolation: f32) -> WindowAction {
+    fn render(&mut self, interpolation: f32, _frame: &mut Frame) -> WindowAction {
         let mut stats = self.stats.borrow_mut();
         if !interpolation.is_finite() || !(0.0..1.0).contains(&interpolation) {
             stats.interpolation_invalid = true;
