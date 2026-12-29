@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KNDYFW078P1XHPQDS309P
 depends_on:
     - SUB-01MB1TWRRE6Z4A833V56HVJDZY
+result: 'Добавлен app::Frame с Scene; Game::render(interpolation, &mut Frame) заполняет сцену перед GPU render. Внутренний FrameOutput связывает WindowAction и Scene, run_window сохраняет прежний API, render_frame выбирает render_scene или обычный clear. Добавлен --vector-smoke по DOC-01MB1TTCTZ8JMP3TX20P23GRKE: Arden polygon/scope, Mira circle stroke, Tessa fill, cyan polyline, cubic amber curve и coral hazard. Сцена проверяет tessellation, три раза present при 1280x720, resize до 900x600 и ещё три present с 4x MSAA. Реальная проверка: Vector smoke passed: fills, strokes, lines, curves, 4x MSAA, two sizes, 6 presents. Пройдены 48 tests, Clippy/fmt, game smoke, input smoke и обычный запуск.'
 created_at: 2026-12-29T21:21:55.4706497Z
-updated_at: 2026-12-29T21:21:55.4706497Z
-completed_at: null
+updated_at: 2026-12-29T21:38:20.0060198Z
+completed_at: 2026-12-29T21:38:20.0060198Z
 reopened_at: null
 deleted_at: null
 ---
