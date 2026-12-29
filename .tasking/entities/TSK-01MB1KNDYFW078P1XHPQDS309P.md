@@ -5,8 +5,11 @@ kind: task
 title: Реализовать векторный 2D-рендерер на wgpu
 priority: 10
 parent: STO-01MB1KJVHX514AE1C6VT8PM9YC
+depends_on:
+    - TSK-01MB1KND1RTGVVSSCSF0ZQD06X
+    - TSK-01MB1KNDRSX95B20P80JYCY9NR
 created_at: 2026-12-29T19:15:34.991293Z
-updated_at: 2026-12-29T19:15:34.991293Z
+updated_at: 2026-12-29T19:23:50.651167Z
 completed_at: null
 reopened_at: null
 deleted_at: null
