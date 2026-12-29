@@ -1,3 +1,5 @@
+mod game_smoke;
+
 use std::cell::Cell;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -18,8 +20,9 @@ fn main() -> ExitCode {
         }
         [flag, path] if flag == "--validate-content" => validate_content(path),
         [flag] if flag == "--window-smoke" => window_smoke(),
+        [flag] if flag == "--game-smoke" => game_smoke::run(),
         _ => {
-            eprintln!("Usage: nomatod [--validate-content <path> | --window-smoke]");
+            eprintln!("Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke]");
             ExitCode::from(2)
         }
     }
@@ -54,7 +57,7 @@ fn window_smoke() -> ExitCode {
     let mut recovery_frames = 0_u8;
     let mut resize_from = WindowSize::new(0, 0);
     let result = run_window(config, move |event, state| match event {
-        PlatformEvent::RedrawRequested => {
+        PlatformEvent::FramePresented => {
             frames = frames.saturating_add(1);
             match handler_stage.get() {
                 0 if frames >= 3 => {

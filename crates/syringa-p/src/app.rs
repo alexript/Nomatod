@@ -1,6 +1,7 @@
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
+use std::time::Instant;
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -10,6 +11,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer};
+use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
 
 const CLEAR_COLOR: Color = Color::rgba(0.015, 0.02, 0.035, 1.0);
 
@@ -70,6 +72,7 @@ pub enum PlatformEvent {
     Resumed,
     CloseRequested,
     RedrawRequested,
+    FramePresented,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +81,47 @@ pub enum WindowAction {
     Exit,
     Resize(WindowSize),
     SetMinimized(bool),
+    FocusWindow,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EngineConfig {
+    pub window: WindowConfig,
+    pub clock: FixedClockConfig,
+}
+
+pub trait Game {
+    fn update(&mut self, tick: Tick) -> WindowAction;
+
+    fn render(&mut self, interpolation: f32) -> WindowAction;
+
+    fn event(&mut self, _event: PlatformEvent, _state: &WindowState) -> WindowAction {
+        WindowAction::Continue
+    }
+}
+
+#[derive(Debug)]
+pub enum EngineError {
+    Clock(ClockError),
+    Window(WindowError),
+}
+
+impl fmt::Display for EngineError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Clock(error) => write!(formatter, "invalid engine clock: {error}"),
+            Self::Window(error) => write!(formatter, "engine window failed: {error}"),
+        }
+    }
+}
+
+impl Error for EngineError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Clock(error) => Some(error),
+            Self::Window(error) => Some(error),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -131,6 +175,47 @@ where
     }
 }
 
+pub fn run_game<G>(config: EngineConfig, mut game: G) -> Result<(), EngineError>
+where
+    G: Game + 'static,
+{
+    let mut clock = FixedClock::new(config.clock).map_err(EngineError::Clock)?;
+    let mut last_frame = None;
+    run_window(config.window, move |event, state| {
+        match event {
+            PlatformEvent::Created | PlatformEvent::Resumed => {
+                clock.set_paused(true);
+                last_frame = Some(Instant::now());
+            }
+            PlatformEvent::FocusChanged(_) | PlatformEvent::Suspended => {
+                clock.set_paused(!state.focused || state.suspended);
+                last_frame = Some(Instant::now());
+            }
+            PlatformEvent::RedrawRequested => {
+                let now = Instant::now();
+                let elapsed = last_frame
+                    .map(|previous: Instant| now.duration_since(previous))
+                    .unwrap_or_default();
+                last_frame = Some(now);
+                clock.set_paused(!state.focused || state.suspended);
+                let timing = clock.advance(elapsed);
+                for offset in 0..timing.updates {
+                    let tick =
+                        Tick(timing.tick.0 - u64::from(timing.updates) + u64::from(offset) + 1);
+                    let action = game.update(tick);
+                    if action != WindowAction::Continue {
+                        return action;
+                    }
+                }
+                return game.render(timing.interpolation);
+            }
+            _ => {}
+        }
+        game.event(event, state)
+    })
+    .map_err(EngineError::Window)
+}
+
 struct WindowApplication<F> {
     config: WindowConfig,
     state: WindowState,
@@ -156,6 +241,11 @@ where
             WindowAction::SetMinimized(minimized) => {
                 if let Some(window) = &self.window {
                     window.set_minimized(minimized);
+                }
+            }
+            WindowAction::FocusWindow => {
+                if let Some(window) = &self.window {
+                    window.focus_window();
                 }
             }
         }
@@ -265,9 +355,13 @@ where
                 self.dispatch(PlatformEvent::Resized(size), event_loop);
             }
             WinitWindowEvent::RedrawRequested if !self.state.suspended => {
+                self.dispatch(PlatformEvent::RedrawRequested, event_loop);
+                if event_loop.exiting() {
+                    return;
+                }
                 match self.render_frame() {
                     Ok(RenderOutcome::Presented) => {
-                        self.dispatch(PlatformEvent::RedrawRequested, event_loop);
+                        self.dispatch(PlatformEvent::FramePresented, event_loop);
                     }
                     Ok(RenderOutcome::Skipped) => {}
                     Err(error) => {
