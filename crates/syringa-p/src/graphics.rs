@@ -1,3 +1,5 @@
+pub mod vector;
+
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;

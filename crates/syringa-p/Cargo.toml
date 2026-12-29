@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 gilrs.workspace = true
+lyon.workspace = true
 pollster.workspace = true
 serde.workspace = true
 wgpu.workspace = true
