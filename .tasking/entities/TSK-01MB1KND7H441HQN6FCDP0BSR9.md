@@ -5,8 +5,11 @@ kind: task
 title: Реализовать игровой цикл и детерминированное время
 priority: 10
 parent: STO-01MB1KJVAZ0WN1Y7VE2JDYVYDS
+depends_on:
+    - TSK-01MB1KNCD0V4R75BZW6XQCXEGD
+    - TSK-01MB1KNCWMF262RQNHW0M2S52M
 created_at: 2026-12-29T19:15:34.2573609Z
-updated_at: 2026-12-29T19:15:34.2573609Z
+updated_at: 2026-12-29T19:23:49.1046666Z
 completed_at: null
 reopened_at: null
 deleted_at: null
