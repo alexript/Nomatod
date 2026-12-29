@@ -5,8 +5,11 @@ kind: task
 title: Построить и наполнить уровень 3
 priority: 30
 parent: STO-01MB1KJWGS2V4FN6RDT4847M2T
+depends_on:
+    - TSK-01MB1KV7NT50PTAJFGXZHVJVCH
+    - TSK-01MB1KY790YV9TEV7ZMS0YKE19
 created_at: 2026-12-29T19:20:23.4335135Z
-updated_at: 2026-12-29T19:20:23.4335135Z
+updated_at: 2026-12-29T19:26:44.8792859Z
 completed_at: null
 reopened_at: null
 deleted_at: null
