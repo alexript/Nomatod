@@ -488,6 +488,7 @@ mod tests {
             }],
             localizations: vec![crate::content::Localization {
                 language: "en".to_owned(),
+                plural_rule: crate::content::PluralRule::English,
                 entries,
             }],
             music: vec![MusicScore {
