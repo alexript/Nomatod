@@ -5,8 +5,11 @@ kind: task
 title: Реализовать расширяемую систему локализации
 priority: 10
 parent: STO-01MB1KJX2B12WNBJ4C5HTMXY6J
+depends_on:
+    - TSK-01MB1KNCHK3SCWG50R1XNNSJGF
+    - TSK-01MB1KNDCRXWATRZKKPTBXG7TK
 created_at: 2026-12-29T19:21:59.5095435Z
-updated_at: 2026-12-29T19:21:59.5095435Z
+updated_at: 2026-12-29T19:25:30.4901713Z
 completed_at: null
 reopened_at: null
 deleted_at: null
