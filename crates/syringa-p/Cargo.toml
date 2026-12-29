@@ -13,6 +13,7 @@ lyon.workspace = true
 pollster.workspace = true
 ringbuf.workspace = true
 serde.workspace = true
+ttf-parser.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
