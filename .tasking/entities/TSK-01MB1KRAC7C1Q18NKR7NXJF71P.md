@@ -8,8 +8,9 @@ parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
 depends_on:
     - TSK-01MB1KNCWMF262RQNHW0M2S52M
     - TSK-01MB1KND7H441HQN6FCDP0BSR9
+result: 'Единый ввод реализован тремя подзадачами. Коммиты: ab7057a (winit/gilrs нормализация, snapshots и hot-plug), 7f54d41 (13 действий, контекстные привязки, конфликты, mouse policy и JSON persistence), 3148a1e (InputSnapshot в Game::update и сквозной smoke). Клавиатура и геймпад проходят одинаковый полный игровой цикл без мыши; disconnect/reconnect и сохранение/восстановление настроек проверены. Все 20 unit-тестов, стандартные проверки и три smoke-сценария прошли.'
 created_at: 2026-12-29T19:17:09.6394139Z
-updated_at: 2026-12-29T21:02:14.4979449Z
+updated_at: 2026-12-29T21:02:29.4381448Z
 completed_at: 2026-12-29T21:02:14.4979449Z
 reopened_at: null
 deleted_at: null
