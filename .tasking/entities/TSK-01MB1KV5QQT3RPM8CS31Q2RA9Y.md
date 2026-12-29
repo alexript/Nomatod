@@ -5,8 +5,12 @@ kind: task
 title: Реализовать сохранение прогресса и настроек
 priority: 20
 parent: STO-01MB1KJW2WFSX1X7N3K2MT030D
+depends_on:
+    - TSK-01MB1KNDCRXWATRZKKPTBXG7TK
+    - TSK-01MB1KRAC7C1Q18NKR7NXJF71P
+    - TSK-01MB1KV5DB7PRVRX84KHBZKMN8
 created_at: 2026-12-29T19:18:43.1917584Z
-updated_at: 2026-12-29T19:18:43.1917584Z
+updated_at: 2026-12-29T19:24:49.0765043Z
 completed_at: null
 reopened_at: null
 deleted_at: null
