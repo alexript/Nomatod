@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать конечный автомат состояний
 priority: 10
 parent: TSK-01MB1KND7H441HQN6FCDP0BSR9
+result: 'Добавлен syringa_p::state с Transition<S> (None/Push/Pop/Replace/Clear) и StateStack<S>. request ставит переходы в очередь; apply_transitions применяет их FIFO на границе тика; update_top обновляет активное состояние и применяет его переход до возврата. Доступны top/top_mut/iter/len/is_empty. Pop/Clear на пустом стеке — no-op, Replace на пустом создаёт состояние. Добавлены 4 unit-теста: отложенный Push, сложная FIFO-последовательность с Replace/Clear, update_top с Push/Pop/None, пустой стек. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (9 passed).'
 created_at: 2026-12-29T20:33:09.1210082Z
-updated_at: 2026-12-29T20:33:09.1210082Z
-completed_at: null
+updated_at: 2026-12-29T20:37:21.6147092Z
+completed_at: 2026-12-29T20:37:21.6147092Z
 reopened_at: null
 deleted_at: null
 ---
