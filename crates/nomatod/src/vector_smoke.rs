@@ -7,6 +7,7 @@ use syringa_p::app::{
     run_game,
 };
 use syringa_p::graphics::Color;
+use syringa_p::graphics::effects::ScreenEffects;
 use syringa_p::graphics::vector::{Fill, Paint, Stroke, Transform2, VectorPath, VectorPoint};
 use syringa_p::input::InputSnapshot;
 use syringa_p::time::Tick;
@@ -29,7 +30,8 @@ impl Game for VectorSmoke {
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
-        populate_scene(frame);
+        let filters = self.stats.borrow().stage >= 2;
+        populate_scene(frame, filters);
         let mut stats = self.stats.borrow_mut();
         stats.scene_verified = frame.scene().commands.len() >= 7
             && frame
@@ -71,8 +73,17 @@ impl Game for VectorSmoke {
     }
 }
 
-fn populate_scene(frame: &mut Frame) {
+fn populate_scene(frame: &mut Frame, filters: bool) {
     let scene = frame.scene_mut();
+    if filters {
+        scene.effects = ScreenEffects {
+            enabled: true,
+            glow_intensity: 0.6,
+            glow_radius_pixels: 4.0,
+            saturation: 1.1,
+            vignette: 0.15,
+        };
+    }
     scene.clear = Color::rgba(0.043, 0.063, 0.094, 1.0);
     scene.camera.center = VectorPoint::default();
     scene.camera.world_height = 12.0;
@@ -180,7 +191,7 @@ pub fn run() -> ExitCode {
     match result {
         Ok(()) if passed => {
             println!(
-                "Vector smoke passed: fills, strokes, lines, curves, 4x MSAA, two sizes, {} presents",
+                "Vector smoke passed: fills, strokes, lines, curves, 4x MSAA, runtime filters, two sizes, {} presents",
                 stats.presented
             );
             ExitCode::SUCCESS

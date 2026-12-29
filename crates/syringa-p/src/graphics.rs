@@ -1,4 +1,7 @@
+pub mod effects;
 pub mod layers;
+mod postprocess;
+pub mod shadows;
 pub mod text;
 pub mod ui;
 pub mod vector;
@@ -14,7 +17,9 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::app::WindowSize;
+use effects::ScreenEffects;
 use layers::BatchedScene;
+use postprocess::PostProcessGpu;
 use vector::{Camera2, Scene, VectorMesh, VectorPoint};
 use vector_gpu::VectorGpu;
 
@@ -98,6 +103,7 @@ pub struct Renderer {
     configuration: wgpu::SurfaceConfiguration,
     size: WindowSize,
     vector: VectorGpu,
+    postprocess: PostProcessGpu,
 }
 
 impl Renderer {
@@ -158,6 +164,8 @@ impl Renderer {
             view_formats: Vec::new(),
         };
         let vector = VectorGpu::new(&device, format, configuration.width, configuration.height);
+        let postprocess =
+            PostProcessGpu::new(&device, format, configuration.width, configuration.height);
         let renderer = Self {
             surface,
             device,
@@ -165,6 +173,7 @@ impl Renderer {
             configuration,
             size,
             vector,
+            postprocess,
         };
         if size.width > 0 && size.height > 0 {
             renderer.configure();
@@ -182,28 +191,38 @@ impl Renderer {
             self.configuration.width,
             self.configuration.height,
         );
+        self.postprocess.resize(
+            &self.device,
+            self.configuration.width,
+            self.configuration.height,
+        );
         if size.width > 0 && size.height > 0 {
             self.configure();
         }
     }
 
     pub fn render(&mut self, clear: Color) -> Result<RenderOutcome, GraphicsError> {
-        self.render_internal(clear, None)
+        self.render_internal(clear, None, ScreenEffects::default())
     }
 
     pub fn render_scene(&mut self, scene: &Scene) -> Result<RenderOutcome, GraphicsError> {
         let mesh = scene.tessellate().map_err(GraphicsError::Vector)?;
-        self.render_internal(scene.clear, Some((scene.camera, &mesh)))
+        self.render_internal(scene.clear, Some((scene.camera, &mesh)), scene.effects)
     }
 
     pub fn render_batch(&mut self, batch: &BatchedScene) -> Result<RenderOutcome, GraphicsError> {
-        self.render_internal(batch.clear, Some((batch.camera, &batch.mesh)))
+        self.render_internal(
+            batch.clear,
+            Some((batch.camera, &batch.mesh)),
+            batch.effects,
+        )
     }
 
     fn render_internal(
         &mut self,
         clear: Color,
         content: Option<(Camera2, &VectorMesh)>,
+        effects: ScreenEffects,
     ) -> Result<RenderOutcome, GraphicsError> {
         if self.size.width == 0 || self.size.height == 0 {
             return Ok(RenderOutcome::Skipped);
@@ -215,6 +234,15 @@ impl Renderer {
                 camera,
                 VectorPoint::new(self.size.width as f32, self.size.height as f32),
                 mesh,
+            );
+        }
+        let use_postprocess = content.is_some() && effects.is_active();
+        if use_postprocess {
+            self.postprocess.prepare(
+                &self.queue,
+                self.configuration.width,
+                self.configuration.height,
+                effects,
             );
         }
         let frame = match self.surface.get_current_texture() {
@@ -245,7 +273,9 @@ impl Renderer {
                 label: Some("syringa-p vector encoder"),
             });
         {
-            let (target, resolve_target) = if content.is_some() {
+            let (target, resolve_target) = if use_postprocess {
+                (self.vector.msaa_view(), Some(self.postprocess.scene_view()))
+            } else if content.is_some() {
                 (self.vector.msaa_view(), Some(&view))
             } else {
                 (&view, None)
@@ -268,6 +298,24 @@ impl Renderer {
             if content.is_some() {
                 self.vector.draw(&mut pass);
             }
+        }
+        if use_postprocess {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("syringa-p screen-space effects pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(clear.into()),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.postprocess.draw(&mut pass);
         }
         self.queue.submit(Some(encoder.finish()));
         frame.present();

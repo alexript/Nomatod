@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::Color;
+use super::effects::ScreenEffects;
 use super::vector::{
     Camera2, Paint, Scene, Transform2, VectorError, VectorMesh, VectorPath, VectorPoint,
 };
@@ -59,6 +60,7 @@ pub struct BatchStats {
 pub struct BatchedScene {
     pub clear: Color,
     pub camera: Camera2,
+    pub effects: ScreenEffects,
     pub mesh: VectorMesh,
     pub draw_order: Vec<SceneObjectId>,
     pub stats: BatchStats,
@@ -68,6 +70,7 @@ pub struct BatchedScene {
 pub struct LayeredScene {
     pub clear: Color,
     pub camera: Camera2,
+    pub effects: ScreenEffects,
     objects: BTreeMap<SceneObjectId, SceneObject>,
     next_id: u64,
 }
@@ -77,6 +80,7 @@ impl LayeredScene {
         Self {
             clear,
             camera,
+            effects: ScreenEffects::default(),
             objects: BTreeMap::new(),
             next_id: 0,
         }
@@ -185,6 +189,7 @@ impl LayeredScene {
         Ok(BatchedScene {
             clear: self.clear,
             camera: self.camera,
+            effects: self.effects,
             mesh,
             draw_order,
             stats,

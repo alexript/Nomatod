@@ -8,6 +8,7 @@ use lyon::tessellation::{
 };
 
 use super::Color;
+use super::effects::ScreenEffects;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct VectorPoint {
@@ -248,6 +249,7 @@ pub struct DrawCommand {
 pub struct Scene {
     pub clear: Color,
     pub camera: Camera2,
+    pub effects: ScreenEffects,
     pub commands: Vec<DrawCommand>,
 }
 
@@ -256,6 +258,7 @@ impl Scene {
         Self {
             clear,
             camera,
+            effects: ScreenEffects::default(),
             commands: Vec::new(),
         }
     }
