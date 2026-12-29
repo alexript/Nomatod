@@ -5,8 +5,10 @@ kind: task
 title: Спроектировать шесть операторов и их боевые роли
 priority: 10
 parent: STO-01MB1KJVXK60HGAN2AF535ZNW4
+depends_on:
+    - TSK-01MB1KNCHK3SCWG50R1XNNSJGF
 created_at: 2026-12-29T19:17:11.3811711Z
-updated_at: 2026-12-29T19:17:11.3811711Z
+updated_at: 2026-12-29T19:23:47.0762791Z
 completed_at: null
 reopened_at: null
 deleted_at: null
