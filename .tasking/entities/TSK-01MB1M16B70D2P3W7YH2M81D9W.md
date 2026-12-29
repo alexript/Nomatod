@@ -5,8 +5,11 @@ kind: task
 title: Реализовать навигацию UI без мыши
 priority: 10
 parent: STO-01MB1KJX2B12WNBJ4C5HTMXY6J
+depends_on:
+    - TSK-01MB1KRAC7C1Q18NKR7NXJF71P
+    - TSK-01MB1M15WPVR7JNSYRDCS61ZYS
 created_at: 2026-12-29T19:22:00.4232149Z
-updated_at: 2026-12-29T19:22:00.4232149Z
+updated_at: 2026-12-29T19:25:30.8761239Z
 completed_at: null
 reopened_at: null
 deleted_at: null
