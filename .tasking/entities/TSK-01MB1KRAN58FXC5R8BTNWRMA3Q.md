@@ -8,9 +8,10 @@ parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
 depends_on:
     - TSK-01MB1KRAC7C1Q18NKR7NXJF71P
     - TSK-01MB1KRAXZ7BHBENKNJV55YYV0
+result: 'Добавлен nomatod::movement с MovementParameters, MovementInput и OperatorMovement поверх KinematicCharacter. Реализованы run acceleration/deceleration, air control, gravity/fall gravity/max fall, variable jump cut, coyote ticks, jump buffer ticks и drop-through. MovementParameters::from_profile использует параметры оператора. Все счётчики целочисленные, step принимает fixed_dt и повторяем. Добавлены 6 unit-тестов: разгон до run_speed и торможение, низкий/высокий прыжок, прыжок после потери опоры, buffered jump при посадке, повторяемость 120 тиков и отличия MovementProfile. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (38 passed).'
 created_at: 2026-12-29T19:17:09.9250508Z
-updated_at: 2026-12-29T19:23:54.1978009Z
-completed_at: null
+updated_at: 2026-12-29T21:12:05.9158913Z
+completed_at: 2026-12-29T21:12:05.9158913Z
 reopened_at: null
 deleted_at: null
 ---
