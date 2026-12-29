@@ -5,8 +5,11 @@ kind: task
 title: Создать экраны арсенала и экипировки бригады
 priority: 20
 parent: STO-01MB1KJX2B12WNBJ4C5HTMXY6J
+depends_on:
+    - TSK-01MB1KV5DB7PRVRX84KHBZKMN8
+    - TSK-01MB1M16B70D2P3W7YH2M81D9W
 created_at: 2026-12-29T19:22:01.361545Z
-updated_at: 2026-12-29T19:22:01.361545Z
+updated_at: 2026-12-29T19:25:31.2810953Z
 completed_at: null
 reopened_at: null
 deleted_at: null
