@@ -5,6 +5,7 @@ pub mod content;
 pub mod controls;
 pub mod enemy_actor;
 pub mod enemy_ai;
+pub mod enemy_visual;
 pub mod health;
 pub mod localization;
 pub mod movement;
