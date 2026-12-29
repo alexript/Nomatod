@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать FixedClock и детерминированное время
 priority: 10
 parent: TSK-01MB1KND7H441HQN6FCDP0BSR9
+result: 'Добавлен syringa_p::time с Tick, FixedClockConfig, FixedClock, FrameTiming и ClockError. FixedClock использует Duration accumulator, целочисленный Tick, fixed_step 1/60 по умолчанию, max_frame_time и max_steps_per_frame; избыточный лаг отбрасывается с dropped_lag. Реализованы interpolation и set_paused, очищающий аккумулятор при смене паузы. Добавлены 5 unit-тестов: равенство 100 тиков за секунду при 60 и 10 FPS, дробная интерполяция, clamp/drop лага, отсутствие catch-up после 60-секундной паузы, невалидные нулевые параметры. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (5 passed).'
 created_at: 2026-12-29T20:33:09.1210082Z
-updated_at: 2026-12-29T20:33:09.1210082Z
-completed_at: null
+updated_at: 2026-12-29T20:35:39.1686221Z
+completed_at: 2026-12-29T20:35:39.1686221Z
 reopened_at: null
 deleted_at: null
 ---
