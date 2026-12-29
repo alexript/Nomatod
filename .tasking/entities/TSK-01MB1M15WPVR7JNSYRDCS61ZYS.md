@@ -5,8 +5,12 @@ kind: task
 title: Реализовать векторный текст и элементы UI
 priority: 10
 parent: STO-01MB1KJX2B12WNBJ4C5HTMXY6J
+depends_on:
+    - TSK-01MB1KNDRSX95B20P80JYCY9NR
+    - TSK-01MB1KNE5GD1YX1A7N1JC5MAPZ
+    - TSK-01MB1M15ENK6E3AFPC1B8SJPNH
 created_at: 2026-12-29T19:21:59.958375Z
-updated_at: 2026-12-29T19:21:59.958375Z
+updated_at: 2026-12-29T19:25:30.6739599Z
 completed_at: null
 reopened_at: null
 deleted_at: null
