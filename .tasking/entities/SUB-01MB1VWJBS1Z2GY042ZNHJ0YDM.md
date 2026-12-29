@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KRCCP7A135AF2ZBV8W0NF
 depends_on:
     - SUB-01MB1VWJBS1Z2GY042ZK5E4969
+result: 'Добавлены WeaponConfig, WeaponInput, ShotCommand и WeaponRuntime. SemiAutomatic требует новый press, Automatic стреляет по tick cooldown, Burst выдаёт каждый burst_index один раз и ждёт новый press, Charge накапливает до charge_ticks и выстреливает на release с charge level/damage multiplier. Энергия восстанавливается на tick и атомарно списывается try_shot; sequence монотонен. Добавлены 6 unit-тестов: semi release/cooldown, automatic rate, energy+recovery, burst, charge, одинаковые команды при 60/10 FPS через FixedClock. Исправлены ожидания тестов под 100 fixed ticks в секунду и recovery перед выстрелом. Пройдены fmt, Clippy -D warnings и cargo test --workspace (59 passed).'
 created_at: 2026-12-29T21:39:17.4976495Z
-updated_at: 2026-12-29T21:39:17.4976495Z
-completed_at: null
+updated_at: 2026-12-29T21:44:53.6883938Z
+completed_at: 2026-12-29T21:44:53.6883938Z
 reopened_at: null
 deleted_at: null
 ---
