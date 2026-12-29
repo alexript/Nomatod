@@ -7,9 +7,10 @@ priority: 10
 parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
 depends_on:
     - TSK-01MB1KRAN58FXC5R8BTNWRMA3Q
+result: 'Добавлен nomatod::health с Health, DamageOutcome, ContactDamage, PlayerLife/DeathCause, Checkpoint, LevelRuntime и LevelSession. Урон блокируется в invulnerability ticks; contact damage задаёт направленный knockback через OperatorMovement. Реализованы смерть от урона/падения, checkpoint activation, respawn с reset transient runtime и restart_attempt с полной очисткой collected/defeated/tick и начальным checkpoint. Respawn происходит в текущем приложении, attempts сохраняется; полный retry увеличивает attempts. Добавлены 5 unit-тестов: неуязвимость, одинаковые правила при разных run_speed операторов, смертельный урон/checkpoint, падение/respawn, полный restart. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (43 passed).'
 created_at: 2026-12-29T19:17:10.4991255Z
-updated_at: 2026-12-29T19:23:54.7248053Z
-completed_at: null
+updated_at: 2026-12-29T21:14:32.8547037Z
+completed_at: 2026-12-29T21:14:32.8547037Z
 reopened_at: null
 deleted_at: null
 ---
