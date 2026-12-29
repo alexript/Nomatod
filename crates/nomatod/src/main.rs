@@ -1,5 +1,6 @@
 mod animation_smoke;
 mod audio_smoke;
+mod camera_smoke;
 mod diagnostics_smoke;
 mod effects_smoke;
 mod enemy_smoke;
@@ -41,9 +42,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--animation-smoke" => animation_smoke::run(),
         [flag] if flag == "--enemy-smoke" => enemy_smoke::run(),
         [flag] if flag == "--effects-smoke" => effects_smoke::run(),
+        [flag] if flag == "--camera-smoke" => camera_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke]"
             );
             ExitCode::from(2)
         }

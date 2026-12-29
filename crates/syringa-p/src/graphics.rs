@@ -1,6 +1,7 @@
 pub mod camera;
 pub mod effects;
 pub mod layers;
+pub mod parallax;
 mod postprocess;
 pub mod shadows;
 pub mod text;
