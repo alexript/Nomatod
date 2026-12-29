@@ -5,8 +5,11 @@ kind: task
 title: Реализовать последовательность игровых состояний
 priority: 10
 parent: STO-01MB1KJWGS2V4FN6RDT4847M2T
+depends_on:
+    - TSK-01MB1KND7H441HQN6FCDP0BSR9
+    - TSK-01MB1KV5DB7PRVRX84KHBZKMN8
 created_at: 2026-12-29T19:20:22.3194806Z
-updated_at: 2026-12-29T19:20:22.3194806Z
+updated_at: 2026-12-29T19:25:28.9371003Z
 completed_at: null
 reopened_at: null
 deleted_at: null
