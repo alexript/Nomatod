@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KYA4D0JZCETCQG5AAKS0V
 depends_on:
     - SUB-01MB1XDMNK4D6121YPVY2MNJ69
+result: 'Добавлены FmSynth с fixed FmSlot polyphony, FmNoteId, note_on_with_id/note_off, oldest voice stealing, deterministic render/mix_into без аллокаций, FmPreset и factory FmPatch::bass/bell/lead. AudioOutput поддерживает компактные StartFm/StopFm команды с FmPreset, FmSynth в callback и FM mix без больших enum variants/Box. Добавлены 4 unit-теста: allocation/stealing, deterministic finite samples, polyphonic release, различие factory timbres. --fm-smoke проверяет offline chunking/release и реальные bass/bell/lead с pause/resume: FM smoke passed. Обычный audio smoke повторно прошёл. Всего 87 unit-тестов, Clippy/fmt зелёные.'
 created_at: 2026-12-29T22:06:05.4911631Z
-updated_at: 2026-12-29T22:06:05.4911631Z
-completed_at: null
+updated_at: 2026-12-29T22:17:39.6263112Z
+completed_at: 2026-12-29T22:17:39.6263112Z
 reopened_at: null
 deleted_at: null
 ---
