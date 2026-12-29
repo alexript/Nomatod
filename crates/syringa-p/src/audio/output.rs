@@ -7,14 +7,28 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
-use super::{StereoMixer, VoiceId, VoiceSpec};
+use super::{FmNoteId, FmPreset, FmSynth, StereoMixer, VoiceId, VoiceSpec};
 
 const SCRATCH_SAMPLES: usize = 8192;
 
 #[derive(Debug, Clone, Copy)]
 enum AudioCommand {
-    Start { id: VoiceId, spec: VoiceSpec },
-    Stop { id: VoiceId },
+    Start {
+        id: VoiceId,
+        spec: VoiceSpec,
+    },
+    Stop {
+        id: VoiceId,
+    },
+    StartFm {
+        id: FmNoteId,
+        preset: FmPreset,
+        frequency: f32,
+        velocity: f32,
+    },
+    StopFm {
+        id: FmNoteId,
+    },
     MusicVolume(f32),
     SfxVolume(f32),
     Muted(bool),
@@ -72,6 +86,7 @@ pub struct AudioOutput {
     info: AudioStreamInfo,
     errors: Arc<AtomicU64>,
     next_voice_id: u16,
+    next_fm_id: u16,
     paused: bool,
 }
 
@@ -101,15 +116,28 @@ impl AudioOutput {
                 &config,
                 consumer,
                 mixer,
+                max_voices,
                 errors.clone(),
                 |sample| sample,
             )?,
-            cpal::SampleFormat::I16 => {
-                build_stream(&device, &config, consumer, mixer, errors.clone(), to_i16)?
-            }
-            cpal::SampleFormat::U16 => {
-                build_stream(&device, &config, consumer, mixer, errors.clone(), to_u16)?
-            }
+            cpal::SampleFormat::I16 => build_stream(
+                &device,
+                &config,
+                consumer,
+                mixer,
+                max_voices,
+                errors.clone(),
+                to_i16,
+            )?,
+            cpal::SampleFormat::U16 => build_stream(
+                &device,
+                &config,
+                consumer,
+                mixer,
+                max_voices,
+                errors.clone(),
+                to_u16,
+            )?,
             _ => return Err(AudioError::UnsupportedSampleFormat),
         };
         stream.play().map_err(AudioError::PlayStream)?;
@@ -123,6 +151,7 @@ impl AudioOutput {
             },
             errors,
             next_voice_id: 0,
+            next_fm_id: 0,
             paused: false,
         })
     }
@@ -136,6 +165,27 @@ impl AudioOutput {
 
     pub fn stop_voice(&mut self, id: VoiceId) -> Result<(), AudioError> {
         self.send(AudioCommand::Stop { id })
+    }
+
+    pub fn start_fm(
+        &mut self,
+        preset: FmPreset,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<FmNoteId, AudioError> {
+        self.next_fm_id = self.next_fm_id.wrapping_add(1).max(1);
+        let id = FmNoteId(self.next_fm_id);
+        self.send(AudioCommand::StartFm {
+            id,
+            preset,
+            frequency,
+            velocity,
+        })?;
+        Ok(id)
+    }
+
+    pub fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError> {
+        self.send(AudioCommand::StopFm { id })
     }
 
     pub fn set_music_volume(&mut self, volume: f32) -> Result<(), AudioError> {
@@ -186,6 +236,7 @@ fn build_stream<T, F>(
     config: &cpal::StreamConfig,
     mut consumer: HeapCons<AudioCommand>,
     mut mixer: StereoMixer,
+    max_voices: usize,
     errors: Arc<AtomicU64>,
     convert: F,
 ) -> Result<cpal::Stream, AudioError>
@@ -195,16 +246,18 @@ where
 {
     let sample_rate = config.sample_rate.0;
     let channels = usize::from(config.channels);
+    let mut synth = FmSynth::new(max_voices, sample_rate);
     let mut scratch = vec![0.0_f32; SCRATCH_SAMPLES];
     let stream_errors = errors.clone();
     device
         .build_output_stream(
             config,
             move |output: &mut [T], _| {
-                drain_commands(&mut mixer, &mut consumer);
+                drain_commands(&mut mixer, &mut synth, &mut consumer);
                 for chunk in output.chunks_mut(SCRATCH_SAMPLES) {
                     let length = chunk.len();
                     mixer.mix(&mut scratch[..length], channels, sample_rate);
+                    synth.mix_into(&mut scratch[..length]);
                     for (destination, sample) in chunk.iter_mut().zip(scratch[..length].iter()) {
                         *destination = convert(*sample);
                     }
@@ -218,11 +271,24 @@ where
         .map_err(AudioError::BuildStream)
 }
 
-fn drain_commands(mixer: &mut StereoMixer, consumer: &mut HeapCons<AudioCommand>) {
+fn drain_commands(
+    mixer: &mut StereoMixer,
+    synth: &mut FmSynth,
+    consumer: &mut HeapCons<AudioCommand>,
+) {
     while let Some(command) = consumer.try_pop() {
         match command {
             AudioCommand::Start { id, spec } => mixer.start_voice_with_id(id, spec),
             AudioCommand::Stop { id } => mixer.stop_voice(id),
+            AudioCommand::StartFm {
+                id,
+                preset,
+                frequency,
+                velocity,
+            } => {
+                synth.note_on_with_id(id, preset.patch(), frequency, velocity);
+            }
+            AudioCommand::StopFm { id } => synth.note_off(id),
             AudioCommand::MusicVolume(volume) => mixer.set_music_volume(volume),
             AudioCommand::SfxVolume(volume) => mixer.set_sfx_volume(volume),
             AudioCommand::Muted(muted) => mixer.set_muted(muted),
@@ -248,6 +314,7 @@ mod tests {
         let ring = HeapRb::new(4);
         let (mut producer, mut consumer) = ring.split();
         let mut mixer = StereoMixer::new(2, 2);
+        let mut synth = FmSynth::new(2, 48_000);
         let id = VoiceId(42);
         producer
             .try_push(AudioCommand::Start {
@@ -255,10 +322,10 @@ mod tests {
                 spec: VoiceSpec::new(VoiceKind::Music, 220.0, 0.5, 0.0),
             })
             .unwrap();
-        drain_commands(&mut mixer, &mut consumer);
+        drain_commands(&mut mixer, &mut synth, &mut consumer);
         assert_eq!(mixer.phase(id), Some(0.0));
         producer.try_push(AudioCommand::Stop { id }).unwrap();
-        drain_commands(&mut mixer, &mut consumer);
+        drain_commands(&mut mixer, &mut synth, &mut consumer);
         let mut output = [0.0; 32];
         for _ in 0..4 {
             mixer.mix(&mut output, 2, 48_000);

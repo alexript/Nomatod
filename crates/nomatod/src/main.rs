@@ -1,4 +1,5 @@
 mod audio_smoke;
+mod fm_smoke;
 mod game_smoke;
 mod input_smoke;
 mod vector_smoke;
@@ -27,9 +28,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--input-smoke" => input_smoke::run(),
         [flag] if flag == "--vector-smoke" => vector_smoke::run(),
         [flag] if flag == "--audio-smoke" => audio_smoke::run(),
+        [flag] if flag == "--fm-smoke" => fm_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke]"
             );
             ExitCode::from(2)
         }
