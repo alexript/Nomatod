@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать векторные частицы и эмиттеры с бюджетами
 priority: 20
 parent: TSK-01MB1KNEKC7RXR3WJPF623NC62
+result: Добавлен crates/syringa-p/src/particles.rs, коммит fbc9148. ParticleSystem работает на fixed ticks с изолированным seedable xorshift RNG; профили Shot/Explosion/Hit/Ambient/Telegraph создают lines/triangles/circles/open arcs, lifetime/velocity/gravity/rotation и runtime draw. Есть fixed-tick эмиттеры (до 64), world/UI бюджеты с жёсткими верхними лимитами 512/128, dropped counter, intensity и reduced_motion. Decorative particles отключаются при intensity=0; Telegraph сохраняет число/альфу и вытесняет декоративные при заполненном бюджете. Шесть тестов покрывают детерминизм, лимиты, telegraph priority, reduced motion, cadence/lifetime и finite vector tessellation. Все стандартные проверки прошли, 150 тестов.
 created_at: 2026-12-29T23:24:13.5956681Z
-updated_at: 2026-12-29T23:24:13.5956681Z
-completed_at: null
+updated_at: 2026-12-29T23:27:34.0546776Z
+completed_at: 2026-12-29T23:27:34.0546776Z
 reopened_at: null
 deleted_at: null
 ---
