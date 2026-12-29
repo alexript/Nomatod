@@ -6,6 +6,7 @@ mod loader;
 mod localization;
 mod music;
 mod operators;
+mod resources;
 mod validation;
 
 pub use common::*;
@@ -16,6 +17,7 @@ pub use loader::ContentLoadError;
 pub use localization::*;
 pub use music::*;
 pub use operators::*;
+pub use resources::*;
 pub use validation::{ContentError, ValidationErrors};
 
 use serde::{Deserialize, Serialize};
