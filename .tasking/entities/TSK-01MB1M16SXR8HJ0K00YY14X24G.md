@@ -5,8 +5,13 @@ kind: task
 title: Создать экраны выбора уровня, оператора и briefing
 priority: 20
 parent: STO-01MB1KJX2B12WNBJ4C5HTMXY6J
+depends_on:
+    - TSK-01MB1KRC2NEPSTKS07MK03HCYG
+    - TSK-01MB1KV5DB7PRVRX84KHBZKMN8
+    - TSK-01MB1KY6HFKK61HCW3HVF9NEX6
+    - TSK-01MB1M16B70D2P3W7YH2M81D9W
 created_at: 2026-12-29T19:22:00.8939237Z
-updated_at: 2026-12-29T19:22:00.8939237Z
+updated_at: 2026-12-29T19:25:31.0570835Z
 completed_at: null
 reopened_at: null
 deleted_at: null
