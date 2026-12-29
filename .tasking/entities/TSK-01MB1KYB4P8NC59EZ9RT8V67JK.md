@@ -5,8 +5,11 @@ kind: task
 title: Добавить delay, reverb и distortion
 priority: 20
 parent: STO-01MB1KJWQX4YB0F0VQQE5HGMCJ
+depends_on:
+    - TSK-01MB1KY9NCHHG38BZS0TSW0NC8
+    - TSK-01MB1KYA4D0JZCETCQG5AAKS0V
 created_at: 2026-12-29T19:20:27.0308382Z
-updated_at: 2026-12-29T19:20:27.0308382Z
+updated_at: 2026-12-29T19:25:30.0701179Z
 completed_at: null
 reopened_at: null
 deleted_at: null
