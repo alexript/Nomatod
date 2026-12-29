@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -7,6 +8,10 @@ use winit::error::{EventLoopError, OsError};
 use winit::event::WindowEvent as WinitWindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
+
+use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer};
+
+const CLEAR_COLOR: Color = Color::rgba(0.015, 0.02, 0.035, 1.0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowConfig {
@@ -71,12 +76,15 @@ pub enum PlatformEvent {
 pub enum WindowAction {
     Continue,
     Exit,
+    Resize(WindowSize),
+    SetMinimized(bool),
 }
 
 #[derive(Debug)]
 pub enum WindowError {
     EventLoop(EventLoopError),
     CreateWindow(OsError),
+    Graphics(GraphicsError),
 }
 
 impl fmt::Display for WindowError {
@@ -84,6 +92,7 @@ impl fmt::Display for WindowError {
         match self {
             Self::EventLoop(error) => write!(formatter, "window event loop failed: {error}"),
             Self::CreateWindow(error) => write!(formatter, "failed to create window: {error}"),
+            Self::Graphics(error) => write!(formatter, "graphics failed: {error}"),
         }
     }
 }
@@ -93,6 +102,7 @@ impl Error for WindowError {
         match self {
             Self::EventLoop(error) => Some(error),
             Self::CreateWindow(error) => Some(error),
+            Self::Graphics(error) => Some(error),
         }
     }
 }
@@ -108,6 +118,7 @@ where
         state,
         handler,
         window: None,
+        renderer: None,
         error: None,
     };
     event_loop
@@ -124,7 +135,8 @@ struct WindowApplication<F> {
     config: WindowConfig,
     state: WindowState,
     handler: F,
-    window: Option<Window>,
+    window: Option<Arc<Window>>,
+    renderer: Option<Renderer>,
     error: Option<WindowError>,
 }
 
@@ -133,8 +145,19 @@ where
     F: FnMut(PlatformEvent, &WindowState) -> WindowAction,
 {
     fn dispatch(&mut self, event: PlatformEvent, event_loop: &ActiveEventLoop) {
-        if (self.handler)(event, &self.state) == WindowAction::Exit {
-            event_loop.exit();
+        match (self.handler)(event, &self.state) {
+            WindowAction::Continue => {}
+            WindowAction::Exit => event_loop.exit(),
+            WindowAction::Resize(size) => {
+                if let Some(window) = &self.window {
+                    let _ = window.request_inner_size(LogicalSize::new(size.width, size.height));
+                }
+            }
+            WindowAction::SetMinimized(minimized) => {
+                if let Some(window) = &self.window {
+                    window.set_minimized(minimized);
+                }
+            }
         }
     }
 
@@ -146,10 +169,37 @@ where
                 self.config.size.height,
             ))
             .with_resizable(self.config.resizable);
-        let window = event_loop.create_window(attributes)?;
+        let window = Arc::new(event_loop.create_window(attributes)?);
         self.state.size = WindowSize::new(window.inner_size().width, window.inner_size().height);
         self.window = Some(window);
         Ok(())
+    }
+
+    fn create_renderer(&mut self) -> Result<(), GraphicsError> {
+        if let Some(window) = &self.window {
+            self.renderer = Some(Renderer::new(window.clone(), self.state.size)?);
+        }
+        Ok(())
+    }
+
+    fn render_frame(&mut self) -> Result<RenderOutcome, GraphicsError> {
+        let Some(renderer) = &mut self.renderer else {
+            return Ok(RenderOutcome::Skipped);
+        };
+        match renderer.render(CLEAR_COLOR) {
+            Err(GraphicsError::Surface { source, .. })
+                if source != wgpu::SurfaceError::OutOfMemory =>
+            {
+                self.renderer = None;
+                self.create_renderer()?;
+                self.renderer
+                    .as_mut()
+                    .map_or(Ok(RenderOutcome::Skipped), |renderer| {
+                        renderer.render(CLEAR_COLOR)
+                    })
+            }
+            result => result,
+        }
     }
 }
 
@@ -166,6 +216,13 @@ where
                 return;
             }
         }
+        if self.renderer.is_none() {
+            if let Err(error) = self.create_renderer() {
+                self.error = Some(WindowError::Graphics(error));
+                event_loop.exit();
+                return;
+            }
+        }
         self.state.suspended = false;
         if created {
             self.dispatch(PlatformEvent::Created, event_loop);
@@ -176,6 +233,7 @@ where
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         self.state.suspended = true;
         self.state.focused = false;
+        self.renderer = None;
         self.dispatch(PlatformEvent::Suspended, event_loop);
     }
 
@@ -185,7 +243,7 @@ where
         window_id: WindowId,
         event: WinitWindowEvent,
     ) {
-        if self.window.as_ref().map(Window::id) != Some(window_id) {
+        if self.window.as_ref().map(|window| window.id()) != Some(window_id) {
             return;
         }
         match event {
@@ -201,10 +259,22 @@ where
             WinitWindowEvent::Resized(size) => {
                 let size = WindowSize::new(size.width, size.height);
                 self.state.size = size;
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.resize(size);
+                }
                 self.dispatch(PlatformEvent::Resized(size), event_loop);
             }
             WinitWindowEvent::RedrawRequested if !self.state.suspended => {
-                self.dispatch(PlatformEvent::RedrawRequested, event_loop);
+                match self.render_frame() {
+                    Ok(RenderOutcome::Presented) => {
+                        self.dispatch(PlatformEvent::RedrawRequested, event_loop);
+                    }
+                    Ok(RenderOutcome::Skipped) => {}
+                    Err(error) => {
+                        self.error = Some(WindowError::Graphics(error));
+                        event_loop.exit();
+                    }
+                }
             }
             _ => {}
         }

@@ -88,7 +88,6 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    #[expect(dead_code)]
     pub(crate) fn new(window: Arc<Window>, size: WindowSize) -> Result<Self, GraphicsError> {
         pollster::block_on(Self::create(window, size))
     }

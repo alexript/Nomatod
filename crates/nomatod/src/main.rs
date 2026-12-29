@@ -1,7 +1,9 @@
+use std::cell::Cell;
 use std::process::ExitCode;
+use std::rc::Rc;
 
 use nomatod::content::ContentBundle;
-use syringa_p::app::{PlatformEvent, WindowAction, WindowConfig, run_window};
+use syringa_p::app::{PlatformEvent, WindowAction, WindowConfig, WindowSize, run_window};
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -46,20 +48,58 @@ fn window_smoke() -> ExitCode {
         title: "Nomatod".to_owned(),
         ..WindowConfig::default()
     };
+    let stage = Rc::new(Cell::new(0_u8));
+    let handler_stage = Rc::clone(&stage);
     let mut frames = 0_u8;
-    let result = run_window(config, move |event, _state| {
-        if event == PlatformEvent::RedrawRequested {
-            frames += 1;
-            if frames == 3 {
-                return WindowAction::Exit;
+    let mut recovery_frames = 0_u8;
+    let mut resize_from = WindowSize::new(0, 0);
+    let result = run_window(config, move |event, state| match event {
+        PlatformEvent::RedrawRequested => {
+            frames = frames.saturating_add(1);
+            match handler_stage.get() {
+                0 if frames >= 3 => {
+                    resize_from = state.size;
+                    handler_stage.set(1);
+                    WindowAction::Resize(WindowSize::new(900, 600))
+                }
+                2 => {
+                    recovery_frames = recovery_frames.saturating_add(1);
+                    if recovery_frames >= 10 {
+                        handler_stage.set(3);
+                        WindowAction::SetMinimized(false)
+                    } else {
+                        WindowAction::Continue
+                    }
+                }
+                4 => WindowAction::Exit,
+                _ => WindowAction::Continue,
             }
         }
-        WindowAction::Continue
+        PlatformEvent::Resized(size) => match handler_stage.get() {
+            1 if size != resize_from => {
+                handler_stage.set(2);
+                WindowAction::SetMinimized(true)
+            }
+            2 if size.width == 0 || size.height == 0 => {
+                handler_stage.set(3);
+                WindowAction::SetMinimized(false)
+            }
+            3 if size.width > 0 && size.height > 0 => {
+                handler_stage.set(4);
+                WindowAction::Continue
+            }
+            _ => WindowAction::Continue,
+        },
+        _ => WindowAction::Continue,
     });
     match result {
-        Ok(()) => {
-            println!("Window smoke passed");
+        Ok(()) if stage.get() == 4 => {
+            println!("Window smoke passed: resize, minimize, restore, present");
             ExitCode::SUCCESS
+        }
+        Ok(()) => {
+            eprintln!("Window smoke ended at stage {}", stage.get());
+            ExitCode::FAILURE
         }
         Err(error) => {
             eprintln!("{error}");
