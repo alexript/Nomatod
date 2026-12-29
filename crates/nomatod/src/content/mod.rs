@@ -5,6 +5,7 @@ mod levels;
 mod localization;
 mod music;
 mod operators;
+mod validation;
 
 pub use common::*;
 pub use enemies::*;
@@ -13,6 +14,7 @@ pub use levels::*;
 pub use localization::*;
 pub use music::*;
 pub use operators::*;
+pub use validation::{ContentError, ValidationErrors};
 
 use serde::{Deserialize, Serialize};
 
