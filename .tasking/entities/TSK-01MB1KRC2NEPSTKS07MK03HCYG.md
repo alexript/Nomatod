@@ -7,9 +7,10 @@ priority: 10
 parent: STO-01MB1KJVXK60HGAN2AF535ZNW4
 depends_on:
     - TSK-01MB1KNCHK3SCWG50R1XNNSJGF
+result: Создан документ DOC-01MB1TN8CGKB5CP462DQTQPMDZ «Операторы Nomatod — персонажи и боевые роли» (коммит 5b0d916). Определены Arden Vale (22, стрелок), Mira Quill (20, маг), Tessa Rook (23, бомбардир), Jae Park (21, ближний бой), Ivo Senn (24, робототехник), Rin Calder (19, универсал). Для каждого заданы стабильный ID, гендер, возраст, характер, английские реплики, силуэт и пластика, HP/run/acceleration/air control/jump/gait, специализация, стартовое оружие, совместимость и тактика. Матрица доступности требует базовый маршрут к эвакуации для всех шести без редкого дропа/босса/конкретного оператора. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (43 passed).
 created_at: 2026-12-29T19:17:11.3811711Z
-updated_at: 2026-12-29T19:23:47.0762791Z
-completed_at: null
+updated_at: 2026-12-29T21:18:21.0615626Z
+completed_at: 2026-12-29T21:18:21.0615626Z
 reopened_at: null
 deleted_at: null
 ---
