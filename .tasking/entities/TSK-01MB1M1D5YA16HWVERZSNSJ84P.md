@@ -5,8 +5,15 @@ kind: task
 title: Оформить syringa-p как переиспользуемую библиотеку
 priority: 30
 parent: STO-01MB1KJXH723ACMP124N7Y2MSB
+depends_on:
+    - TSK-01MB1KNDJJ4VQDG2DB9YYS3347
+    - TSK-01MB1KNETETX7YDGQ4E25PA206
+    - TSK-01MB1KRAC7C1Q18NKR7NXJF71P
+    - TSK-01MB1KYCXWDGYZ24PZNW5ZCQN9
+    - TSK-01MB1M16B70D2P3W7YH2M81D9W
+    - TSK-01MB1M1AV9W1FC47803GDS24HN
 created_at: 2026-12-29T19:22:07.4228459Z
-updated_at: 2026-12-29T19:22:07.4228459Z
+updated_at: 2026-12-29T19:26:48.0789095Z
 completed_at: null
 reopened_at: null
 deleted_at: null
