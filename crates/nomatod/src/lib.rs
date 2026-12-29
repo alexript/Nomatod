@@ -1,4 +1,5 @@
 pub mod artifacts;
+pub mod character_animation;
 pub mod combat;
 pub mod content;
 pub mod controls;
