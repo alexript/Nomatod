@@ -5,8 +5,10 @@ kind: task
 title: Разработать собственный FM-синтезатор реального времени
 priority: 10
 parent: STO-01MB1KJWQX4YB0F0VQQE5HGMCJ
+depends_on:
+    - TSK-01MB1KNCD0V4R75BZW6XQCXEGD
 created_at: 2026-12-29T19:20:25.9974782Z
-updated_at: 2026-12-29T19:20:25.9974782Z
+updated_at: 2026-12-29T19:25:29.5577796Z
 completed_at: null
 reopened_at: null
 deleted_at: null
