@@ -8,9 +8,10 @@ parent: STO-01MB1KJVHX514AE1C6VT8PM9YC
 depends_on:
     - TSK-01MB1KNCD0V4R75BZW6XQCXEGD
     - TSK-01MB1KRC2NEPSTKS07MK03HCYG
+result: Создан обязательный документ DOC-01MB1TTCTZ8JMP3TX20P23GRKE «Nomatod — единый свод визуального дизайна» (коммит fb46199), связанный с DOC-01MB1TN8CGKB5CP462DQTQPMDZ. Определены визуальная идея, world units и пропорции пилотов/шасси/collision body, правила силуэтов и таблица шести операторов, HEX-палитра и контраст, векторные примитивы/линии, материалы, освещение/тени, runtime-частицы и бюджеты, пять биомов, враги/telegraphs, UI/типографика и fixed-tick анимация. Включены текстовые векторные примеры Arden, Skitter, tiles и меню, а также обязательный integration checklist со ссылкой на свод в будущих задачах. Пройдены все стандартные проверки (43 tests).
 created_at: 2026-12-29T19:15:34.8093747Z
-updated_at: 2026-12-29T19:23:47.5657258Z
-completed_at: null
+updated_at: 2026-12-29T21:21:07.2201819Z
+completed_at: 2026-12-29T21:21:07.2201819Z
 reopened_at: null
 deleted_at: null
 ---
