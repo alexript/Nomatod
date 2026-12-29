@@ -1,3 +1,4 @@
+pub mod combat;
 pub mod content;
 pub mod controls;
 pub mod health;
