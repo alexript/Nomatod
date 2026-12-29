@@ -5,8 +5,11 @@ kind: task
 title: Составить единый свод визуального дизайна Nomatod
 priority: 10
 parent: STO-01MB1KJVHX514AE1C6VT8PM9YC
+depends_on:
+    - TSK-01MB1KNCD0V4R75BZW6XQCXEGD
+    - TSK-01MB1KRC2NEPSTKS07MK03HCYG
 created_at: 2026-12-29T19:15:34.8093747Z
-updated_at: 2026-12-29T19:15:34.8093747Z
+updated_at: 2026-12-29T19:23:47.5657258Z
 completed_at: null
 reopened_at: null
 deleted_at: null
