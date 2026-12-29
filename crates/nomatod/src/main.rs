@@ -4,6 +4,7 @@ mod fm_smoke;
 mod game_smoke;
 mod input_smoke;
 mod sequencer_smoke;
+mod ui_smoke;
 mod vector_smoke;
 
 use std::cell::Cell;
@@ -33,9 +34,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--fm-smoke" => fm_smoke::run(),
         [flag] if flag == "--sequencer-smoke" => sequencer_smoke::run(),
         [flag, rest @ ..] if flag == "--diagnostics-smoke" => diagnostics_smoke::run(rest),
+        [flag] if flag == "--ui-smoke" => ui_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags]]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke]"
             );
             ExitCode::from(2)
         }

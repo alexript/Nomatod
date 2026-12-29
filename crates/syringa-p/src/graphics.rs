@@ -1,5 +1,6 @@
 pub mod layers;
 pub mod text;
+pub mod ui;
 pub mod vector;
 mod vector_gpu;
 
