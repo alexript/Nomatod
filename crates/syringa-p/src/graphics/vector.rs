@@ -155,6 +155,36 @@ impl VectorPath {
         path
     }
 
+    pub fn bounds(&self, transform: Transform2) -> Option<(VectorPoint, VectorPoint)> {
+        let mut min = VectorPoint::new(f32::INFINITY, f32::INFINITY);
+        let mut max = VectorPoint::new(f32::NEG_INFINITY, f32::NEG_INFINITY);
+        let mut found = false;
+        let mut include = |point: VectorPoint| {
+            let point = transform.apply(point);
+            min.x = min.x.min(point.x);
+            min.y = min.y.min(point.y);
+            max.x = max.x.max(point.x);
+            max.y = max.y.max(point.y);
+            found = true;
+        };
+        for command in &self.commands {
+            match *command {
+                PathCommand::MoveTo(point) | PathCommand::LineTo(point) => include(point),
+                PathCommand::QuadraticTo(control, to) => {
+                    include(control);
+                    include(to);
+                }
+                PathCommand::CubicTo(first, second, to) => {
+                    include(first);
+                    include(second);
+                    include(to);
+                }
+                PathCommand::Close => {}
+            }
+        }
+        found.then_some((min, max))
+    }
+
     fn to_lyon(&self, transform: Transform2) -> LyonPath {
         let mut builder = LyonPath::builder();
         for command in &self.commands {

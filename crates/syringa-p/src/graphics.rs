@@ -1,3 +1,4 @@
+pub mod layers;
 pub mod vector;
 mod vector_gpu;
 
@@ -11,7 +12,8 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::app::WindowSize;
-use vector::{Scene, VectorPoint};
+use layers::BatchedScene;
+use vector::{Camera2, Scene, VectorMesh, VectorPoint};
 use vector_gpu::VectorGpu;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -188,26 +190,27 @@ impl Renderer {
     }
 
     pub fn render_scene(&mut self, scene: &Scene) -> Result<RenderOutcome, GraphicsError> {
-        self.render_internal(scene.clear, Some(scene))
+        let mesh = scene.tessellate().map_err(GraphicsError::Vector)?;
+        self.render_internal(scene.clear, Some((scene.camera, &mesh)))
+    }
+
+    pub fn render_batch(&mut self, batch: &BatchedScene) -> Result<RenderOutcome, GraphicsError> {
+        self.render_internal(batch.clear, Some((batch.camera, &batch.mesh)))
     }
 
     fn render_internal(
         &mut self,
         clear: Color,
-        scene: Option<&Scene>,
+        content: Option<(Camera2, &VectorMesh)>,
     ) -> Result<RenderOutcome, GraphicsError> {
         if self.size.width == 0 || self.size.height == 0 {
             return Ok(RenderOutcome::Skipped);
         }
-        let mesh = scene
-            .map(Scene::tessellate)
-            .transpose()
-            .map_err(GraphicsError::Vector)?;
-        if let (Some(scene), Some(mesh)) = (scene, mesh.as_ref()) {
+        if let Some((camera, mesh)) = content {
             self.vector.prepare(
                 &self.device,
                 &self.queue,
-                scene.camera,
+                camera,
                 VectorPoint::new(self.size.width as f32, self.size.height as f32),
                 mesh,
             );
@@ -240,7 +243,7 @@ impl Renderer {
                 label: Some("syringa-p vector encoder"),
             });
         {
-            let (target, resolve_target) = if scene.is_some() {
+            let (target, resolve_target) = if content.is_some() {
                 (self.vector.msaa_view(), Some(&view))
             } else {
                 (&view, None)
@@ -260,7 +263,7 @@ impl Renderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            if scene.is_some() {
+            if content.is_some() {
                 self.vector.draw(&mut pass);
             }
         }
