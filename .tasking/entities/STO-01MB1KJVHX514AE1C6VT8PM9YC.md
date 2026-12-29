@@ -6,8 +6,8 @@ title: 03. Векторный рендеринг и визуальный сти�
 priority: 20
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2026-12-29T19:14:10.6216536Z
-updated_at: 2026-12-29T19:14:10.6216536Z
-completed_at: null
+updated_at: 2026-12-29T23:52:26.8527673Z
+completed_at: 2026-12-29T23:52:26.8527673Z
 reopened_at: null
 deleted_at: null
 ---
