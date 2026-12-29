@@ -6,6 +6,7 @@ use std::time::Duration;
 use syringa_p::app::{
     EngineConfig, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
 };
+use syringa_p::input::InputSnapshot;
 use syringa_p::time::{FixedClockConfig, Tick};
 
 #[derive(Default)]
@@ -31,7 +32,7 @@ struct SmokeGame {
 }
 
 impl Game for SmokeGame {
-    fn update(&mut self, _tick: Tick) -> WindowAction {
+    fn update(&mut self, _tick: Tick, _input: &InputSnapshot) -> WindowAction {
         let mut stats = self.stats.borrow_mut();
         if stats.paused {
             stats.update_during_pause = true;

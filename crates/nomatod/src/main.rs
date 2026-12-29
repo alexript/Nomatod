@@ -1,4 +1,5 @@
 mod game_smoke;
+mod input_smoke;
 
 use std::cell::Cell;
 use std::process::ExitCode;
@@ -21,8 +22,11 @@ fn main() -> ExitCode {
         [flag, path] if flag == "--validate-content" => validate_content(path),
         [flag] if flag == "--window-smoke" => window_smoke(),
         [flag] if flag == "--game-smoke" => game_smoke::run(),
+        [flag] if flag == "--input-smoke" => input_smoke::run(),
         _ => {
-            eprintln!("Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke]");
+            eprintln!(
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke]"
+            );
             ExitCode::from(2)
         }
     }

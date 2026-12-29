@@ -350,6 +350,11 @@ impl Input {
         self.mouse.set(button, down);
     }
 
+    pub fn release_keyboard_and_mouse(&mut self) {
+        self.keyboard.release_all();
+        self.mouse.release_all();
+    }
+
     pub fn connect_gamepad(&mut self, id: GamepadId) {
         let gamepad = self.gamepads.entry(id).or_default();
         gamepad.reset();

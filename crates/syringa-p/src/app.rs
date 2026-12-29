@@ -11,6 +11,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer};
+use crate::input::{Input, InputSnapshot};
 use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
 
 const CLEAR_COLOR: Color = Color::rgba(0.015, 0.02, 0.035, 1.0);
@@ -91,7 +92,7 @@ pub struct EngineConfig {
 }
 
 pub trait Game {
-    fn update(&mut self, tick: Tick) -> WindowAction;
+    fn update(&mut self, tick: Tick, input: &InputSnapshot) -> WindowAction;
 
     fn render(&mut self, interpolation: f32) -> WindowAction;
 
@@ -151,9 +152,16 @@ impl Error for WindowError {
     }
 }
 
-pub fn run_window<F>(config: WindowConfig, handler: F) -> Result<(), WindowError>
+pub fn run_window<F>(config: WindowConfig, mut handler: F) -> Result<(), WindowError>
 where
     F: FnMut(PlatformEvent, &WindowState) -> WindowAction + 'static,
+{
+    run_window_raw(config, move |event, state, _input| handler(event, state))
+}
+
+fn run_window_raw<F>(config: WindowConfig, handler: F) -> Result<(), WindowError>
+where
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction + 'static,
 {
     let event_loop = EventLoop::new().map_err(WindowError::EventLoop)?;
     let state = WindowState::new(config.size);
@@ -161,6 +169,7 @@ where
         config,
         state,
         handler,
+        input: Input::new(),
         window: None,
         renderer: None,
         error: None,
@@ -181,7 +190,7 @@ where
 {
     let mut clock = FixedClock::new(config.clock).map_err(EngineError::Clock)?;
     let mut last_frame = None;
-    run_window(config.window, move |event, state| {
+    run_window_raw(config.window, move |event, state, input| {
         match event {
             PlatformEvent::Created | PlatformEvent::Resumed => {
                 clock.set_paused(true);
@@ -202,10 +211,13 @@ where
                 for offset in 0..timing.updates {
                     let tick =
                         Tick(timing.tick.0 - u64::from(timing.updates) + u64::from(offset) + 1);
-                    let action = game.update(tick);
+                    let action = game.update(tick, &input.snapshot());
                     if action != WindowAction::Continue {
                         return action;
                     }
+                }
+                if clock.is_paused() {
+                    let _ = input.snapshot();
                 }
                 return game.render(timing.interpolation);
             }
@@ -220,6 +232,7 @@ struct WindowApplication<F> {
     config: WindowConfig,
     state: WindowState,
     handler: F,
+    input: Input,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
     error: Option<WindowError>,
@@ -227,10 +240,10 @@ struct WindowApplication<F> {
 
 impl<F> WindowApplication<F>
 where
-    F: FnMut(PlatformEvent, &WindowState) -> WindowAction,
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction,
 {
     fn dispatch(&mut self, event: PlatformEvent, event_loop: &ActiveEventLoop) {
-        match (self.handler)(event, &self.state) {
+        match (self.handler)(event, &self.state, &mut self.input) {
             WindowAction::Continue => {}
             WindowAction::Exit => event_loop.exit(),
             WindowAction::Resize(size) => {
@@ -295,7 +308,7 @@ where
 
 impl<F> ApplicationHandler for WindowApplication<F>
 where
-    F: FnMut(PlatformEvent, &WindowState) -> WindowAction,
+    F: FnMut(PlatformEvent, &WindowState, &mut Input) -> WindowAction,
 {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let created = self.window.is_none();
@@ -323,6 +336,7 @@ where
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         self.state.suspended = true;
         self.state.focused = false;
+        self.input.release_keyboard_and_mouse();
         self.renderer = None;
         self.dispatch(PlatformEvent::Suspended, event_loop);
     }
@@ -344,6 +358,9 @@ where
             }
             WinitWindowEvent::Focused(focused) => {
                 self.state.focused = focused;
+                if !focused {
+                    self.input.release_keyboard_and_mouse();
+                }
                 self.dispatch(PlatformEvent::FocusChanged(focused), event_loop);
             }
             WinitWindowEvent::Resized(size) => {
@@ -354,7 +371,14 @@ where
                 }
                 self.dispatch(PlatformEvent::Resized(size), event_loop);
             }
+            WinitWindowEvent::KeyboardInput { event, .. } => {
+                self.input.handle_key_event(&event);
+            }
+            WinitWindowEvent::MouseInput { state, button, .. } => {
+                self.input.handle_mouse_event(state, button);
+            }
             WinitWindowEvent::RedrawRequested if !self.state.suspended => {
+                self.input.poll_gamepads();
                 self.dispatch(PlatformEvent::RedrawRequested, event_loop);
                 if event_loop.exiting() {
                     return;
