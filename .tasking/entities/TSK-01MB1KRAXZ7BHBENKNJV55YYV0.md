@@ -5,8 +5,10 @@ kind: task
 title: Реализовать коллизии и платформенную геометрию
 priority: 10
 parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
+depends_on:
+    - TSK-01MB1KND7H441HQN6FCDP0BSR9
 created_at: 2026-12-29T19:17:10.2070353Z
-updated_at: 2026-12-29T19:17:10.2070353Z
+updated_at: 2026-12-29T19:23:53.6825409Z
 completed_at: null
 reopened_at: null
 deleted_at: null
