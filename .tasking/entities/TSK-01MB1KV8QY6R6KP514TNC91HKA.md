@@ -5,8 +5,12 @@ kind: task
 title: Реализовать необязательного босса середины уровня 2
 priority: 30
 parent: STO-01MB1KJW99M4BN5A4440KBDW3D
+depends_on:
+    - TSK-01MB1KNEKC7RXR3WJPF623NC62
+    - TSK-01MB1KV3AFVXR05DJJP2QGF4EG
+    - TSK-01MB1KV6C9P48JWCBHPP4131X1
 created_at: 2026-12-29T19:18:46.2706862Z
-updated_at: 2026-12-29T19:18:46.2706862Z
+updated_at: 2026-12-29T19:24:50.7611434Z
 completed_at: null
 reopened_at: null
 deleted_at: null
