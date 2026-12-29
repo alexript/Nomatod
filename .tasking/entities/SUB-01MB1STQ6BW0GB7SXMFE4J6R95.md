@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать swept-AABB ядро и твёрдую геометрию
 priority: 10
 parent: TSK-01MB1KRAXZ7BHBENKNJV55YYV0
+result: 'Добавлен syringa_p::physics с Vec2, Aabb, ColliderId, SweepHit, Contact, MovementResult и CollisionWorld. Твёрдые формы/тайлы используют slab sweep с временем контакта и нормалью; move_body выполняет до 8 контактов, сохраняет tangent slide, сообщает truncated и не туннелирует. Hazard triggers собираются на фактически пройденных отрезках, включая высокоскоростные; solid перед hazard блокирует попадание. Добавлены 7 unit-тестов: high-speed wall, landing+slide, ceiling, corner, high-speed hazard, hazard за стеной, движение вдоль пола. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (21 passed).'
 created_at: 2026-12-29T21:03:19.7554681Z
-updated_at: 2026-12-29T21:03:19.7554681Z
-completed_at: null
+updated_at: 2026-12-29T21:05:33.0504715Z
+completed_at: 2026-12-29T21:05:33.0504715Z
 reopened_at: null
 deleted_at: null
 ---
