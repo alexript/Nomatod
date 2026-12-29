@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать общий расчёт урона и события попадания
 priority: 10
 parent: TSK-01MB1KRCCP7A135AF2ZBV8W0NF
+result: 'Добавлен nomatod::combat::damage с EntityId, Team, DamageSource, DamagePacket, DamageTarget, DamageResistances, HitEvent и DamageRejection. calculate_hit проверяет self/friendly permissions, finite positive значения, specialization и resistance, детерминированно округляет итог и ограничивает u32; малый положительный hit даёт минимум 1. HitEvent::apply использует Health и invulnerability. Все DamageType проходят один общий путь. Добавлены 5 unit-тестов: пять специализаций с resistance/rounding, self/friendly opt-in, invalid/zero damage, small hit, Health integration. Пройдены cargo fmt, Clippy -D warnings и cargo test --workspace (53 passed).'
 created_at: 2026-12-29T21:39:17.4976495Z
-updated_at: 2026-12-29T21:39:17.4976495Z
-completed_at: null
+updated_at: 2026-12-29T21:41:02.040833Z
+completed_at: 2026-12-29T21:41:02.040833Z
 reopened_at: null
 deleted_at: null
 ---
