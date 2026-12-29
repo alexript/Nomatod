@@ -5,8 +5,10 @@ kind: task
 title: Определить data-driven формат игрового контента
 priority: 10
 parent: STO-01MB1KJV5M5DVP3KT9109EE7ME
+depends_on:
+    - TSK-01MB1KNCD0V4R75BZW6XQCXEGD
 created_at: 2026-12-29T19:15:33.5558428Z
-updated_at: 2026-12-29T19:15:33.5558428Z
+updated_at: 2026-12-29T19:23:46.0535727Z
 completed_at: null
 reopened_at: null
 deleted_at: null
