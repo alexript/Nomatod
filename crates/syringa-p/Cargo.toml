@@ -6,7 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+gilrs.workspace = true
 pollster.workspace = true
+serde.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
