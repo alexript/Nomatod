@@ -5,8 +5,14 @@ kind: task
 title: Реализовать формат и загрузчик уровней
 priority: 10
 parent: STO-01MB1KJWGS2V4FN6RDT4847M2T
+depends_on:
+    - TSK-01MB1KNCHK3SCWG50R1XNNSJGF
+    - TSK-01MB1KNDCRXWATRZKKPTBXG7TK
+    - TSK-01MB1KNE5GD1YX1A7N1JC5MAPZ
+    - TSK-01MB1KRAXZ7BHBENKNJV55YYV0
+    - TSK-01MB1KRBGZYSJ6YH3QHY2GKTJV
 created_at: 2026-12-29T19:20:19.4653944Z
-updated_at: 2026-12-29T19:20:19.4653944Z
+updated_at: 2026-12-29T19:25:28.7455115Z
 completed_at: null
 reopened_at: null
 deleted_at: null
