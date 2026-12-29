@@ -5,8 +5,10 @@ kind: task
 title: Реализовать здоровье, урон, смерть и возрождение
 priority: 10
 parent: STO-01MB1KJVRZKP83EVAAPV3JXMXZ
+depends_on:
+    - TSK-01MB1KRAN58FXC5R8BTNWRMA3Q
 created_at: 2026-12-29T19:17:10.4991255Z
-updated_at: 2026-12-29T19:17:10.4991255Z
+updated_at: 2026-12-29T19:23:54.7248053Z
 completed_at: null
 reopened_at: null
 deleted_at: null
