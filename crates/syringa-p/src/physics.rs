@@ -126,6 +126,30 @@ impl CollisionWorld {
         self.solids.get(id.0).copied()
     }
 
+    pub fn set_solid(&mut self, id: ColliderId, solid: Aabb) -> bool {
+        if let Some(current) = self.solids.get_mut(id.0) {
+            *current = solid;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn sweep_solids(&self, body: Aabb, delta: Vec2) -> Option<(ColliderId, SweepHit)> {
+        self.earliest_solid(body, delta)
+    }
+
+    pub fn support(&self, body: Aabb, epsilon: f32) -> Option<ColliderId> {
+        self.solids.iter().enumerate().find_map(|(index, solid)| {
+            let horizontal_overlap = body.min.x < solid.max.x && body.max.x > solid.min.x;
+            if horizontal_overlap && (body.min.y - solid.max.y).abs() <= epsilon {
+                Some(ColliderId(index))
+            } else {
+                None
+            }
+        })
+    }
+
     pub fn move_body(&self, body: Aabb, delta: Vec2) -> MovementResult {
         const MAX_CONTACTS: usize = 8;
 
