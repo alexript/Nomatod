@@ -5,8 +5,12 @@ kind: task
 title: Реализовать инвентарь и правила смены экипировки
 priority: 10
 parent: STO-01MB1KJW2WFSX1X7N3K2MT030D
+depends_on:
+    - TSK-01MB1KRB73ZAP6J2TM02QEB79P
+    - TSK-01MB1KRBGZYSJ6YH3QHY2GKTJV
+    - TSK-01MB1KV3AFVXR05DJJP2QGF4EG
 created_at: 2026-12-29T19:18:42.8590431Z
-updated_at: 2026-12-29T19:18:42.8590431Z
+updated_at: 2026-12-29T19:24:48.8895354Z
 completed_at: null
 reopened_at: null
 deleted_at: null
