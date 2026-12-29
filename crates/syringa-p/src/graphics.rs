@@ -1,4 +1,5 @@
 pub mod vector;
+mod vector_gpu;
 
 use std::error::Error;
 use std::fmt;
@@ -10,6 +11,8 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::app::WindowSize;
+use vector::{Scene, VectorPoint};
+use vector_gpu::VectorGpu;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
@@ -47,6 +50,7 @@ pub enum GraphicsError {
     CreateSurface(CreateSurfaceError),
     RequestAdapter(RequestAdapterError),
     RequestDevice(RequestDeviceError),
+    Vector(vector::VectorError),
     Surface {
         operation: &'static str,
         source: SurfaceError,
@@ -63,6 +67,7 @@ impl fmt::Display for GraphicsError {
                 write!(formatter, "failed to select GPU adapter: {error}")
             }
             Self::RequestDevice(error) => write!(formatter, "failed to create GPU device: {error}"),
+            Self::Vector(error) => write!(formatter, "vector scene failed: {error}"),
             Self::Surface { operation, source } => {
                 write!(formatter, "GPU surface failed during {operation}: {source}")
             }
@@ -76,6 +81,7 @@ impl Error for GraphicsError {
             Self::CreateSurface(error) => Some(error),
             Self::RequestAdapter(error) => Some(error),
             Self::RequestDevice(error) => Some(error),
+            Self::Vector(error) => Some(error),
             Self::Surface { source, .. } => Some(source),
         }
     }
@@ -87,6 +93,7 @@ pub struct Renderer {
     queue: wgpu::Queue,
     configuration: wgpu::SurfaceConfiguration,
     size: WindowSize,
+    vector: VectorGpu,
 }
 
 impl Renderer {
@@ -146,12 +153,14 @@ impl Renderer {
             alpha_mode,
             view_formats: Vec::new(),
         };
+        let vector = VectorGpu::new(&device, format, configuration.width, configuration.height);
         let renderer = Self {
             surface,
             device,
             queue,
             configuration,
             size,
+            vector,
         };
         if size.width > 0 && size.height > 0 {
             renderer.configure();
@@ -163,14 +172,45 @@ impl Renderer {
         self.size = size;
         self.configuration.width = size.width.max(1);
         self.configuration.height = size.height.max(1);
+        self.vector.resize(
+            &self.device,
+            self.configuration.format,
+            self.configuration.width,
+            self.configuration.height,
+        );
         if size.width > 0 && size.height > 0 {
             self.configure();
         }
     }
 
     pub fn render(&mut self, clear: Color) -> Result<RenderOutcome, GraphicsError> {
+        self.render_internal(clear, None)
+    }
+
+    pub fn render_scene(&mut self, scene: &Scene) -> Result<RenderOutcome, GraphicsError> {
+        self.render_internal(scene.clear, Some(scene))
+    }
+
+    fn render_internal(
+        &mut self,
+        clear: Color,
+        scene: Option<&Scene>,
+    ) -> Result<RenderOutcome, GraphicsError> {
         if self.size.width == 0 || self.size.height == 0 {
             return Ok(RenderOutcome::Skipped);
+        }
+        let mesh = scene
+            .map(Scene::tessellate)
+            .transpose()
+            .map_err(GraphicsError::Vector)?;
+        if let (Some(scene), Some(mesh)) = (scene, mesh.as_ref()) {
+            self.vector.prepare(
+                &self.device,
+                &self.queue,
+                scene.camera,
+                VectorPoint::new(self.size.width as f32, self.size.height as f32),
+                mesh,
+            );
         }
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
@@ -197,15 +237,20 @@ impl Renderer {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("syringa-p clear encoder"),
+                label: Some("syringa-p vector encoder"),
             });
         {
-            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("syringa-p clear pass"),
+            let (target, resolve_target) = if scene.is_some() {
+                (self.vector.msaa_view(), Some(&view))
+            } else {
+                (&view, None)
+            };
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("syringa-p vector pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view: target,
                     depth_slice: None,
-                    resolve_target: None,
+                    resolve_target,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(clear.into()),
                         store: wgpu::StoreOp::Store,
@@ -215,6 +260,9 @@ impl Renderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
+            if scene.is_some() {
+                self.vector.draw(&mut pass);
+            }
         }
         self.queue.submit(Some(encoder.finish()));
         frame.present();

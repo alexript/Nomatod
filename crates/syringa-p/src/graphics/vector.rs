@@ -292,7 +292,7 @@ impl Scene {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct VectorVertex {
     pub position: [f32; 2],
     pub color: [f32; 4],
