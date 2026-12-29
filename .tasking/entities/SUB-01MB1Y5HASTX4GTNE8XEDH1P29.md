@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать формат партитуры и валидацию инструкций
 priority: 10
 parent: TSK-01MB1KYANK394BC8DGQX1DJC9S
+result: 'Добавлены audio::Score/Track/Note, TimedInstruction, MusicInstruction ProgramChange/NoteOn/NoteOff/Marker/End и ScoreError. Track::from_notes компилирует durations в NoteOn/NoteOff, сортирует tick с NoteOff перед NoteOn на границе. Score::validate проверяет BPM/ticks/loop, channels, ordering, loop bounds, channel refs, frequency/velocity, overlaps, dangling NoteOff и незакрытые ноты с точными путями. Добавлены 4 unit-теста: compiled ordering, overlap/back-to-back, invalid tempo/frequency/velocity/loop, unsorted/dangling. Пройдены fmt, Clippy -D warnings и cargo test --workspace (91 passed).'
 created_at: 2026-12-29T22:19:08.5057281Z
-updated_at: 2026-12-29T22:19:08.5057281Z
-completed_at: null
+updated_at: 2026-12-29T22:21:42.0992612Z
+completed_at: 2026-12-29T22:21:42.0992612Z
 reopened_at: null
 deleted_at: null
 ---
