@@ -84,14 +84,20 @@ impl StereoMixer {
     }
 
     pub fn start_voice(&mut self, spec: VoiceSpec) -> VoiceId {
+        self.next_voice_id = self.next_voice_id.wrapping_add(1).max(1);
+        let id = VoiceId(self.next_voice_id);
+        self.start_voice_with_id(id, spec);
+        id
+    }
+
+    pub fn start_voice_with_id(&mut self, id: VoiceId, spec: VoiceSpec) {
         let index = self
             .voices
             .iter()
             .position(|voice| !voice.active)
             .unwrap_or_else(|| self.steal_voice(spec.kind));
-        self.next_voice_id = self.next_voice_id.wrapping_add(1).max(1);
+        self.next_voice_id = self.next_voice_id.max(id.0);
         self.age += 1;
-        let id = VoiceId(self.next_voice_id);
         self.voices[index] = Voice {
             id,
             kind: spec.kind,
@@ -112,7 +118,6 @@ impl StereoMixer {
             stopping: false,
             age: self.age,
         };
-        id
     }
 
     pub fn stop_voice(&mut self, id: VoiceId) {

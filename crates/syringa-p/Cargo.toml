@@ -7,9 +7,11 @@ license.workspace = true
 
 [dependencies]
 bytemuck.workspace = true
+cpal.workspace = true
 gilrs.workspace = true
 lyon.workspace = true
 pollster.workspace = true
+ringbuf.workspace = true
 serde.workspace = true
 wgpu.workspace = true
 winit.workspace = true
