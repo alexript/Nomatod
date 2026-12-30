@@ -21,7 +21,24 @@
             "kind": "rectangle",
             "center": {"x": 12.0, "y": 5.0},
             "half_extents": {"x": 12.0, "y": 5.0},
-            "style": {"fill": [0.067, 0.110, 0.157, 1.0], "stroke": null, "stroke_width": 0.0}
+            "style": {"fill": [0.051, 0.141, 0.157, 1.0], "stroke": null, "stroke_width": 0.0}
+          },
+          {
+            "kind": "polyline",
+            "points": [{"x": 1.0, "y": 1.5}, {"x": 2.0, "y": 2.0}, {"x": 3.0, "y": 1.5}],
+            "style": {"fill": null, "stroke": [0.153, 0.376, 0.400, 1.0], "stroke_width": 0.05}
+          },
+          {
+            "kind": "circle",
+            "center": {"x": 4.0, "y": 1.4},
+            "radius": 0.16,
+            "style": {"fill": null, "stroke": [0.333, 0.867, 0.878, 1.0], "stroke_width": 0.03}
+          },
+          {
+            "kind": "rectangle",
+            "center": {"x": 6.0, "y": 1.4},
+            "half_extents": {"x": 0.8, "y": 0.2},
+            "style": {"fill": null, "stroke": [0.651, 0.373, 0.239, 1.0], "stroke_width": 0.04}
           }
         ]
       }

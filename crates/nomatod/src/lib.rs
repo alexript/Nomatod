@@ -35,6 +35,7 @@ pub mod character_animation;
 pub mod combat;
 pub mod common_enemies;
 pub mod content;
+pub mod content_audit;
 pub mod controls;
 pub mod enemy_actor;
 pub mod enemy_ai;
