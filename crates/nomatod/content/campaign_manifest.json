@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "levels": [
+    {"id":"level.vertical_slice","order":1,"path":"vertical_slice.json","budget":{"normal_health":60.0,"boss_health":null,"normal_attack":12.0,"boss_attack":null,"artifact_quality":1}},
+    {"id":"level.biome2","order":2,"path":"biome2_level.json","budget":{"normal_health":90.0,"boss_health":180.0,"normal_attack":16.0,"boss_attack":24.0,"artifact_quality":2}},
+    {"id":"level.biome3","order":3,"path":"biome3_level.json","budget":{"normal_health":110.0,"boss_health":null,"normal_attack":20.0,"boss_attack":null,"artifact_quality":3}},
+    {"id":"level.biome4","order":4,"path":"biome4_level.json","budget":{"normal_health":130.0,"boss_health":320.0,"normal_attack":22.0,"boss_attack":28.0,"artifact_quality":4}},
+    {"id":"level.biome5","order":5,"path":"biome5_level.json","budget":{"normal_health":150.0,"boss_health":null,"normal_attack":24.0,"boss_attack":null,"artifact_quality":5}}
+  ]
+}
