@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
     - SUB-01MB45S7H22XM66J8CK1RB9GXC
+result: 'Проведена приёмка production application: обычный release nomatod.exe открывает gameplay с векторным окружением/HUD, keyboard input работает, pause/resume подтверждён, auto-exit отсутствует. Добавлен regression-тест, гарантирующий оператора внутри мировых границ камеры и исправляющий проверку мировых координат tessellation. Полный --regression-smoke прошёл дважды: 33 headless scenarios, 30 fixed-tick completions всех операторов на всех пяти уровнях, death/retry, оба optional boss, CampaignComplete, keyboard/gamepad. cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (231 Nomatod, 103 syringa-p, 4 doctest) зелёные. Автоматический OS-маршрут до эвакуации не завершился, поэтому прохождения и death/retry зафиксированы по regression suite; временные скриншоты и smoke script удалены. Коммит 0dcb4b6.'
 created_at: 2026-12-30T19:10:42.7220065Z
-updated_at: 2026-12-30T19:10:42.7220065Z
-completed_at: null
+updated_at: 2026-12-30T19:49:01.9427492Z
+completed_at: 2026-12-30T19:49:01.9427492Z
 reopened_at: null
 deleted_at: null
 ---
