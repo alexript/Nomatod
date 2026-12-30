@@ -174,6 +174,8 @@ pub struct ParticleSystem {
     particles: Vec<Particle>,
     emitters: Vec<Emitter>,
     pending_emissions: Vec<ParticleEmission>,
+    world_count: usize,
+    ui_count: usize,
     budget: ParticleBudget,
     intensity: f32,
     reduced_motion: bool,
@@ -188,6 +190,8 @@ impl ParticleSystem {
             particles: Vec::with_capacity(WORLD_PARTICLE_LIMIT + UI_PARTICLE_LIMIT),
             emitters: Vec::with_capacity(EMITTER_LIMIT),
             pending_emissions: Vec::with_capacity(EMITTER_LIMIT),
+            world_count: 0,
+            ui_count: 0,
             budget,
             intensity: 1.0,
             reduced_motion: false,
@@ -228,6 +232,7 @@ impl ParticleSystem {
             }
             let particle = self.create_particle(emission);
             self.particles.push(particle);
+            *self.count_mut(emission.space) += 1;
             emitted += 1;
         }
         emitted
@@ -293,6 +298,16 @@ impl ParticleSystem {
         }
         self.particles
             .retain(|particle| particle.age_ticks < particle.lifetime_ticks);
+        self.world_count = self
+            .particles
+            .iter()
+            .filter(|particle| particle.space == ParticleSpace::World)
+            .count();
+        self.ui_count = self
+            .particles
+            .iter()
+            .filter(|particle| particle.space == ParticleSpace::Ui)
+            .count();
     }
 
     pub fn draw(&self, scene: &mut Scene) {
@@ -310,6 +325,8 @@ impl ParticleSystem {
     pub fn clear(&mut self) {
         self.particles.clear();
         self.emitters.clear();
+        self.world_count = 0;
+        self.ui_count = 0;
     }
 
     pub fn particles(&self) -> &[Particle] {
@@ -317,10 +334,21 @@ impl ParticleSystem {
     }
 
     pub fn len(&self, space: ParticleSpace) -> usize {
-        self.particles
-            .iter()
-            .filter(|particle| particle.space == space)
-            .count()
+        self.count(space)
+    }
+
+    fn count(&self, space: ParticleSpace) -> usize {
+        match space {
+            ParticleSpace::World => self.world_count,
+            ParticleSpace::Ui => self.ui_count,
+        }
+    }
+
+    fn count_mut(&mut self, space: ParticleSpace) -> &mut usize {
+        match space {
+            ParticleSpace::World => &mut self.world_count,
+            ParticleSpace::Ui => &mut self.ui_count,
+        }
     }
 
     pub fn emitter_count(&self) -> usize {
@@ -393,6 +421,7 @@ impl ParticleSystem {
             });
         if let Some(index) = remove {
             self.particles.remove(index);
+            *self.count_mut(space) -= 1;
             true
         } else {
             false

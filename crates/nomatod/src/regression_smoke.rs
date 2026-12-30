@@ -3,7 +3,7 @@ use std::process::ExitCode;
 type Scenario = (&'static str, fn() -> ExitCode);
 
 pub fn run() -> ExitCode {
-    let scenarios: [Scenario; 26] = [
+    let scenarios: [Scenario; 27] = [
         ("artifact catalog", crate::artifact_catalog_smoke::run),
         ("campaign enemies", crate::campaign_enemies_smoke::run),
         ("campaign routes", crate::campaign_routes_smoke::run),
@@ -13,6 +13,7 @@ pub fn run() -> ExitCode {
         ("enemy AI", crate::enemy_smoke::run),
         ("audiovisual feedback", crate::feedback_smoke::run),
         ("audio performance", crate::audio_performance_smoke::run),
+        ("frame performance", crate::frame_performance_smoke::run),
         ("biome 1 enemies", crate::biome1_enemies_smoke::run),
         ("biome 2 enemies", crate::biome2_enemies_smoke::run),
         ("biome 3 enemies", crate::biome3_enemies_smoke::run),
@@ -52,6 +53,6 @@ pub fn run() -> ExitCode {
     if crate::hud_smoke::run() != ExitCode::SUCCESS {
         return ExitCode::FAILURE;
     }
-    println!("Regression suite passed: 28 headless scenarios");
+    println!("Regression suite passed: 29 headless scenarios");
     ExitCode::SUCCESS
 }
