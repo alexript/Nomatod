@@ -26,6 +26,7 @@ pub mod boss_relay_warden_visual;
 pub mod campaign_balance;
 pub mod campaign_enemies;
 pub mod campaign_flow;
+pub mod campaign_routes;
 pub mod campaign_screens;
 pub mod campaign_screens_visual;
 pub mod character_animation;
