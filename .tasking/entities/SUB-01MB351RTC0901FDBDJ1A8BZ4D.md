@@ -8,9 +8,10 @@ parent: TSK-01MB1KV7BHCPER0W7702ZX7QH9
 depends_on:
     - SUB-01MB351RTC0901FDBDHT5Q7B0M
     - SUB-01MB351RTC0901FDBDHXQ8GSZP
+result: 'Добавлены biome2_level.json и Biome2Encounter: Charger/Mortar/Drifter/MineLayer создаются только на уровне 2 по first_tick 0/90/180/270. validate_biome2_levels требует последовательность и запрещает типы на других уровнях. Добавлены локализации и --biome2-enemies-smoke: tutorial timeline, отклонение неверных кампаний, отсутствие общих ID с биомом 1, artifact power 1→2, рывок/3 области/фазовый сдвиг/отступление и одна мина на 15 damage, 2 vector scenes. Проверки: fmt/clippy, cargo test --workspace (250 тестов), --biome1-enemies-smoke и --level-loader-smoke. Коммит 65dd747.'
 created_at: 2026-12-30T09:38:39.5640521Z
-updated_at: 2026-12-30T09:38:39.5640521Z
-completed_at: null
+updated_at: 2026-12-30T09:55:41.6276974Z
+completed_at: 2026-12-30T09:55:41.6276974Z
 reopened_at: null
 deleted_at: null
 ---
