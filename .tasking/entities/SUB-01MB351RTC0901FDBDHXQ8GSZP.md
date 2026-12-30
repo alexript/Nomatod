@@ -5,9 +5,10 @@ kind: subtask
 title: Создать векторные силуэты и анимации биома 2
 priority: 30
 parent: TSK-01MB1KV7BHCPER0W7702ZX7QH9
+result: 'Добавлен Biome2Visual с четырьмя уникальными силуэтами и детерминированными процедурными анимациями. Charger имеет стрелки рывка и afterimages, Mortar — pods/barrels и три кольца залпа, Drifter — pulsing shards и фазовые дубликаты, MineLayer — moving rack и мины с кольцом и 8 делениями таймера. Telegraph/Attack/Hurt/Dead и движение поддержаны без растров и зависимости только от цвета. Три теста проверяют уникальность mesh-сигнатур, тесселляцию всех атак в двух разрешениях, mine timer/phase geometry и повторяемость. Проверки: fmt/clippy, cargo test --workspace (250 тестов), --enemy-smoke и --vector-smoke. Коммит 7c9483a.'
 created_at: 2026-12-30T09:38:39.5640521Z
-updated_at: 2026-12-30T09:38:39.5640521Z
-completed_at: null
+updated_at: 2026-12-30T09:50:25.9161501Z
+completed_at: 2026-12-30T09:50:25.9161501Z
 reopened_at: null
 deleted_at: null
 ---
