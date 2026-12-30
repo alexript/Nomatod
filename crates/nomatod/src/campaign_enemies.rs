@@ -387,7 +387,6 @@ pub fn load_enemy_definitions() -> Result<Vec<Enemy>, CampaignEnemyError> {
     Ok(enemies)
 }
 
-#[cfg(test)]
 pub fn embedded_levels() -> Vec<Level> {
     [
         include_str!("../content/vertical_slice.json"),
