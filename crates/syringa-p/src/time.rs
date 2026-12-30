@@ -1,20 +1,44 @@
+//! Fixed-timestep simulation clock with bounded catch-up and render interpolation.
+//!
+//! ```
+//! use std::time::Duration;
+//! use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
+//!
+//! let mut clock = FixedClock::new(FixedClockConfig {
+//!     fixed_step: Duration::from_millis(10),
+//!     max_frame_time: Duration::from_millis(100),
+//!     max_steps_per_frame: 3,
+//! })?;
+//! let timing = clock.advance(Duration::from_millis(15));
+//! assert_eq!(timing.tick, Tick(1));
+//! assert_eq!(timing.updates, 1);
+//! assert_eq!(timing.interpolation, 0.5);
+//! # Ok::<(), syringa_p::time::ClockError>(())
+//! ```
+
 use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
+/// Monotonically increasing fixed simulation tick.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Tick(pub u64);
 
 impl Tick {
+    /// Returns the zero-based tick counter.
     pub const fn get(self) -> u64 {
         self.0
     }
 }
 
+/// Timing and catch-up limits for [`FixedClock`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FixedClockConfig {
+    /// Duration of one deterministic simulation update.
     pub fixed_step: Duration,
+    /// Largest frame duration accepted into the accumulator.
     pub max_frame_time: Duration,
+    /// Largest number of simulation updates produced by one advance.
     pub max_steps_per_frame: u32,
 }
 
@@ -28,10 +52,14 @@ impl Default for FixedClockConfig {
     }
 }
 
+/// Invalid fixed-clock configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClockError {
+    /// `fixed_step` was zero.
     ZeroFixedStep,
+    /// `max_frame_time` was zero.
     ZeroMaxFrameTime,
+    /// `max_steps_per_frame` was zero.
     ZeroMaxSteps,
 }
 
@@ -47,14 +75,20 @@ impl fmt::Display for ClockError {
 
 impl Error for ClockError {}
 
+/// Simulation progress produced by one call to [`FixedClock::advance`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrameTiming {
+    /// Latest completed fixed tick.
     pub tick: Tick,
+    /// Number of fixed updates to run for this frame.
     pub updates: u32,
+    /// Fraction of a fixed step remaining for render interpolation, from 0 to 1.
     pub interpolation: f32,
+    /// Whether excess accumulated lag was discarded to bound catch-up work.
     pub dropped_lag: bool,
 }
 
+/// Accumulates wall-clock time into deterministic fixed simulation ticks.
 #[derive(Debug, Clone)]
 pub struct FixedClock {
     config: FixedClockConfig,
@@ -64,6 +98,7 @@ pub struct FixedClock {
 }
 
 impl FixedClock {
+    /// Creates an unpaused clock at tick zero.
     pub fn new(config: FixedClockConfig) -> Result<Self, ClockError> {
         if config.fixed_step.is_zero() {
             return Err(ClockError::ZeroFixedStep);
@@ -82,6 +117,10 @@ impl FixedClock {
         })
     }
 
+    /// Adds elapsed wall-clock time and returns the fixed updates to execute.
+    ///
+    /// Elapsed time is clamped to `max_frame_time`. Lag remaining after the update
+    /// limit is discarded and reported through [`FrameTiming::dropped_lag`].
     pub fn advance(&mut self, elapsed: Duration) -> FrameTiming {
         if self.paused {
             return self.timing(0, false);
@@ -102,6 +141,7 @@ impl FixedClock {
         self.timing(updates, dropped_lag)
     }
 
+    /// Pauses or resumes simulation, discarding accumulated time on a state change.
     pub fn set_paused(&mut self, paused: bool) {
         if self.paused != paused {
             self.accumulator = Duration::ZERO;
@@ -109,18 +149,22 @@ impl FixedClock {
         self.paused = paused;
     }
 
+    /// Returns the latest completed fixed tick.
     pub const fn tick(&self) -> Tick {
         self.tick
     }
 
+    /// Returns the configured simulation step duration.
     pub const fn fixed_step(&self) -> Duration {
         self.config.fixed_step
     }
 
+    /// Reports whether wall-clock time currently advances simulation.
     pub const fn is_paused(&self) -> bool {
         self.paused
     }
 
+    /// Returns the fractional fixed step used for render interpolation.
     pub fn interpolation(&self) -> f32 {
         if self.paused {
             0.0

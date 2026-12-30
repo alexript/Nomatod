@@ -1,3 +1,10 @@
+//! Native window lifecycle and the fixed-timestep application loop.
+//!
+//! [`run_window`] provides platform events without imposing a game loop. [`run_game`]
+//! adds fixed-tick updates, interpolated vector rendering, input snapshots, pause on
+//! focus loss, and renderer recovery. Both entry points own the platform event loop
+//! and must be called from the thread required by the target operating system.
+
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
@@ -17,10 +24,14 @@ use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
 
 const CLEAR_COLOR: Color = Color::rgba(0.015, 0.02, 0.035, 1.0);
 
+/// Initial native window settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowConfig {
+    /// Text displayed in the window title bar.
     pub title: String,
+    /// Initial logical client-area size in pixels.
     pub size: WindowSize,
+    /// Whether the user can resize the window.
     pub resizable: bool,
 }
 
@@ -34,6 +45,7 @@ impl Default for WindowConfig {
     }
 }
 
+/// Logical client-area dimensions in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WindowSize {
     pub width: u32,
@@ -41,16 +53,22 @@ pub struct WindowSize {
 }
 
 impl WindowSize {
+    /// Creates a size from logical pixel dimensions.
     pub const fn new(width: u32, height: u32) -> Self {
         Self { width, height }
     }
 }
 
+/// Observable native window state supplied with every platform event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowState {
+    /// Current logical client-area size.
     pub size: WindowSize,
+    /// Whether the window currently receives keyboard focus.
     pub focused: bool,
+    /// Whether the operating system has suspended the application.
     pub suspended: bool,
+    /// Whether the user or platform requested application shutdown.
     pub close_requested: bool,
 }
 
@@ -65,27 +83,43 @@ impl WindowState {
     }
 }
 
+/// Window and rendering events emitted by the native event loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlatformEvent {
+    /// The native window was created for the first time.
     Created,
+    /// Keyboard focus changed; the payload is the new focused state.
     FocusChanged(bool),
+    /// The client area changed size.
     Resized(WindowSize),
+    /// The platform suspended the application and released its renderer.
     Suspended,
+    /// The platform resumed the application and recreated its renderer if needed.
     Resumed,
+    /// The user or platform requested shutdown.
     CloseRequested,
+    /// The application should update and produce a frame.
     RedrawRequested,
+    /// A rendered frame was successfully presented.
     FramePresented,
 }
 
+/// Command returned by an event handler or game callback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowAction {
+    /// Keep the event loop running without a platform request.
     Continue,
+    /// Request orderly event-loop shutdown.
     Exit,
+    /// Request a new logical client-area size.
     Resize(WindowSize),
+    /// Minimize or restore the native window.
     SetMinimized(bool),
+    /// Ask the platform to focus the native window.
     FocusWindow,
 }
 
+/// Mutable vector scene associated with one render callback.
 pub struct Frame {
     scene: Scene,
 }
@@ -104,10 +138,12 @@ impl Frame {
         }
     }
 
+    /// Returns the scene being prepared for presentation.
     pub fn scene(&self) -> &Scene {
         &self.scene
     }
 
+    /// Returns the scene for adding vector drawing commands.
     pub fn scene_mut(&mut self) -> &mut Scene {
         &mut self.scene
     }
@@ -134,25 +170,35 @@ impl FrameOutput {
     }
 }
 
+/// Configuration for the complete fixed-timestep application loop.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EngineConfig {
+    /// Native window settings.
     pub window: WindowConfig,
+    /// Simulation clock and catch-up limits.
     pub clock: FixedClockConfig,
 }
 
+/// Game callbacks driven by [`run_game`].
 pub trait Game {
+    /// Advances deterministic simulation by one fixed tick.
     fn update(&mut self, tick: Tick, input: &InputSnapshot) -> WindowAction;
 
+    /// Builds a vector frame using the fractional fixed-step interpolation.
     fn render(&mut self, interpolation: f32, frame: &mut Frame) -> WindowAction;
 
+    /// Handles a platform event not consumed by the fixed-timestep loop.
     fn event(&mut self, _event: PlatformEvent, _state: &WindowState) -> WindowAction {
         WindowAction::Continue
     }
 }
 
+/// Failure to configure or run the complete application loop.
 #[derive(Debug)]
 pub enum EngineError {
+    /// Invalid fixed-clock configuration.
     Clock(ClockError),
+    /// Native window or renderer failure.
     Window(WindowError),
 }
 
@@ -174,10 +220,14 @@ impl Error for EngineError {
     }
 }
 
+/// Native event-loop, window creation, or rendering failure.
 #[derive(Debug)]
 pub enum WindowError {
+    /// The platform event loop could not be created or run.
     EventLoop(EventLoopError),
+    /// The operating system rejected native window creation.
     CreateWindow(OsError),
+    /// GPU initialization or presentation failed.
     Graphics(GraphicsError),
 }
 
@@ -201,6 +251,10 @@ impl Error for WindowError {
     }
 }
 
+/// Runs a native event loop and presents an empty scene.
+///
+/// The handler controls the window through [`WindowAction`]. This entry point is
+/// useful for platform smoke tests and applications that manage their own loop.
 pub fn run_window<F>(config: WindowConfig, mut handler: F) -> Result<(), WindowError>
 where
     F: FnMut(PlatformEvent, &WindowState) -> WindowAction + 'static,
@@ -235,6 +289,11 @@ where
     }
 }
 
+/// Runs fixed-tick updates and interpolated vector rendering until exit.
+///
+/// Focus loss and suspension pause simulation. A non-[`WindowAction::Continue`]
+/// result from any callback is applied immediately; rendering is skipped when the
+/// platform has no active renderer.
 pub fn run_game<G>(config: EngineConfig, mut game: G) -> Result<(), EngineError>
 where
     G: Game + 'static,

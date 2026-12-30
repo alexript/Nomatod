@@ -1,3 +1,19 @@
+//! Keyboard, mouse, and gamepad state with explicit one-snapshot transitions.
+//!
+//! [`Input`] accepts native events or deterministic synthetic state changes. Call
+//! [`Input::snapshot`] once per simulation tick: the returned [`InputSnapshot`]
+//! preserves `JustPressed` and `JustReleased` for that tick, then those transitions
+//! are cleared from the live state.
+//!
+//! ```
+//! use syringa_p::input::{ButtonState, Input, Key};
+//!
+//! let mut input = Input::new();
+//! input.set_key(Key::Space, true);
+//! assert_eq!(input.snapshot().key(Key::Space), ButtonState::JustPressed);
+//! assert_eq!(input.snapshot().key(Key::Space), ButtonState::Pressed);
+//! ```
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use gilrs::{Axis as GilrsAxis, Button as GilrsButton, EventType as GilrsEventType};
@@ -7,6 +23,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// Physical keyboard keys supported by the engine's platform-independent mapping.
 pub enum Key {
     W,
     A,
@@ -55,10 +72,12 @@ pub enum Key {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
+/// Engine-local identifier of a connected gamepad.
 pub struct GamepadId(pub u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// Platform-independent gamepad buttons using conventional face-button names.
 pub enum GamepadButton {
     South,
     East,
@@ -80,6 +99,7 @@ pub enum GamepadButton {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// Analog gamepad axes normalized to the range `-1.0..=1.0`.
 pub enum GamepadAxis {
     LeftX,
     LeftY,
@@ -91,22 +111,29 @@ pub enum GamepadAxis {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// Mouse buttons accepted by the platform-independent input state.
 pub enum MouseButton {
     Left,
     Right,
     Middle,
 }
 
+/// Button level and edge transition observed in one input snapshot.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ButtonState {
+    /// The button is up and did not change in this snapshot.
     #[default]
     Released,
+    /// The button remains down after an earlier snapshot.
     Pressed,
+    /// The button changed from up to down in this snapshot.
     JustPressed,
+    /// The button changed from down to up in this snapshot.
     JustReleased,
 }
 
 impl ButtonState {
+    /// Reports whether the button is held down, including its initial press tick.
     pub const fn is_down(self) -> bool {
         matches!(self, Self::Pressed | Self::JustPressed)
     }
@@ -178,6 +205,7 @@ struct GamepadState {
     axes: BTreeMap<GamepadAxis, f32>,
 }
 
+/// Immutable input state captured for one simulation tick.
 #[derive(Clone, Default)]
 pub struct InputSnapshot {
     keyboard: Buttons<Key>,
@@ -186,14 +214,17 @@ pub struct InputSnapshot {
 }
 
 impl InputSnapshot {
+    /// Returns the state of a physical keyboard key.
     pub fn key(&self, key: Key) -> ButtonState {
         self.keyboard.state(key)
     }
 
+    /// Returns the state of a mouse button.
     pub fn mouse_button(&self, button: MouseButton) -> ButtonState {
         self.mouse.state(button)
     }
 
+    /// Returns a button state for one gamepad, or `Released` when it is absent.
     pub fn gamepad_button(&self, id: GamepadId, button: GamepadButton) -> ButtonState {
         self.gamepads
             .get(&id)
@@ -202,6 +233,7 @@ impl InputSnapshot {
             })
     }
 
+    /// Combines a button across gamepads, prioritizing press over release edges.
     pub fn any_gamepad_button(&self, button: GamepadButton) -> ButtonState {
         let states = self
             .gamepads
@@ -226,6 +258,7 @@ impl InputSnapshot {
         }
     }
 
+    /// Returns an axis value for a connected gamepad, or zero when unavailable.
     pub fn axis(&self, id: GamepadId, axis: GamepadAxis) -> f32 {
         self.gamepads
             .get(&id)
@@ -235,6 +268,7 @@ impl InputSnapshot {
             .unwrap_or(0.0)
     }
 
+    /// Returns the connected-gamepad axis value with the largest magnitude.
     pub fn any_axis(&self, axis: GamepadAxis) -> f32 {
         self.gamepad_ids()
             .map(|id| self.axis(id, axis))
@@ -247,6 +281,7 @@ impl InputSnapshot {
             })
     }
 
+    /// Iterates over currently connected gamepad identifiers in stable order.
     pub fn gamepad_ids(&self) -> impl Iterator<Item = GamepadId> + '_ {
         self.gamepads
             .iter()
@@ -254,6 +289,7 @@ impl InputSnapshot {
             .map(|(id, _)| *id)
     }
 
+    /// Reports whether the specified gamepad is connected.
     pub fn gamepad_connected(&self, id: GamepadId) -> bool {
         self.gamepads
             .get(&id)
@@ -261,6 +297,7 @@ impl InputSnapshot {
     }
 }
 
+/// Mutable keyboard, mouse, and gamepad state fed by native or synthetic events.
 pub struct Input {
     keyboard: Buttons<Key>,
     mouse: Buttons<MouseButton>,
@@ -275,6 +312,7 @@ impl Default for Input {
 }
 
 impl Input {
+    /// Creates released input state and initializes gamepad support when available.
     pub fn new() -> Self {
         Self {
             keyboard: Buttons::default(),
@@ -284,6 +322,7 @@ impl Input {
         }
     }
 
+    /// Applies a native keyboard event and reports whether its key is supported.
     pub fn handle_key_event(&mut self, event: &winit::event::KeyEvent) -> bool {
         let PhysicalKey::Code(code) = event.physical_key else {
             return false;
@@ -295,6 +334,7 @@ impl Input {
         true
     }
 
+    /// Applies a native mouse event and reports whether its button is supported.
     pub fn handle_mouse_event(
         &mut self,
         state: ElementState,
@@ -310,6 +350,7 @@ impl Input {
         true
     }
 
+    /// Drains pending native gamepad connection, button, and axis events.
     pub fn poll_gamepads(&mut self) {
         let Some(mut gilrs) = self.gilrs.take() else {
             return;
@@ -342,25 +383,30 @@ impl Input {
         self.gilrs = Some(gilrs);
     }
 
+    /// Sets a keyboard key level, creating an edge only when the level changes.
     pub fn set_key(&mut self, key: Key, down: bool) {
         self.keyboard.set(key, down);
     }
 
+    /// Sets a mouse button level, creating an edge only when the level changes.
     pub fn set_mouse_button(&mut self, button: MouseButton, down: bool) {
         self.mouse.set(button, down);
     }
 
+    /// Releases all held keyboard and mouse buttons while preserving release edges.
     pub fn release_keyboard_and_mouse(&mut self) {
         self.keyboard.release_all();
         self.mouse.release_all();
     }
 
+    /// Marks a gamepad connected and resets its previous button and axis state.
     pub fn connect_gamepad(&mut self, id: GamepadId) {
         let gamepad = self.gamepads.entry(id).or_default();
         gamepad.reset();
         gamepad.connected = true;
     }
 
+    /// Disconnects a gamepad, releasing held buttons and clearing all axes.
     pub fn disconnect_gamepad(&mut self, id: GamepadId) {
         if let Some(gamepad) = self.gamepads.get_mut(&id) {
             gamepad.buttons.release_all();
@@ -369,10 +415,12 @@ impl Input {
         }
     }
 
+    /// Sets a gamepad button level and connects the gamepad if necessary.
     pub fn set_gamepad_button(&mut self, id: GamepadId, button: GamepadButton, down: bool) {
         self.gamepad_mut(id).buttons.set(button, down);
     }
 
+    /// Sets a finite axis value clamped to `-1.0..=1.0`; non-finite input becomes zero.
     pub fn set_gamepad_axis(&mut self, id: GamepadId, axis: GamepadAxis, value: f32) {
         let value = if value.is_finite() {
             value.clamp(-1.0, 1.0)
@@ -382,6 +430,10 @@ impl Input {
         self.gamepad_mut(id).axes.insert(axis, value);
     }
 
+    /// Captures the current state and clears edge transitions for the next tick.
+    ///
+    /// Disconnected gamepads remain in this snapshot to expose their final release
+    /// edges and are removed from the live state afterward.
     pub fn snapshot(&mut self) -> InputSnapshot {
         let snapshot = InputSnapshot {
             keyboard: self.keyboard.clone(),
