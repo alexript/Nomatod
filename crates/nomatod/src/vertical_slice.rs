@@ -169,6 +169,24 @@ impl VerticalSliceRoom {
         Ok(room)
     }
 
+    pub fn load_level1_with_operator(operator: Operator) -> Result<Self, VerticalSliceError> {
+        let mut room = Self::load_level1()?;
+        let movement = MovementParameters::from_profile(&operator.movement);
+        room.content.operators[0] = operator;
+        room.inventory = BrigadeInventory::from_content(&room.content)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        room.inventory.start_level();
+        let stats = room.inventory.active_stats();
+        room.session = LevelSession::new(
+            room.compiled.player_spawn,
+            movement,
+            stats.maximum_health.round() as u32,
+            30,
+            room.level.bounds.min.y - 5.0,
+        );
+        Ok(room)
+    }
+
     pub fn step(
         &mut self,
         input: VerticalSliceInput,
