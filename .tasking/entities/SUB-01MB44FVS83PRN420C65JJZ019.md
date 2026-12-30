@@ -5,9 +5,10 @@ kind: subtask
 title: Подключить смену оружия и улучшений к вводу
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
+result: 'WeaponNext/WeaponPrevious подключены к VerticalSliceInput и общей CampaignRoom для всех уровней через L/I и shoulder-кнопки. Добавлены BrigadeInventory::switch_weapon_previous и фильтр доступного оружия по ArtifactRegistry совместимости: несовместимые предметы пропускаются, циклы next/previous сохраняют active operator и существующие energy/loadout правила. Выбор оружия создаёт VerticalSliceEvent::WeaponChanged и используется GameFeedback. Тест подтверждает клавиатурное и gamepad переключение, изменение полного DamagePacket реальных ActiveShot и возврат к исходному оружию. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (228 Nomatod, 103 syringa-p, 4 doctest); --vertical-slice-smoke; --campaign-routes-smoke; --window-smoke. Коммит 4e7e0cd.'
 created_at: 2026-12-30T18:48:07.2087407Z
-updated_at: 2026-12-30T18:48:07.2087407Z
-completed_at: null
+updated_at: 2026-12-30T18:57:58.2666321Z
+completed_at: 2026-12-30T18:57:58.2666321Z
 reopened_at: null
 deleted_at: null
 ---
