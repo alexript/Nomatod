@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::artifacts::Loadout;
 use crate::content::Id;
 use crate::controls::ControlSettings;
+use crate::settings::Preferences;
 
 pub const SAVE_SCHEMA_VERSION: u32 = 1;
 
@@ -23,6 +24,8 @@ pub struct SaveData {
     pub loadouts: Vec<Loadout>,
     pub language: String,
     pub controls: ControlSettings,
+    #[serde(default)]
+    pub preferences: Preferences,
 }
 
 impl Default for SaveData {
@@ -35,6 +38,7 @@ impl Default for SaveData {
             loadouts: Vec::new(),
             language: "en".to_owned(),
             controls: ControlSettings::default(),
+            preferences: Preferences::default(),
         }
     }
 }
@@ -62,6 +66,7 @@ impl SaveData {
         self.controls
             .validate()
             .map_err(|errors| format!("invalid controls: {errors:?}"))?;
+        self.preferences.validate()?;
         Ok(())
     }
 }

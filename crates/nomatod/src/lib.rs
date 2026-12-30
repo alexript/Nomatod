@@ -34,5 +34,6 @@ pub mod movement;
 pub mod roboticist;
 pub mod roboticist_visual;
 pub mod save;
+pub mod settings;
 pub mod ui_navigation;
 pub mod vertical_slice;
