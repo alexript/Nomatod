@@ -256,6 +256,16 @@ fn draw_operators(
             )?;
         }
     }
+    text(
+        scene,
+        font,
+        localizer,
+        "ui.operator.equipment_hint",
+        VectorPoint::new(-7.2, -5.25),
+        0.2,
+        14.4,
+        MUTED,
+    )?;
     Ok(())
 }
 

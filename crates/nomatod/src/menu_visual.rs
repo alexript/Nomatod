@@ -3,6 +3,7 @@ use syringa_p::graphics::text::{TextAlign, TextRun, TextStyle, VectorFont};
 use syringa_p::graphics::ui::{self, UiRect};
 use syringa_p::graphics::vector::{Scene, VectorPoint};
 
+use crate::arsenal_visual::draw_arsenal;
 use crate::campaign_screens_visual::draw_campaign_screens;
 use crate::controls::Action;
 use crate::inventory::BrigadeInventory;
@@ -76,6 +77,12 @@ pub fn draw_menu(
             }
             draw_prompts(scene, font, localizer)?;
             Ok(())
+        }
+        MenuView::Equipment => {
+            let arsenal = controller
+                .arsenal()
+                .ok_or_else(|| "equipment view has no arsenal screen".to_owned())?;
+            draw_arsenal(scene, font, localizer, arsenal, inventory)
         }
         MenuView::Gameplay => {
             clear(scene);
@@ -328,6 +335,7 @@ fn pause_key(id: &str) -> &'static str {
         "resume" => "ui.paused.resume",
         "restart" => "ui.paused.restart",
         "settings" => "ui.main_menu.settings",
+        "equipment" => "ui.operator.equipment",
         _ => "ui.paused.return",
     }
 }

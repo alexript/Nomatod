@@ -107,6 +107,9 @@ impl Game for NomatodApplication {
         {
             return self.fail("menu input failed", error);
         }
+        if let Some(settings_menu) = self.menu.settings_menu() {
+            self.settings = settings_menu.settings().clone();
+        }
         if self.menu.exit_requested() {
             WindowAction::Exit
         } else {
@@ -237,6 +240,8 @@ mod tests {
     use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
 
     use crate::campaign_flow::CampaignState;
+    use crate::controls::Action;
+    use crate::inventory::InventoryPhase;
     use crate::menu::MenuView;
 
     use super::*;
@@ -281,6 +286,20 @@ mod tests {
 
     fn state(application: &NomatodApplication) -> CampaignState {
         application.menu.screens().flow().state()
+    }
+
+    fn focused_artifact(application: &NomatodApplication) -> Id {
+        application
+            .menu
+            .arsenal()
+            .unwrap()
+            .model(&application.inventory)
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|item| item.focused)
+            .unwrap()
+            .id
     }
 
     #[test]
@@ -339,7 +358,7 @@ mod tests {
         tap_key(&mut application, &mut input, &mut tick, Key::Escape);
         assert_eq!(state(&application), CampaignState::Playing);
         tap_key(&mut application, &mut input, &mut tick, Key::Escape);
-        for _ in 0..3 {
+        for _ in 0..4 {
             tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
         }
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -429,6 +448,186 @@ mod tests {
             second,
             GamepadButton::East,
         );
+        assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn settings_update_live_preferences_and_controls() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        let original_volume = application.settings.preferences.music_volume;
+        tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(application.menu.view(), MenuView::Settings);
+        tap_key(&mut application, &mut input, &mut tick, Key::ArrowRight);
+        assert_ne!(
+            application.settings.preferences.music_volume,
+            original_volume
+        );
+        for _ in 0..17 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(
+            application.menu.settings_menu().unwrap().capturing(),
+            Some(Action::Confirm)
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::O);
+        assert!(
+            application.settings.controls.bindings[&Action::Confirm]
+                .keyboard
+                .contains(&Key::O)
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+        assert_eq!(application.menu.view(), MenuView::MainMenu);
+        tap_key(&mut application, &mut input, &mut tick, Key::O);
+        assert_eq!(application.menu.view(), MenuView::Settings);
+    }
+
+    #[test]
+    fn gamepad_equipment_survives_hotplug_between_levels() {
+        let mut application = NomatodApplication::new().unwrap();
+        application
+            .inventory
+            .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
+            .unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        let first = GamepadId(21);
+        input.connect_gamepad(first);
+        for _ in 0..2 {
+            tap_button(
+                &mut application,
+                &mut input,
+                &mut tick,
+                first,
+                GamepadButton::South,
+            );
+        }
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            first,
+            GamepadButton::North,
+        );
+        assert_eq!(state(&application), CampaignState::Equipment);
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            first,
+            GamepadButton::DPadRight,
+        );
+        let focused = focused_artifact(&application);
+        input.disconnect_gamepad(first);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        let second = GamepadId(22);
+        input.connect_gamepad(second);
+        assert_eq!(focused_artifact(&application), focused);
+        for _ in 0..application.inventory.arsenal().len() {
+            if focused_artifact(&application).0 == "artifact.needle_carbine" {
+                break;
+            }
+            tap_button(
+                &mut application,
+                &mut input,
+                &mut tick,
+                second,
+                GamepadButton::DPadDown,
+            );
+        }
+        assert_eq!(focused_artifact(&application).0, "artifact.needle_carbine");
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::South,
+        );
+        assert!(
+            application
+                .inventory
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots
+                .values()
+                .any(|artifact| artifact.0 == "artifact.needle_carbine")
+        );
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::East,
+        );
+        assert_eq!(state(&application), CampaignState::OperatorSelect);
+        assert!(application.menu.arsenal().is_none());
+    }
+
+    #[test]
+    fn pause_equipment_changes_only_active_operator_during_attempt() {
+        let mut application = NomatodApplication::new().unwrap();
+        application
+            .inventory
+            .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
+            .unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        assert_eq!(state(&application), CampaignState::Playing);
+        assert_eq!(application.inventory.phase(), InventoryPhase::InLevel);
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        for _ in 0..3 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(application.menu.view(), MenuView::Equipment);
+        let model = application
+            .menu
+            .arsenal()
+            .unwrap()
+            .model(&application.inventory)
+            .unwrap();
+        assert_eq!(model.phase, InventoryPhase::InLevel);
+        assert!(model.operators.iter().all(|operator| !operator.enabled));
+        tap_key(&mut application, &mut input, &mut tick, Key::ArrowRight);
+        for _ in 0..application.inventory.arsenal().len() {
+            if focused_artifact(&application).0 == "artifact.needle_carbine" {
+                break;
+            }
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert!(
+            application
+                .inventory
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots
+                .values()
+                .any(|artifact| artifact.0 == "artifact.needle_carbine")
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+        assert_eq!(application.menu.view(), MenuView::Pause);
+        assert_eq!(application.inventory.phase(), InventoryPhase::InLevel);
+        assert_eq!(
+            application
+                .menu
+                .screens()
+                .flow()
+                .attempt_operator()
+                .unwrap()
+                .0,
+            "operator.arden"
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
         assert_eq!(state(&application), CampaignState::Playing);
     }
 

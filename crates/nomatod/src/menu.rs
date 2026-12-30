@@ -3,6 +3,7 @@ use std::time::Duration;
 use syringa_p::input::{ButtonState, InputSnapshot};
 use syringa_p::time::{FixedClock, FrameTiming};
 
+use crate::arsenal::ArsenalScreen;
 use crate::campaign_flow::{CampaignState, FlowCommand, FlowError};
 use crate::campaign_screens::CampaignScreens;
 use crate::controls::{Action, ControlSettings};
@@ -11,7 +12,7 @@ use crate::settings::SettingsMenu;
 use crate::ui_navigation::{MenuItem, MenuList};
 
 const MAIN_ITEMS: [&str; 4] = ["continue", "start", "settings", "quit"];
-const PAUSE_ITEMS: [&str; 4] = ["resume", "restart", "settings", "return"];
+const PAUSE_ITEMS: [&str; 5] = ["resume", "restart", "settings", "equipment", "return"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuView {
@@ -20,6 +21,7 @@ pub enum MenuView {
     Gameplay,
     Pause,
     Settings,
+    Equipment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub enum MenuEvent {
     RestartAttempt,
     SettingsOpened,
     SettingsClosed,
+    EquipmentOpened,
+    EquipmentClosed,
     ExitRequested,
 }
 
@@ -57,6 +61,7 @@ pub struct MenuController {
     main_menu: MenuList,
     pause_menu: MenuList,
     settings_menu: Option<SettingsMenu>,
+    arsenal: Option<ArsenalScreen>,
     continue_available: bool,
     exit_requested: bool,
 }
@@ -69,8 +74,9 @@ impl MenuController {
             view: MenuView::MainMenu,
             settings_return: SettingsReturn::MainMenu,
             main_menu: MenuList::new(main_items(continue_available), 4),
-            pause_menu: MenuList::new(pause_items(), 4),
+            pause_menu: MenuList::new(pause_items(), 5),
             settings_menu: None,
+            arsenal: None,
             continue_available,
             exit_requested: false,
         };
@@ -103,6 +109,18 @@ impl MenuController {
             }
             return Ok(Vec::new());
         }
+        if self.view == MenuView::Equipment {
+            return self.handle_equipment(settings, input, inventory);
+        }
+        if self.screens.flow().state() == CampaignState::OperatorSelect && pressed(Action::Special)
+        {
+            self.open_equipment(inventory)?;
+            self.screens
+                .flow_mut()
+                .command(FlowCommand::OpenEquipment, inventory)?;
+            self.synchronize();
+            return Ok(vec![MenuEvent::EquipmentOpened]);
+        }
         match self.screens.flow().state() {
             CampaignState::MainMenu => self.handle_main_menu(pressed, inventory),
             CampaignState::Playing if pressed(Action::Pause) => {
@@ -110,7 +128,7 @@ impl MenuController {
                     .flow_mut()
                     .command(FlowCommand::Pause, inventory)?;
                 self.view = MenuView::Pause;
-                self.pause_menu = MenuList::new(pause_items(), 4);
+                self.pause_menu = MenuList::new(pause_items(), 5);
                 self.clock.set_paused(true);
                 Ok(vec![MenuEvent::Paused])
             }
@@ -139,6 +157,7 @@ impl MenuController {
             CampaignState::MainMenu => MenuView::MainMenu,
             CampaignState::Playing => MenuView::Gameplay,
             CampaignState::Paused => MenuView::Pause,
+            CampaignState::Equipment => MenuView::Equipment,
             _ => MenuView::Campaign,
         };
         self.clock
@@ -193,6 +212,10 @@ impl MenuController {
 
     pub fn set_settings_menu(&mut self, menu: SettingsMenu) {
         self.settings_menu = Some(menu);
+    }
+
+    pub fn arsenal(&self) -> Option<&ArsenalScreen> {
+        self.arsenal.as_ref()
     }
 
     pub fn exit_requested(&self) -> bool {
@@ -274,6 +297,10 @@ impl MenuController {
                 self.view = MenuView::Settings;
                 Ok(vec![MenuEvent::SettingsOpened])
             }
+            "equipment" => {
+                self.open_equipment(inventory)?;
+                Ok(vec![MenuEvent::EquipmentOpened])
+            }
             "return" => {
                 self.screens
                     .flow_mut()
@@ -293,6 +320,36 @@ impl MenuController {
             .command(FlowCommand::Pause, inventory)?;
         self.synchronize();
         Ok(vec![MenuEvent::Resumed])
+    }
+
+    fn open_equipment(&mut self, inventory: &BrigadeInventory) -> Result<(), FlowError> {
+        self.arsenal = Some(ArsenalScreen::new(inventory)?);
+        self.view = MenuView::Equipment;
+        Ok(())
+    }
+
+    fn handle_equipment(
+        &mut self,
+        settings: &ControlSettings,
+        input: &InputSnapshot,
+        inventory: &mut BrigadeInventory,
+    ) -> Result<Vec<MenuEvent>, FlowError> {
+        let pressed = |action| settings.action_state(action, input) == ButtonState::JustPressed;
+        if pressed(Action::Cancel) || pressed(Action::Special) {
+            if self.screens.flow().state() == CampaignState::Equipment {
+                self.screens
+                    .flow_mut()
+                    .command(FlowCommand::Cancel, inventory)?;
+            }
+            self.arsenal = None;
+            self.synchronize();
+            return Ok(vec![MenuEvent::EquipmentClosed]);
+        }
+        self.arsenal
+            .as_mut()
+            .expect("equipment view always has an arsenal")
+            .handle_input(settings, input, inventory)?;
+        Ok(Vec::new())
     }
 
     fn close_settings(&mut self) {

@@ -266,6 +266,7 @@
     "ui.operator.run": "Run",
     "ui.operator.jump": "Jump",
     "ui.operator.equipment": "Equipment",
+    "ui.operator.equipment_hint": "Equipment: K / North button   Back: Backspace / East button",
     "ui.briefing.start": "Confirm to begin the attempt",
     "operator.role.marksman": "Marksman",
     "operator.role.mage": "Mage",
