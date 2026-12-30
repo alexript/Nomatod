@@ -12,6 +12,8 @@ use crate::biome3_enemies::Biome3EnemyCatalog;
 use crate::biome3_runtime::Biome3Encounter;
 use crate::biome4_enemies::Biome4EnemyCatalog;
 use crate::biome4_runtime::Biome4Encounter;
+use crate::biome5_enemies::Biome5EnemyCatalog;
+use crate::biome5_runtime::Biome5Encounter;
 use crate::combat::{
     CombatTarget, CombatWorld, DamagePacket, DamageSource, DamageTarget, EntityId, HitEvent, Team,
 };
@@ -103,6 +105,7 @@ pub struct VerticalSliceRoom {
     biome2: Option<Biome2Encounter>,
     biome3: Option<Biome3Encounter>,
     biome4: Option<Biome4Encounter>,
+    biome5: Option<Biome5Encounter>,
     compiled: CompiledLevel,
     inventory: BrigadeInventory,
     session: LevelSession,
@@ -160,6 +163,7 @@ impl VerticalSliceRoom {
             biome2: None,
             biome3: None,
             biome4: None,
+            biome5: None,
             compiled,
             inventory,
             session,
@@ -290,6 +294,38 @@ impl VerticalSliceRoom {
         Ok(room)
     }
 
+    pub fn load_level5_with_operator(operator: Operator) -> Result<Self, VerticalSliceError> {
+        let mut room = Self::load_level1_with_operator(operator)?;
+        let level: Level = serde_json::from_str(include_str!("../content/biome5_level.json"))
+            .map_err(|error| VerticalSliceError(format!("biome 5 level: {error}")))?;
+        let catalog = Biome5EnemyCatalog::load_embedded()
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        let encounter = Biome5Encounter::from_level(&level, catalog.clone())
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        room.compiled = CompiledLevel::compile(&level)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        room.level = level.clone();
+        room.content.levels = vec![level];
+        room.content.enemies = catalog.enemies;
+        room.biome1 = None;
+        room.biome2 = None;
+        room.biome3 = None;
+        room.biome4 = None;
+        room.biome5 = Some(encounter);
+        room.enemy = None;
+        room.session = LevelSession::new(
+            room.compiled.player_spawn,
+            MovementParameters::from_profile(&room.content.operators[0].movement),
+            room.inventory.active_stats().maximum_health.round() as u32,
+            30,
+            room.level.bounds.min.y - 5.0,
+        );
+        room.combat = CombatWorld::new(room.compiled.platform.collision().clone());
+        room.evacuated = false;
+        room.events.clear();
+        Ok(room)
+    }
+
     pub fn step(
         &mut self,
         input: VerticalSliceInput,
@@ -325,6 +361,7 @@ impl VerticalSliceRoom {
         self.update_biome2()?;
         self.update_biome3()?;
         self.update_biome4()?;
+        self.update_biome5()?;
         self.combat.step(DT);
         let hits = self.combat.events().to_vec();
         for hit in hits {
@@ -404,6 +441,14 @@ impl VerticalSliceRoom {
 
     pub fn biome4_mut(&mut self) -> Option<&mut Biome4Encounter> {
         self.biome4.as_mut()
+    }
+
+    pub fn biome5(&self) -> Option<&Biome5Encounter> {
+        self.biome5.as_ref()
+    }
+
+    pub fn biome5_mut(&mut self) -> Option<&mut Biome5Encounter> {
+        self.biome5.as_mut()
     }
 
     pub fn player_body(&self) -> Aabb {
@@ -608,6 +653,32 @@ impl VerticalSliceRoom {
         Ok(())
     }
 
+    fn update_biome5(&mut self) -> Result<(), VerticalSliceError> {
+        let player_body = self.player_body();
+        let Some(encounter) = &mut self.biome5 else {
+            return Ok(());
+        };
+        for enemy in encounter.enemies() {
+            self.combat.insert_target(CombatTarget {
+                damage: DamageTarget::new(enemy.actor().ai().id(), Team::Enemy),
+                body: enemy.actor().body(),
+            });
+        }
+        let target = CombatTarget {
+            damage: DamageTarget::new(PLAYER_ID, Team::Player),
+            body: player_body,
+        };
+        encounter
+            .step_level_with_combat(&mut self.combat, target, true, DT)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        if encounter.evacuated() && !self.evacuated {
+            self.evacuated = true;
+            self.inventory.finish_level();
+            self.events.push(VerticalSliceEvent::Evacuated);
+        }
+        Ok(())
+    }
+
     fn apply_hit(&mut self, hit: HitEvent) {
         if hit.target == PLAYER_ID && self.session.life == PlayerLife::Alive {
             let source_x = self.enemy.as_ref().map_or_else(
@@ -737,6 +808,22 @@ impl VerticalSliceRoom {
                     .push(VerticalSliceEvent::EnemyDamaged(hit.final_amount));
             }
         } else if let Some(enemy) = self
+            .biome5
+            .as_mut()
+            .and_then(|encounter| encounter.enemy_by_entity_mut(hit.target))
+        {
+            let mut packet = DamagePacket::new(hit.source, hit.kind, hit.raw_amount);
+            packet.specialization_multiplier = hit.multiplier;
+            if enemy.apply_damage(packet) == Ok(DamageOutcome::Died) {
+                let id = Id(enemy.kind().id().to_owned());
+                self.session.runtime.defeated_enemies.insert(id.clone());
+                self.combat.remove_target(hit.target);
+                self.events.push(VerticalSliceEvent::EnemyDefeated(id));
+            } else {
+                self.events
+                    .push(VerticalSliceEvent::EnemyDamaged(hit.final_amount));
+            }
+        } else if let Some(enemy) = self
             .biome1
             .as_mut()
             .and_then(|encounter| encounter.enemy_by_entity_mut(hit.target))
@@ -763,7 +850,11 @@ impl VerticalSliceRoom {
         self.compiled
             .interactions
             .restart(&mut self.compiled.platform);
-        self.enemy = if self.biome2.is_some() || self.biome3.is_some() || self.biome4.is_some() {
+        self.enemy = if self.biome2.is_some()
+            || self.biome3.is_some()
+            || self.biome4.is_some()
+            || self.biome5.is_some()
+        {
             None
         } else {
             Some(spawn_enemy(&self.common_enemies, &self.level)?)
@@ -787,6 +878,11 @@ impl VerticalSliceRoom {
                 .map_err(|error| VerticalSliceError(error.to_string()))?;
         }
         if let Some(encounter) = self.biome4.as_mut() {
+            encounter
+                .retry()
+                .map_err(|error| VerticalSliceError(error.to_string()))?;
+        }
+        if let Some(encounter) = self.biome5.as_mut() {
             encounter
                 .retry()
                 .map_err(|error| VerticalSliceError(error.to_string()))?;
