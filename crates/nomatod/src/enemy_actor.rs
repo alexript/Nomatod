@@ -54,6 +54,18 @@ impl EnemyActor {
         target_alive: bool,
         fixed_dt: f32,
     ) -> &[AiEvent] {
+        self.step_with_attacks(world, combat, target, target_alive, fixed_dt, true)
+    }
+
+    pub fn step_with_attacks(
+        &mut self,
+        world: &PlatformWorld,
+        combat: &mut CombatWorld,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+        emit_attacks: bool,
+    ) -> &[AiEvent] {
         self.ai.set_position(center(self.character.body));
         let target_position = center(target.body);
         let line_of_sight = has_line_of_sight(world, self.ai.position(), target_position);
@@ -74,7 +86,7 @@ impl EnemyActor {
                     origin,
                     target,
                     damage,
-                } => Some((*origin, *target, *damage)),
+                } if emit_attacks => Some((*origin, *target, *damage)),
                 _ => None,
             })
             .collect();
@@ -111,6 +123,10 @@ impl EnemyActor {
 
     pub fn character(&self) -> &KinematicCharacter {
         &self.character
+    }
+
+    pub fn character_mut(&mut self) -> &mut KinematicCharacter {
+        &mut self.character
     }
 
     pub fn behavior(&self) -> &EnemyBehavior {
