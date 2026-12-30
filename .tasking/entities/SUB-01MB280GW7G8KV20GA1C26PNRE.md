@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать версионированное атомарное сохранение
 priority: 20
 parent: TSK-01MB1KV5QQT3RPM8CS31Q2RA9Y
+result: 'Добавлен SaveStore/SaveData, коммит be7227f. Schema v1 сериализует completed/unlocked levels, artifacts, до six unique Loadout (ArtifactSlot/Loadout теперь serde), language и ControlSettings с validate. Platform root: APPDATA Windows, HOME/Library/Application Support macOS, XDG_DATA_HOME/HOME/.local/share Linux. Save выполняет pretty JSON, create dirs, temp write_all+sync_all, atomic MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH) Windows / rename Unix, затем valid backup copy. Load возвращает LoadReport warning и восстанавливает backup при повреждённом primary; оба повреждены дают NoValidSave, отсутствие файлов даёт default. Два теста проверяют roundtrip/recovery/temp cleanup и schema rejection. Стандартные проверки и 201 тест прошли.'
 created_at: 2026-12-30T01:11:09.959277Z
-updated_at: 2026-12-30T01:11:09.959277Z
-completed_at: null
+updated_at: 2026-12-30T01:14:11.9074078Z
+completed_at: 2026-12-30T01:14:11.9074078Z
 reopened_at: null
 deleted_at: null
 ---
