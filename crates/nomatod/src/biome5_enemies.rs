@@ -6,7 +6,7 @@ use syringa_p::physics::{Aabb, Vec2};
 use syringa_p::platform::PlatformWorld;
 
 use crate::combat::{CombatTarget, CombatWorld, DamagePacket, DamageRejection, EntityId};
-use crate::content::{DamageType, Enemy, EnemyMovementKind, Id, Level};
+use crate::content::{Enemy, EnemyMovementKind, Id, Level};
 use crate::enemy_actor::{EnemyActor, EnemyBehavior};
 use crate::enemy_ai::{AiEvent, AiParameters, AiState};
 use crate::health::DamageOutcome;
@@ -291,12 +291,8 @@ impl Biome5Enemy {
         &mut self,
         mut packet: DamagePacket,
     ) -> Result<DamageOutcome, DamageRejection> {
-        let reduction = match (self.kind, packet.kind) {
-            (Biome5EnemyKind::Aegis, DamageType::Kinetic | DamageType::Explosive) => 0.5,
-            (Biome5EnemyKind::Nullifier, DamageType::Arcane | DamageType::Energy) => 0.5,
-            _ => 1.0,
-        };
-        packet.base_amount *= reduction;
+        packet.base_amount *=
+            crate::campaign_enemies::embedded_damage_multiplier(self.kind.id(), packet.kind);
         if self.kind == Biome5EnemyKind::Harbinger && self.vulnerable_ticks > 0 {
             packet.base_amount *= 1.5;
         }
@@ -392,6 +388,7 @@ fn length_squared(vector: Vec2) -> f32 {
 #[cfg(test)]
 mod tests {
     use crate::combat::{DamageSource, DamageTarget, EntityId, Team};
+    use crate::content::DamageType;
 
     use super::*;
 

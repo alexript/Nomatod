@@ -8,7 +8,7 @@ use syringa_p::platform::PlatformWorld;
 use crate::combat::{
     CombatTarget, CombatWorld, DamagePacket, DamageRejection, DamageSource, EntityId, Team,
 };
-use crate::content::{DamageType, Enemy, EnemyMovementKind, Id, Level};
+use crate::content::{Enemy, EnemyMovementKind, Id, Level};
 use crate::enemy_actor::{EnemyActor, EnemyBehavior};
 use crate::enemy_ai::{AiEvent, AiParameters, AiState};
 use crate::health::DamageOutcome;
@@ -282,12 +282,8 @@ impl Biome3Enemy {
         &mut self,
         mut packet: DamagePacket,
     ) -> Result<DamageOutcome, DamageRejection> {
-        let reduction = match (self.kind, packet.kind) {
-            (Biome3EnemyKind::Bulwark, DamageType::Kinetic) => 0.35,
-            (Biome3EnemyKind::Prism, DamageType::Electric | DamageType::Energy) => 0.4,
-            _ => 1.0,
-        };
-        packet.base_amount *= reduction;
+        packet.base_amount *=
+            crate::campaign_enemies::embedded_damage_multiplier(self.kind.id(), packet.kind);
         self.actor.apply_damage(packet)
     }
 
@@ -363,6 +359,7 @@ fn length_squared(vector: Vec2) -> f32 {
 #[cfg(test)]
 mod tests {
     use crate::combat::{DamageTarget, EntityId};
+    use crate::content::DamageType;
     use crate::health::Health;
 
     use super::*;

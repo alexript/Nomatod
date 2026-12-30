@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "enemies": [
+    {"enemy_id":"enemy.skitter","behavior_id":"behavior.common_skitter","exclusive_to":null,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.needlewing","behavior_id":"behavior.common_needlewing","exclusive_to":null,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l1_pouncer","behavior_id":"behavior.l1_pouncer","exclusive_to":1,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l1_evader","behavior_id":"behavior.l1_evader","exclusive_to":1,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l1_zone_warden","behavior_id":"behavior.l1_zone_warden","exclusive_to":1,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l1_guardian","behavior_id":"behavior.l1_guardian","exclusive_to":1,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l2_charger","behavior_id":"behavior.l2_charger","exclusive_to":2,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l2_mortar","behavior_id":"behavior.l2_mortar","exclusive_to":2,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l2_drifter","behavior_id":"behavior.l2_drifter","exclusive_to":2,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l2_minelayer","behavior_id":"behavior.l2_minelayer","exclusive_to":2,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.boss_relay_warden","behavior_id":"behavior.boss_relay_warden","exclusive_to":2,"min_multiplier":1.0,"max_multiplier":1.5,"resistances":[]},
+    {"enemy_id":"enemy.l3_bulwark","behavior_id":"behavior.l3_bulwark","exclusive_to":3,"min_multiplier":0.35,"max_multiplier":1.0,"resistances":[{"kind":"kinetic","multiplier":0.35}]},
+    {"enemy_id":"enemy.l3_prism","behavior_id":"behavior.l3_prism","exclusive_to":3,"min_multiplier":0.4,"max_multiplier":1.0,"resistances":[{"kind":"electric","multiplier":0.4},{"kind":"energy","multiplier":0.4}]},
+    {"enemy_id":"enemy.l3_orbit","behavior_id":"behavior.l3_orbit","exclusive_to":3,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l3_spiker","behavior_id":"behavior.l3_spiker","exclusive_to":3,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l4_rammer","behavior_id":"behavior.l4_rammer","exclusive_to":4,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l4_climber","behavior_id":"behavior.l4_climber","exclusive_to":4,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l4_catapult","behavior_id":"behavior.l4_catapult","exclusive_to":4,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l4_skater","behavior_id":"behavior.l4_skater","exclusive_to":4,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.boss_forge_colossus","behavior_id":"behavior.boss_forge_colossus","exclusive_to":4,"min_multiplier":0.75,"max_multiplier":1.875,"resistances":[]},
+    {"enemy_id":"enemy.l5_aegis","behavior_id":"behavior.l5_aegis","exclusive_to":5,"min_multiplier":0.5,"max_multiplier":1.0,"resistances":[{"kind":"kinetic","multiplier":0.5},{"kind":"explosive","multiplier":0.5}]},
+    {"enemy_id":"enemy.l5_nullifier","behavior_id":"behavior.l5_nullifier","exclusive_to":5,"min_multiplier":0.5,"max_multiplier":1.0,"resistances":[{"kind":"arcane","multiplier":0.5},{"kind":"energy","multiplier":0.5}]},
+    {"enemy_id":"enemy.l5_overlord","behavior_id":"behavior.l5_overlord","exclusive_to":5,"min_multiplier":1.0,"max_multiplier":1.0,"resistances":[]},
+    {"enemy_id":"enemy.l5_harbinger","behavior_id":"behavior.l5_harbinger","exclusive_to":5,"min_multiplier":1.0,"max_multiplier":1.5,"resistances":[]}
+  ]
+}

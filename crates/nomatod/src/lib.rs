@@ -23,6 +23,7 @@ pub mod boss_forge_colossus;
 pub mod boss_forge_colossus_visual;
 pub mod boss_relay_warden;
 pub mod boss_relay_warden_visual;
+pub mod campaign_enemies;
 pub mod campaign_flow;
 pub mod campaign_screens;
 pub mod campaign_screens_visual;
