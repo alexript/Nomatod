@@ -5,9 +5,10 @@ kind: subtask
 title: Подключить уровни 2–5 к GameplaySession
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
+result: Уровни 2–5 имеют route validators, но не production-сессии. Адаптация разделена на общую campaign room с уровнем 2 и отдельные runtime-варианты уровней 3, 4 и 5.
 created_at: 2026-12-30T18:13:58.9452265Z
-updated_at: 2026-12-30T18:13:58.9452265Z
-completed_at: null
+updated_at: 2026-12-30T18:15:48.5883301Z
+completed_at: 2026-12-30T18:15:48.5883301Z
 reopened_at: null
 deleted_at: null
 ---
