@@ -86,6 +86,27 @@ impl Biome1Encounter {
         Ok(())
     }
 
+    pub fn step_with_combat(
+        &mut self,
+        combat: &mut CombatWorld,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+    ) -> Result<(), Biome1EnemyError> {
+        self.ticks = self.ticks.saturating_add(1);
+        self.spawn_due()?;
+        for enemy in &mut self.enemies {
+            enemy.step(
+                &self.compiled.platform,
+                combat,
+                target,
+                target_alive,
+                fixed_dt,
+            );
+        }
+        Ok(())
+    }
+
     pub fn draw(&mut self, scene: &mut Scene) {
         for (enemy, visual) in self.enemies.iter().zip(&mut self.visuals) {
             visual.step();
@@ -103,6 +124,12 @@ impl Biome1Encounter {
 
     pub fn enemy_mut(&mut self, kind: Biome1EnemyKind) -> Option<&mut Biome1Enemy> {
         self.enemies.iter_mut().find(|enemy| enemy.kind() == kind)
+    }
+
+    pub fn enemy_by_entity_mut(&mut self, id: EntityId) -> Option<&mut Biome1Enemy> {
+        self.enemies
+            .iter_mut()
+            .find(|enemy| enemy.actor().ai().id() == id)
     }
 
     pub fn combat(&self) -> &CombatWorld {

@@ -28,6 +28,7 @@ pub mod hud_visual;
 pub mod interaction_visual;
 pub mod interactions;
 pub mod inventory;
+pub mod level1_runtime;
 pub mod level1_visual;
 pub mod level_runtime;
 pub mod localization;

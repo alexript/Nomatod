@@ -16,7 +16,7 @@ use crate::health::DamageOutcome;
 const EVADE_DISTANCE: f32 = 3.5;
 const COUNTER_TICKS: u16 = 24;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Biome1EnemyKind {
     Pouncer,
     Evader,
