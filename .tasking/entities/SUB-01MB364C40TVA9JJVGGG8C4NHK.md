@@ -5,9 +5,10 @@ kind: subtask
 title: Создать векторные силуэты и телеграфы биома 3
 priority: 30
 parent: TSK-01MB1KV7NT50PTAJFGXZHVJVCH
+result: 'Добавлен Biome3Visual с четырьмя уникальными силуэтами и детерминированными анимациями. Bulwark/Prism имеют направленную shield geometry и трещины, Orbit — вращающиеся узлы/траектории и 4 кольца, Spiker — animated crown, 4 telegraph области и pending spikes с делениями задержки. Состояния Telegraph/Attack/Hurt/Dead поддержаны без растров. Три теста проверяют уникальность mesh-сигнатур, тесселляцию атак в двух разрешениях и повторяемость pending spikes. Проверки: fmt/clippy, cargo test --workspace (257 тестов), --enemy-smoke и --vector-smoke. Коммит 8812ede.'
 created_at: 2026-12-30T09:57:33.4401858Z
-updated_at: 2026-12-30T09:57:33.4401858Z
-completed_at: null
+updated_at: 2026-12-30T10:13:05.2775138Z
+completed_at: 2026-12-30T10:13:05.2775138Z
 reopened_at: null
 deleted_at: null
 ---
