@@ -219,10 +219,6 @@ impl NomatodApplication {
                         .handle_gameplay_event(&event, position)
                         .map_err(|error| ApplicationError(format!("gameplay audio: {error}")))?;
                 }
-                self.audio.step(
-                    session.room().session().movement.character.velocity.x,
-                    session.room().session().movement.character.grounded,
-                );
                 self.inventory = session.inventory().clone();
                 if let Some(model) = result {
                     self.show_result(model)?;
@@ -275,6 +271,15 @@ impl Game for NomatodApplication {
         }
         if let Err(error) = self.update_gameplay(input, &events) {
             return self.fail("gameplay update failed", error);
+        }
+        if self.menu.screens().flow().state() != CampaignState::Paused {
+            let (speed, grounded) = self.gameplay.as_ref().map_or((0.0, true), |session| {
+                (
+                    session.room().session().movement.character.velocity.x,
+                    session.room().session().movement.character.grounded,
+                )
+            });
+            self.audio.step(speed, grounded);
         }
         if events.iter().any(|event| {
             matches!(
@@ -1329,6 +1334,23 @@ mod tests {
                 tap_key(&mut application, &mut input, &mut tick, Key::Enter);
             }
         }
+    }
+
+    #[test]
+    fn menu_audio_advances_without_gameplay() {
+        let mut application = test_application();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..60 {
+            assert_eq!(
+                update(&mut application, &mut input, &mut tick),
+                WindowAction::Continue
+            );
+        }
+        assert_eq!(
+            application.audio.music_total_samples(),
+            u64::from(application.audio.sample_rate())
+        );
     }
 
     #[test]

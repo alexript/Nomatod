@@ -136,11 +136,16 @@ impl ApplicationAudio {
             .render_audio_buses(&mut music[..count], &mut sfx[..count]);
         let music_volume = self.settings.preferences.music_volume;
         let sfx_volume = self.settings.preferences.sfx_volume;
-        for index in 0..count {
-            music[index] = music[index] * music_volume + sfx[index] * sfx_volume;
-        }
+        let mut stereo = [0.0_f32; 4_096];
+        mix_stereo(
+            &music[..count],
+            &sfx[..count],
+            music_volume,
+            sfx_volume,
+            &mut stereo[..count * 2],
+        );
         if let AudioBackend::Native(output) = &mut self.backend {
-            if let Err(error) = output.queue_samples(&music[..count]) {
+            if let Err(error) = output.queue_samples(&stereo[..count * 2]) {
                 eprintln!("Music streaming failed: {error}");
             }
         }
@@ -148,6 +153,10 @@ impl ApplicationAudio {
 
     pub fn render_audio(&mut self, output: &mut [f32]) {
         self.feedback.render_audio(output);
+    }
+
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
     }
 
     pub fn music_total_samples(&self) -> u64 {
@@ -192,6 +201,14 @@ impl ApplicationAudio {
     }
 }
 
+fn mix_stereo(music: &[f32], sfx: &[f32], music_volume: f32, sfx_volume: f32, output: &mut [f32]) {
+    for (index, frame) in output.chunks_exact_mut(2).enumerate() {
+        let sample = music[index] * music_volume + sfx[index] * sfx_volume;
+        frame[0] = sample;
+        frame[1] = sample;
+    }
+}
+
 fn event_sound(event: &VerticalSliceEvent) -> Option<GameSound> {
     match event {
         VerticalSliceEvent::ShotFired => Some(GameSound::Hit),
@@ -224,6 +241,15 @@ mod tests {
     use crate::campaign_balance::balance_operators;
 
     use super::*;
+
+    #[test]
+    fn mono_music_is_duplicated_to_both_stereo_channels() {
+        let music = [0.1, 0.2];
+        let sfx = [0.0, 0.0];
+        let mut output = [0.0; 4];
+        mix_stereo(&music, &sfx, 0.5, 0.0, &mut output);
+        assert_eq!(output, [0.05, 0.05, 0.1, 0.1]);
+    }
 
     #[test]
     fn streaming_advances_music_at_native_sample_rate() {
