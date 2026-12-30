@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 use std::rc::Rc;
@@ -21,6 +22,7 @@ use crate::localization::Localizer;
 use crate::menu::{MenuController, MenuEvent, MenuView};
 use crate::menu_visual::draw_menu;
 use crate::results::ResultModel;
+use crate::save::{SaveData, SaveStore};
 use crate::settings::{GameSettings, SettingsMenu};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,11 +45,30 @@ pub struct NomatodApplication {
     last_input: InputSnapshot,
     localizer: Localizer,
     font: VectorFont<'static>,
+    save_store: SaveStore,
+    save_data: SaveData,
     failure: Rc<RefCell<Option<String>>>,
 }
 
 impl NomatodApplication {
     pub fn new() -> Result<Self, ApplicationError> {
+        let store = SaveStore::platform_default()
+            .map_err(|error| ApplicationError(format!("platform save root: {error}")))?;
+        Self::with_save_store(store)
+    }
+
+    pub fn with_save_store(store: SaveStore) -> Result<Self, ApplicationError> {
+        let report = store
+            .load()
+            .map_err(|error| ApplicationError(format!("save loading: {error}")))?;
+        if let Some(warning) = &report.warning {
+            eprintln!("{warning}");
+        }
+        let settings = GameSettings::from_save(&report.data);
+        settings
+            .validate()
+            .map_err(|error| ApplicationError(format!("saved settings: {error}")))?;
+        let save_data = report.data;
         let artifacts = ArtifactCatalog::load_embedded()
             .map_err(|error| ApplicationError(format!("embedded artifacts: {error}")))?;
         let localization: Localization =
@@ -66,14 +87,35 @@ impl NomatodApplication {
             localizations: vec![localization],
             music: Vec::new(),
         };
-        let inventory = BrigadeInventory::from_content(&content)
+        let mut inventory = BrigadeInventory::from_content(&content)
             .map_err(|error| ApplicationError(format!("initial inventory: {error}")))?;
-        let screens = CampaignScreens::new(levels, operators.clone(), 6)
+        for artifact_id in &save_data.artifacts {
+            inventory
+                .unlock_artifact(artifact_id)
+                .map_err(|error| ApplicationError(format!("saved artifacts: {error}")))?;
+        }
+        inventory
+            .restore_loadouts(&save_data.loadouts, save_data.active_operator.as_ref())
+            .map_err(|error| ApplicationError(format!("saved loadouts: {error}")))?;
+        let unlocked_levels = if save_data.unlocked_levels.is_empty() {
+            BTreeSet::from([levels[0].id.clone()])
+        } else {
+            save_data.unlocked_levels.clone()
+        };
+        let mut screens = CampaignScreens::new(levels, operators.clone(), 6)
             .map_err(|error| ApplicationError(format!("campaign screens: {error}")))?;
+        screens
+            .flow_mut()
+            .restore_progress(
+                &save_data.completed_levels,
+                &unlocked_levels,
+                save_data.active_operator.as_ref(),
+            )
+            .map_err(|error| ApplicationError(format!("saved campaign progress: {error}")))?;
+        screens.sync_progress();
         let clock = FixedClock::new(FixedClockConfig::default())
             .map_err(|error| ApplicationError(format!("application clock: {error}")))?;
-        let mut menu = MenuController::new(screens, clock, false);
-        let settings = GameSettings::default();
+        let mut menu = MenuController::new(screens, clock, !save_data.completed_levels.is_empty());
         menu.set_settings_menu(SettingsMenu::new(settings.clone(), vec!["en".to_owned()]));
         let localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
             .map_err(|error| ApplicationError(format!("English UI localization: {error}")))?;
@@ -88,6 +130,8 @@ impl NomatodApplication {
             last_input: InputSnapshot::default(),
             localizer,
             font,
+            save_store: store,
+            save_data,
             failure: Rc::new(RefCell::new(None)),
         })
     }
@@ -97,7 +141,30 @@ impl NomatodApplication {
     pub fn show_result(&mut self, model: ResultModel) -> Result<(), ApplicationError> {
         self.menu
             .show_result(model, &mut self.inventory)
-            .map_err(|error| ApplicationError(format!("result transition: {error}")))
+            .map_err(|error| ApplicationError(format!("result transition: {error}")))?;
+        self.save_now()
+    }
+
+    pub fn save_now(&mut self) -> Result<(), ApplicationError> {
+        let flow = self.menu.screens().flow();
+        self.save_data.completed_levels = flow
+            .level_ids()
+            .iter()
+            .take(flow.completed_levels())
+            .cloned()
+            .collect();
+        self.save_data.unlocked_levels = flow
+            .level_ids()
+            .iter()
+            .take(flow.unlocked_levels())
+            .cloned()
+            .collect();
+        self.save_data.artifacts = self.inventory.arsenal().clone();
+        self.save_data.loadouts = self.inventory.loadouts().cloned().collect();
+        self.save_data.active_operator = Some(self.inventory.active_operator().clone());
+        self.settings
+            .save(&self.save_store, &mut self.save_data)
+            .map_err(|error| ApplicationError(format!("save writing: {error}")))
     }
 
     fn update_gameplay(
@@ -173,10 +240,23 @@ impl Game for NomatodApplication {
             self.settings = settings_menu.settings().clone();
         }
         if self.menu.exit_requested() {
+            if let Err(error) = self.save_now() {
+                return self.fail("save writing failed", error);
+            }
             return WindowAction::Exit;
         }
         if let Err(error) = self.update_gameplay(input, &events) {
             return self.fail("gameplay update failed", error);
+        }
+        if events.iter().any(|event| {
+            matches!(
+                event,
+                MenuEvent::SettingsClosed | MenuEvent::EquipmentClosed
+            )
+        }) {
+            if let Err(error) = self.save_now() {
+                return self.fail("save writing failed", error);
+            }
         }
         WindowAction::Continue
     }
@@ -209,7 +289,10 @@ impl Game for NomatodApplication {
 
     fn event(&mut self, event: PlatformEvent, _state: &WindowState) -> WindowAction {
         match event {
-            PlatformEvent::CloseRequested => WindowAction::Exit,
+            PlatformEvent::CloseRequested => match self.save_now() {
+                Ok(()) => WindowAction::Exit,
+                Err(error) => self.fail("save writing failed", error),
+            },
             _ => WindowAction::Continue,
         }
     }
@@ -238,6 +321,10 @@ pub fn run() -> Result<(), ApplicationError> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use syringa_p::app::WindowSize;
     use syringa_p::graphics::Color;
     use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
@@ -255,6 +342,14 @@ mod tests {
     use crate::vertical_slice::VerticalSliceEvent;
 
     use super::*;
+
+    fn test_application() -> NomatodApplication {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = PathBuf::from(format!("target/verification/application-save-{id}"));
+        let _ = fs::remove_dir_all(&root);
+        NomatodApplication::with_save_store(SaveStore::new(root)).unwrap()
+    }
 
     fn window_state() -> WindowState {
         WindowState {
@@ -333,7 +428,7 @@ mod tests {
 
     #[test]
     fn application_starts_at_main_menu_with_embedded_campaign() {
-        let application = NomatodApplication::new().unwrap();
+        let application = test_application();
         assert_eq!(application.menu.view(), MenuView::MainMenu);
         assert_eq!(
             application.menu.screens().flow().state(),
@@ -353,7 +448,7 @@ mod tests {
 
     #[test]
     fn ticks_and_presented_frames_do_not_request_exit() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         assert_eq!(
             application.update(Tick(1), &InputSnapshot::default()),
             WindowAction::Continue
@@ -366,7 +461,7 @@ mod tests {
 
     #[test]
     fn keyboard_input_navigates_campaign_pause_and_back() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -400,7 +495,7 @@ mod tests {
 
     #[test]
     fn gamepad_input_preserves_selection_across_hotplug() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         let first = GamepadId(9);
@@ -491,7 +586,7 @@ mod tests {
             OperatorRole::General,
         ];
         for (index, role) in roles.into_iter().enumerate() {
-            let mut application = NomatodApplication::new().unwrap();
+            let mut application = test_application();
             let mut input = Input::new();
             let mut tick = 0;
             for _ in 0..2 {
@@ -579,7 +674,7 @@ mod tests {
 
     #[test]
     fn weapon_switching_changes_real_shots_with_keyboard_and_gamepad() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         application
             .inventory
             .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
@@ -693,7 +788,7 @@ mod tests {
 
     #[test]
     fn gameplay_accepts_movement_jump_fire_pause_and_evacuation_input() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         for _ in 0..4 {
@@ -801,7 +896,7 @@ mod tests {
 
     #[test]
     fn gameplay_death_and_retry_use_real_session_state() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         for _ in 0..4 {
@@ -834,7 +929,7 @@ mod tests {
 
     #[test]
     fn level2_runs_retries_and_evacuates_through_campaign_session() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         for _ in 0..4 {
@@ -909,7 +1004,7 @@ mod tests {
 
     #[test]
     fn level3_runs_retries_and_evacuates_through_campaign_session() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -987,7 +1082,7 @@ mod tests {
 
     #[test]
     fn level4_runs_retries_and_evacuates_through_campaign_session() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -1071,7 +1166,7 @@ mod tests {
 
     #[test]
     fn level5_runs_retries_and_finishes_campaign() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -1134,7 +1229,7 @@ mod tests {
 
     #[test]
     fn gameplay_renderer_produces_valid_meshes_without_changing_simulation() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -1209,7 +1304,7 @@ mod tests {
 
     #[test]
     fn gameplay_renderer_keeps_operator_inside_camera_view() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         for _ in 0..4 {
@@ -1258,8 +1353,8 @@ mod tests {
 
     #[test]
     fn gameplay_result_depends_on_updates_not_wall_clock_tick_numbers() {
-        let mut first = NomatodApplication::new().unwrap();
-        let mut second = NomatodApplication::new().unwrap();
+        let mut first = test_application();
+        let mut second = test_application();
         let mut first_input = Input::new();
         let mut second_input = Input::new();
         let mut first_tick = 0;
@@ -1306,7 +1401,7 @@ mod tests {
 
     #[test]
     fn gamepad_death_results_support_hotplug_retry_and_return() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         let first = GamepadId(31);
@@ -1379,7 +1474,7 @@ mod tests {
 
     #[test]
     fn evacuation_results_complete_full_campaign_ui_route() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         tap_key(&mut application, &mut input, &mut tick, Key::Enter);
@@ -1435,7 +1530,7 @@ mod tests {
 
     #[test]
     fn settings_update_live_preferences_and_controls() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         let original_volume = application.settings.preferences.music_volume;
@@ -1469,7 +1564,7 @@ mod tests {
 
     #[test]
     fn gamepad_equipment_survives_hotplug_between_levels() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         application
             .inventory
             .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
@@ -1553,7 +1648,7 @@ mod tests {
 
     #[test]
     fn pause_equipment_changes_only_active_operator_during_attempt() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         application
             .inventory
             .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
@@ -1615,7 +1710,7 @@ mod tests {
 
     #[test]
     fn quit_menu_item_requests_exit() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         let mut input = Input::new();
         let mut tick = 0;
         for _ in 0..2 {
@@ -1629,8 +1724,48 @@ mod tests {
     }
 
     #[test]
+    fn save_reopens_progress_and_recovers_corrupt_primary() {
+        let root = PathBuf::from("target/verification/application-persistence");
+        let _ = fs::remove_dir_all(&root);
+        let store = SaveStore::new(&root);
+        let mut application = NomatodApplication::with_save_store(store.clone()).unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        for _ in 0..5 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowRight);
+        }
+        for _ in 0..2 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        application
+            .show_result(result_model(&application, ResultKind::Evacuation))
+            .unwrap();
+        application.settings.preferences.music_volume = 0.25;
+        application.save_now().unwrap();
+
+        let reopened = NomatodApplication::with_save_store(store.clone()).unwrap();
+        assert_eq!(reopened.menu.screens().flow().unlocked_levels(), 2);
+        assert_eq!(
+            reopened.save_data.active_operator.as_ref().unwrap().0,
+            "operator.rin"
+        );
+        assert_eq!(reopened.menu.screens().flow().selected_operator_index(), 5);
+        assert_eq!(reopened.inventory.active_operator().0, "operator.rin");
+        assert_eq!(reopened.settings.preferences.music_volume, 0.25);
+        assert_eq!(reopened.inventory.loadouts().count(), 6);
+        fs::write(store.save_path(), b"corrupted").unwrap();
+        let recovered = NomatodApplication::with_save_store(store.clone()).unwrap();
+        assert_eq!(recovered.menu.screens().flow().unlocked_levels(), 2);
+        assert_eq!(recovered.inventory.active_operator().0, "operator.rin");
+        assert_eq!(recovered.settings.preferences.music_volume, 0.25);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn close_requested_exits() {
-        let mut application = NomatodApplication::new().unwrap();
+        let mut application = test_application();
         assert_eq!(
             application.event(PlatformEvent::CloseRequested, &window_state()),
             WindowAction::Exit

@@ -22,6 +22,8 @@ pub struct SaveData {
     pub unlocked_levels: BTreeSet<Id>,
     pub artifacts: BTreeSet<Id>,
     pub loadouts: Vec<Loadout>,
+    #[serde(default)]
+    pub active_operator: Option<Id>,
     pub language: String,
     pub controls: ControlSettings,
     #[serde(default)]
@@ -36,6 +38,7 @@ impl Default for SaveData {
             unlocked_levels: BTreeSet::new(),
             artifacts: BTreeSet::new(),
             loadouts: Vec::new(),
+            active_operator: None,
             language: "en".to_owned(),
             controls: ControlSettings::default(),
             preferences: Preferences::default(),

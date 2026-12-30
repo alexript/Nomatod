@@ -137,6 +137,32 @@ impl BrigadeInventory {
         Ok(inventory)
     }
 
+    pub fn restore_loadouts(
+        &mut self,
+        loadouts: &[Loadout],
+        active_operator: Option<&Id>,
+    ) -> Result<(), InventoryError> {
+        for saved in loadouts {
+            if !self.loadouts.contains_key(&saved.operator_id) {
+                return Err(InventoryError::UnknownOperator(saved.operator_id.clone()));
+            }
+            let mut restored = Loadout::new(saved.operator_id.clone());
+            for artifact_id in saved.slots.values() {
+                if !self.arsenal.contains(artifact_id) {
+                    return Err(InventoryError::ArtifactNotFound(artifact_id.clone()));
+                }
+                self.registry.equip(&mut restored, artifact_id)?;
+            }
+            self.loadouts.insert(saved.operator_id.clone(), restored);
+        }
+        if let Some(operator_id) = active_operator {
+            self.select_operator(operator_id)?;
+        } else {
+            self.refresh_active(1.0)?;
+        }
+        Ok(())
+    }
+
     pub fn start_level(&mut self) {
         self.phase = InventoryPhase::InLevel;
     }

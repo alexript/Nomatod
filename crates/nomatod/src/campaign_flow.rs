@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
@@ -216,6 +217,54 @@ impl CampaignFlow {
 
     pub fn completed_levels(&self) -> usize {
         self.completed_levels
+    }
+
+    pub fn level_ids(&self) -> &[Id] {
+        &self.levels
+    }
+
+    pub fn restore_progress(
+        &mut self,
+        completed: &BTreeSet<Id>,
+        unlocked: &BTreeSet<Id>,
+        active_operator: Option<&Id>,
+    ) -> Result<(), FlowError> {
+        if self.state != CampaignState::MainMenu
+            || unlocked.is_empty()
+            || unlocked.len() > self.levels.len()
+        {
+            return Err(FlowError::InvalidTransition {
+                state: self.state,
+                command: FlowCommand::Confirm,
+            });
+        }
+        if completed.iter().any(|id| !self.levels.contains(id))
+            || unlocked.iter().any(|id| !self.levels.contains(id))
+            || !completed.is_subset(unlocked)
+        {
+            return Err(FlowError::UnknownLevel(Id(String::new())));
+        }
+        let contiguous = |ids: &BTreeSet<Id>| {
+            self.levels
+                .iter()
+                .take(ids.len())
+                .all(|id| ids.contains(id))
+        };
+        if !contiguous(completed) || !contiguous(unlocked) {
+            return Err(FlowError::UnknownLevel(Id(String::new())));
+        }
+        let selected_operator = match active_operator {
+            Some(id) => self
+                .operators
+                .iter()
+                .position(|candidate| candidate == id)
+                .ok_or_else(|| FlowError::UnknownOperator(id.clone()))?,
+            None => self.selected_operator,
+        };
+        self.completed_levels = completed.len();
+        self.unlocked_levels = unlocked.len();
+        self.selected_operator = selected_operator;
+        Ok(())
     }
 
     fn start_attempt(&mut self, inventory: &mut BrigadeInventory) -> Result<(), FlowError> {
