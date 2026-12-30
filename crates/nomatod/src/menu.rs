@@ -7,6 +7,7 @@ use crate::campaign_flow::{CampaignState, FlowCommand, FlowError};
 use crate::campaign_screens::CampaignScreens;
 use crate::controls::{Action, ControlSettings};
 use crate::inventory::BrigadeInventory;
+use crate::settings::SettingsMenu;
 use crate::ui_navigation::{MenuItem, MenuList};
 
 const MAIN_ITEMS: [&str; 4] = ["continue", "start", "settings", "quit"];
@@ -55,6 +56,7 @@ pub struct MenuController {
     settings_return: SettingsReturn,
     main_menu: MenuList,
     pause_menu: MenuList,
+    settings_menu: Option<SettingsMenu>,
     continue_available: bool,
     exit_requested: bool,
 }
@@ -68,6 +70,7 @@ impl MenuController {
             settings_return: SettingsReturn::MainMenu,
             main_menu: MenuList::new(main_items(continue_available), 4),
             pause_menu: MenuList::new(pause_items(), 4),
+            settings_menu: None,
             continue_available,
             exit_requested: false,
         };
@@ -83,7 +86,18 @@ impl MenuController {
     ) -> Result<Vec<MenuEvent>, FlowError> {
         let pressed = |action| settings.action_state(action, input) == ButtonState::JustPressed;
         if self.view == MenuView::Settings {
-            if pressed(Action::Cancel) || pressed(Action::Pause) {
+            if let Some(menu) = self.settings_menu.as_mut() {
+                let was_capturing = menu.capturing().is_some();
+                menu.handle_input(input);
+                let capturing = menu.capturing().is_some();
+                let close = [Action::Cancel, Action::Pause].into_iter().any(|action| {
+                    menu.settings().controls.action_state(action, input) == ButtonState::JustPressed
+                });
+                if !was_capturing && !capturing && close {
+                    self.close_settings();
+                    return Ok(vec![MenuEvent::SettingsClosed]);
+                }
+            } else if pressed(Action::Cancel) || pressed(Action::Pause) {
                 self.close_settings();
                 return Ok(vec![MenuEvent::SettingsClosed]);
             }
@@ -167,6 +181,18 @@ impl MenuController {
 
     pub fn settings_return(&self) -> SettingsReturn {
         self.settings_return
+    }
+
+    pub fn settings_menu(&self) -> Option<&SettingsMenu> {
+        self.settings_menu.as_ref()
+    }
+
+    pub fn settings_menu_mut(&mut self) -> Option<&mut SettingsMenu> {
+        self.settings_menu.as_mut()
+    }
+
+    pub fn set_settings_menu(&mut self, menu: SettingsMenu) {
+        self.settings_menu = Some(menu);
     }
 
     pub fn exit_requested(&self) -> bool {
