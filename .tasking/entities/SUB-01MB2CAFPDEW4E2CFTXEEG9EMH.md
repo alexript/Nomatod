@@ -7,9 +7,10 @@ priority: 20
 parent: TSK-01MB1M178H2M5JJ08EWS2MGMC0
 depends_on:
     - SUB-01MB2CAFPDEW4E2CFTXBSJ6ANR
+result: 'Добавлены векторный renderer арсенала arsenal_visual и флаг --arsenal-smoke. UI показывает операторов, артефакты с прокруткой, качество, слоты, описания эффектов, эффективность, совместимость, причины блокировки и итоговые параметры; добавлены английские строки. Smoke на реальных привязках клавиатуры и геймпада экипирует всех шести операторов между уровнями, проверяет low efficiency/incompatible/no effect, запрет смены оператора и экипировки неактивных на уровне, смену оружия активным оператором и тесселляцию 322 сцен. Проверки пройдены: cargo run -p nomatod -- --arsenal-smoke; cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (218 тестов). Коммит 4b1cf5a.'
 created_at: 2026-12-30T02:26:30.7333379Z
-updated_at: 2026-12-30T02:26:30.7333379Z
-completed_at: null
+updated_at: 2026-12-30T07:51:18.1677261Z
+completed_at: 2026-12-30T07:51:18.1677261Z
 reopened_at: null
 deleted_at: null
 ---
