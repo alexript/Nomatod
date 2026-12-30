@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать четыре механики врагов биома 1
 priority: 30
 parent: TSK-01MB1KV70HSZ0ZQVZEFVNYK1CA
+result: 'Добавлены biome1_enemies.json и Biome1EnemyCatalog/Biome1Enemy с четырьмя механиками: Pouncer совершает прыжок при melee телеграфе, Evader отступает от близкой цели и стреляет, ZoneWarden создаёт область после длинного телеграфа, Guardian отвечает контрударом через 24 tick после урона. Используются общие EnemyAi/EnemyActor/CombatWorld; EnemyActor получил step_with_attacks и character_mut. Каталог валидирует движение/attack family, vector appearance и обучающие бюджеты HP<=60/damage<=12. Пять unit-тестов покрывают разные реакции и реальные попадания. Проверки: fmt/clippy, cargo test --workspace (235 тестов), --enemy-smoke. Коммит e243102.'
 created_at: 2026-12-30T08:42:57.8252682Z
-updated_at: 2026-12-30T08:42:57.8252682Z
-completed_at: null
+updated_at: 2026-12-30T08:59:01.1738942Z
+completed_at: 2026-12-30T08:59:01.1738942Z
 reopened_at: null
 deleted_at: null
 ---
