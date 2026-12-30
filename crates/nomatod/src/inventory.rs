@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use crate::artifacts::{ArtifactError, ArtifactRegistry, ArtifactSlot, Loadout, OperatorStats};
+use crate::artifacts::{
+    ArtifactError, ArtifactRegistry, ArtifactSlot, CompatibilityFeedback, Loadout, OperatorStats,
+};
 use crate::combat::{
     DamagePacket, DamageSource, ShotCommand, WeaponConfig, WeaponInput, WeaponRuntime,
 };
@@ -62,6 +64,30 @@ pub struct ActiveShot {
     pub command: ShotCommand,
     pub damage: DamagePacket,
     pub projectile: Projectile,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperatorUiItem {
+    pub id: Id,
+    pub selected: bool,
+    pub enabled: bool,
+    pub disabled_reason: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EquipmentUiItem {
+    pub id: Id,
+    pub equipped: bool,
+    pub enabled: bool,
+    pub disabled_reason: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InventoryUiModel {
+    pub inspected_operator: Id,
+    pub operators: Vec<OperatorUiItem>,
+    pub equipment: Vec<EquipmentUiItem>,
+    pub energy_fraction: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -225,6 +251,52 @@ impl BrigadeInventory {
             });
         }
         Ok(shots)
+    }
+
+    pub fn ui_model(&self, operator_id: &Id) -> Result<InventoryUiModel, InventoryError> {
+        let loadout = self.loadout(operator_id)?;
+        let between_levels = self.phase == InventoryPhase::BetweenLevels;
+        let equipment_allowed = between_levels || *operator_id == self.active_operator;
+        let operators = self
+            .loadouts
+            .keys()
+            .map(|id| OperatorUiItem {
+                id: id.clone(),
+                selected: *id == self.active_operator,
+                enabled: between_levels,
+                disabled_reason: (!between_levels).then_some("inventory.operator.locked"),
+            })
+            .collect();
+        let mut equipment = Vec::with_capacity(self.arsenal.len());
+        for artifact_id in &self.arsenal {
+            let evaluation = self.registry.evaluate(operator_id, artifact_id)?;
+            let incompatible = matches!(
+                evaluation.feedback,
+                CompatibilityFeedback::Incompatible | CompatibilityFeedback::NoEffect
+            );
+            let disabled_reason = if !equipment_allowed {
+                Some("inventory.equipment.locked")
+            } else if incompatible {
+                Some(evaluation.feedback.localization_key())
+            } else {
+                None
+            };
+            equipment.push(EquipmentUiItem {
+                id: artifact_id.clone(),
+                equipped: loadout.slots.values().any(|id| id == artifact_id),
+                enabled: disabled_reason.is_none(),
+                disabled_reason,
+            });
+        }
+        Ok(InventoryUiModel {
+            inspected_operator: operator_id.clone(),
+            operators,
+            equipment,
+            energy_fraction: self
+                .active_weapon
+                .as_ref()
+                .map_or(0.0, WeaponRuntime::energy_fraction),
+        })
     }
 
     pub fn loadout(&self, operator_id: &Id) -> Result<&Loadout, InventoryError> {
@@ -520,5 +592,26 @@ mod tests {
                 .slots[&ArtifactSlot::Weapon],
             next
         );
+    }
+
+    #[test]
+    fn ui_availability_matches_gameplay_permissions() {
+        let mut inventory = inventory();
+        inventory.start_level();
+        let active = inventory.ui_model(&Id("operator.0".to_owned())).unwrap();
+        assert!(active.operators.iter().all(|item| !item.enabled));
+        assert!(active.equipment.iter().all(|item| item.enabled));
+        let inactive = inventory.ui_model(&Id("operator.1".to_owned())).unwrap();
+        assert!(inactive.equipment.iter().all(|item| !item.enabled));
+        assert!(
+            inactive
+                .equipment
+                .iter()
+                .all(|item| { item.disabled_reason == Some("inventory.equipment.locked") })
+        );
+        inventory.finish_level();
+        let between = inventory.ui_model(&Id("operator.1".to_owned())).unwrap();
+        assert!(between.operators.iter().all(|item| item.enabled));
+        assert!(between.equipment.iter().all(|item| item.enabled));
     }
 }

@@ -35,6 +35,8 @@
     "ui.evacuation.available": "Evacuation available",
     "inventory.artifacts.one": "{count} artifact",
     "inventory.artifacts.other": "{count} artifacts",
+    "inventory.operator.locked": "Operator cannot be changed during a level",
+    "inventory.equipment.locked": "This Nomatod can be equipped between levels only",
     "ui.attempt.one": "Attempt {count}",
     "ui.attempt.other": "Attempt {count}",
     "artifact.feedback.specialized": "Specialized compatibility",
