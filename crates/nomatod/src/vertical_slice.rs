@@ -65,6 +65,7 @@ pub enum VerticalSliceEvent {
     ShotFired,
     ArtifactPickedUp(Id),
     ArtifactEquipped(Id),
+    CheckpointActivated(Id),
     EnemyDamaged(u32),
     EnemyDefeated(Id),
     PlayerDamaged(u32),
@@ -208,6 +209,14 @@ impl VerticalSliceRoom {
         &self.session
     }
 
+    pub fn session_mut(&mut self) -> &mut LevelSession {
+        &mut self.session
+    }
+
+    pub fn operator(&self) -> &Operator {
+        &self.content.operators[0]
+    }
+
     pub fn enemy(&self) -> &EnemyActor {
         &self.enemy
     }
@@ -279,7 +288,10 @@ impl VerticalSliceRoom {
                         .push(VerticalSliceEvent::ArtifactEquipped(artifact_id));
                 }
                 InteractionEvent::CheckpointReached(checkpoint) => {
+                    let id = checkpoint.id.clone();
                     self.session.activate_checkpoint(checkpoint);
+                    self.events
+                        .push(VerticalSliceEvent::CheckpointActivated(id));
                 }
                 InteractionEvent::Evacuated(_) => {
                     self.evacuated = true;
