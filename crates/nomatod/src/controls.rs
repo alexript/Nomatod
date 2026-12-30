@@ -18,6 +18,7 @@ pub enum Action {
     Jump,
     Fire,
     Special,
+    Interact,
     WeaponNext,
     WeaponPrevious,
     Pause,
@@ -27,7 +28,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -35,6 +36,7 @@ impl Action {
         Self::Jump,
         Self::Fire,
         Self::Special,
+        Self::Interact,
         Self::WeaponNext,
         Self::WeaponPrevious,
         Self::Pause,
@@ -46,9 +48,12 @@ impl Action {
     pub const fn context(self) -> ActionContext {
         match self {
             Self::Up | Self::Down | Self::Left | Self::Right => ActionContext::Shared,
-            Self::Jump | Self::Fire | Self::Special | Self::WeaponNext | Self::WeaponPrevious => {
-                ActionContext::Gameplay
-            }
+            Self::Jump
+            | Self::Fire
+            | Self::Special
+            | Self::Interact
+            | Self::WeaponNext
+            | Self::WeaponPrevious => ActionContext::Gameplay,
             Self::Pause => ActionContext::Global,
             Self::Confirm | Self::Cancel | Self::Restart => ActionContext::Menu,
         }
@@ -302,6 +307,7 @@ impl Default for ControlSettings {
         );
         add(Action::Fire, vec![Key::J], vec![GamepadButton::West]);
         add(Action::Special, vec![Key::K], vec![GamepadButton::North]);
+        add(Action::Interact, vec![Key::E], vec![GamepadButton::East]);
         add(
             Action::WeaponNext,
             vec![Key::L],
