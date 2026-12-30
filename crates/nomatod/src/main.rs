@@ -1,4 +1,5 @@
 mod animation_smoke;
+mod artifact_catalog_smoke;
 mod audio_smoke;
 mod bombardier_smoke;
 mod camera_smoke;
@@ -65,9 +66,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--roboticist-smoke" => roboticist_smoke::run(),
         [flag] if flag == "--generalist-smoke" => generalist_smoke::run(),
         [flag] if flag == "--save-smoke" => save_smoke::run(),
+        [flag] if flag == "--artifact-catalog-smoke" => artifact_catalog_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke]"
             );
             ExitCode::from(2)
         }
