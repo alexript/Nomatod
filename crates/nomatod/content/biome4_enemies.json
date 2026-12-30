@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "enemies": [
+    {
+      "id": "enemy.l4_rammer",
+      "name": "enemy.l4_rammer.name",
+      "boss": false,
+      "health": 95.0,
+      "movement": {"kind": "ground", "speed": 4.0, "acceleration": 22.0, "jump_speed": 8.0},
+      "attacks": [{"name": "enemy.l4_rammer.attack", "damage": {"amount": 20.0, "kind": "kinetic"}, "cooldown_ticks": 64, "range": 2.6, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.7, "y": -0.4}, {"x": 0.2, "y": -0.4}, {"x": 0.75, "y": 0.0}, {"x": 0.2, "y": 0.4}, {"x": -0.7, "y": 0.2}], "style": {"fill": [0.5, 0.3, 0.2, 1.0], "stroke": [0.98, 0.85, 0.72, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l4_climber",
+      "name": "enemy.l4_climber.name",
+      "boss": false,
+      "health": 70.0,
+      "movement": {"kind": "ground", "speed": 3.8, "acceleration": 20.0, "jump_speed": 10.0},
+      "attacks": [{
+        "name": "enemy.l4_climber.attack",
+        "damage": {"amount": 16.0, "kind": "energy"},
+        "cooldown_ticks": 52,
+        "range": 3.0,
+        "projectile": {"speed": 12.0, "radius": 0.14, "lifetime_ticks": 60, "piercing": 0, "appearance": {"shapes": [{"kind": "polyline", "points": [{"x": 0.0, "y": 0.2}, {"x": 0.0, "y": -0.2}], "style": {"fill": null, "stroke": [0.5, 0.9, 0.85, 1.0], "stroke_width": 0.08}}]}}
+      }],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.5, "y": -0.5}, {"x": 0.5, "y": -0.5}, {"x": 0.3, "y": 0.5}, {"x": 0.0, "y": 0.2}, {"x": -0.3, "y": 0.5}], "style": {"fill": [0.25, 0.45, 0.45, 1.0], "stroke": [0.8, 0.95, 0.92, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l4_catapult",
+      "name": "enemy.l4_catapult.name",
+      "boss": false,
+      "health": 85.0,
+      "movement": {"kind": "stationary", "speed": 0.0, "acceleration": 0.0, "jump_speed": null},
+      "attacks": [{"name": "enemy.l4_catapult.attack", "damage": {"amount": 22.0, "kind": "explosive"}, "cooldown_ticks": 78, "range": 11.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "rectangle", "center": {"x": 0.0, "y": 0.0}, "half_extents": {"x": 0.65, "y": 0.55}, "style": {"fill": [0.45, 0.35, 0.25, 1.0], "stroke": [0.98, 0.9, 0.75, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l4_skater",
+      "name": "enemy.l4_skater.name",
+      "boss": false,
+      "health": 75.0,
+      "movement": {"kind": "ground", "speed": 4.2, "acceleration": 24.0, "jump_speed": 8.0},
+      "attacks": [{"name": "enemy.l4_skater.attack", "damage": {"amount": 18.0, "kind": "electric"}, "cooldown_ticks": 60, "range": 5.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.65, "y": 0.0}, {"x": 0.0, "y": 0.55}, {"x": 0.65, "y": 0.0}, {"x": 0.0, "y": -0.55}], "style": {"fill": [0.3, 0.35, 0.55, 1.0], "stroke": [0.88, 0.9, 0.98, 1.0], "stroke_width": 0.04}}]},
+      "drops": []
+    }
+  ]
+}

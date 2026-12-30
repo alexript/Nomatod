@@ -11,6 +11,7 @@ pub mod biome2_visual;
 pub mod biome3_enemies;
 pub mod biome3_runtime;
 pub mod biome3_visual;
+pub mod biome4_enemies;
 pub mod bombardier;
 pub mod bombardier_visual;
 pub mod campaign_flow;
