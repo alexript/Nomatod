@@ -5,9 +5,10 @@ kind: subtask
 title: Расширить схему и компиляцию декларативных уровней
 priority: 10
 parent: TSK-01MB1KY3R9MH09TD9ZY08RF4FD
+result: Расширена схема Level и добавлен CompiledLevel, коммит 6af5090. player_spawn и visual_layers имеют serde defaults для старого JSON; visual layers содержат Background/World/Vfx VectorAppearance. Validator проверяет entrance/extraction/spawns в bounds и vector appearances вместе с существующими encounters/interactives/rewards refs. CompiledLevel собирает Solid/OneWay/Hazard geometry в PlatformWorld, создаёт WorldInteractions, player Aabb, EnemySpawn encounter plan и visual layer data без map-specific code; malformed geometry возвращает LevelCompileError с path. Два теста покрывают компиляцию/support и диагностику. Все стандартные проверки и 177 тестов прошли.
 created_at: 2026-12-30T00:14:05.2194811Z
-updated_at: 2026-12-30T00:14:05.2194811Z
-completed_at: null
+updated_at: 2026-12-30T00:17:42.0747534Z
+completed_at: 2026-12-30T00:17:42.0747534Z
 reopened_at: null
 deleted_at: null
 ---
