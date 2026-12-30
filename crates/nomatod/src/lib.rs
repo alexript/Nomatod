@@ -12,6 +12,7 @@ pub mod enemy_visual;
 pub mod fighter;
 pub mod fighter_visual;
 pub mod generalist;
+pub mod generalist_visual;
 pub mod health;
 pub mod interaction_visual;
 pub mod interactions;
