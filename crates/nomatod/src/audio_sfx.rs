@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use syringa_p::audio::{Adsr, FmNoteId, FmPatch, FmSynth};
+use syringa_p::audio::{Adsr, AudioError, AudioOutput, FmNoteId, FmPatch, FmSynth};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GameSound {
@@ -236,6 +236,18 @@ impl SfxDirector {
         Some(command.start.id)
     }
 
+    pub fn trigger_with_output(
+        &mut self,
+        sound: GameSound,
+        output: &mut AudioOutput,
+    ) -> Result<Option<FmNoteId>, AudioError> {
+        let Some(command) = self.trigger(sound) else {
+            return Ok(None);
+        };
+        apply_to_output(output, &command)?;
+        Ok(Some(command.start.id))
+    }
+
     pub fn tick(&mut self) -> &[FmNoteId] {
         for cooldown in self.cooldowns.values_mut() {
             *cooldown = cooldown.saturating_sub(1);
@@ -259,6 +271,14 @@ impl SfxDirector {
         for id in &self.stopped {
             synth.note_off(*id);
         }
+    }
+
+    pub fn tick_with_output(&mut self, output: &mut AudioOutput) -> Result<(), AudioError> {
+        self.tick();
+        for id in &self.stopped {
+            output.stop_fm(*id)?;
+        }
+        Ok(())
     }
 
     pub fn stop_all(&mut self) -> &[FmNoteId] {
@@ -296,6 +316,18 @@ pub fn apply_to_synth(synth: &mut FmSynth, command: &SoundCommand) {
         command.start.frequency,
         command.start.velocity,
     );
+}
+
+pub fn apply_to_output(output: &mut AudioOutput, command: &SoundCommand) -> Result<(), AudioError> {
+    if let Some(replace) = command.replace {
+        output.stop_fm(replace)?;
+    }
+    output.start_fm_patch_with_id(
+        command.start.id,
+        command.start.patch,
+        command.start.frequency,
+        command.start.velocity,
+    )
 }
 
 fn one_shot(mut patch: FmPatch, envelope: Adsr) -> FmPatch {

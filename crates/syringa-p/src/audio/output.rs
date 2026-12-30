@@ -8,13 +8,13 @@ use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
 use super::{
-    AudioBus, AudioEffects, DelayParameters, DistortionParameters, EffectKind, FmNoteId, FmPreset,
-    FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
+    AudioBus, AudioEffects, DelayParameters, DistortionParameters, EffectKind, FmNoteId, FmPatch,
+    FmPreset, FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
 };
 
 const SCRATCH_SAMPLES: usize = 8192;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 enum AudioCommand {
     Start {
         id: VoiceId,
@@ -26,6 +26,12 @@ enum AudioCommand {
     StartFm {
         id: FmNoteId,
         preset: FmPreset,
+        frequency: f32,
+        velocity: f32,
+    },
+    StartFmPatch {
+        id: FmNoteId,
+        patch: Box<FmPatch>,
         frequency: f32,
         velocity: f32,
     },
@@ -209,6 +215,34 @@ impl AudioOutput {
         Ok(id)
     }
 
+    pub fn start_fm_patch(
+        &mut self,
+        patch: FmPatch,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<FmNoteId, AudioError> {
+        self.next_fm_id = self.next_fm_id.wrapping_add(1).max(1);
+        let id = FmNoteId(self.next_fm_id);
+        self.start_fm_patch_with_id(id, patch, frequency, velocity)?;
+        Ok(id)
+    }
+
+    pub fn start_fm_patch_with_id(
+        &mut self,
+        id: FmNoteId,
+        patch: FmPatch,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<(), AudioError> {
+        self.next_fm_id = self.next_fm_id.max(id.0);
+        self.send(AudioCommand::StartFmPatch {
+            id,
+            patch: Box::new(patch),
+            frequency,
+            velocity,
+        })
+    }
+
     pub fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError> {
         self.send(AudioCommand::StopFm { id })
     }
@@ -322,6 +356,7 @@ where
     let sample_rate = config.sample_rate.0;
     let channels = usize::from(config.channels);
     let mut synth = FmSynth::new(max_voices, sample_rate);
+    let mut sfx_synth = FmSynth::new(max_voices, sample_rate);
     let mut effects = AudioEffects::new(sample_rate);
     let mut scratch = vec![0.0_f32; SCRATCH_SAMPLES];
     let mut music = vec![0.0_f32; SCRATCH_SAMPLES];
@@ -331,7 +366,13 @@ where
         .build_output_stream(
             config,
             move |output: &mut [T], _| {
-                drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
+                drain_commands(
+                    &mut mixer,
+                    &mut synth,
+                    &mut sfx_synth,
+                    &mut effects,
+                    &mut consumer,
+                );
                 for chunk in output.chunks_mut(SCRATCH_SAMPLES) {
                     let length = chunk.len();
                     mixer.mix_buses(
@@ -341,6 +382,7 @@ where
                         sample_rate,
                     );
                     synth.mix_into(&mut music[..length]);
+                    sfx_synth.mix_into(&mut sfx[..length]);
                     effects.process_bus(AudioBus::Music, &mut music[..length], channels);
                     effects.process_bus(AudioBus::Sfx, &mut sfx[..length], channels);
                     for (index, destination) in chunk.iter_mut().enumerate() {
@@ -365,6 +407,7 @@ where
 fn drain_commands(
     mixer: &mut StereoMixer,
     synth: &mut FmSynth,
+    sfx_synth: &mut FmSynth,
     effects: &mut AudioEffects,
     consumer: &mut HeapCons<AudioCommand>,
 ) {
@@ -380,7 +423,18 @@ fn drain_commands(
             } => {
                 synth.note_on_with_id(id, preset.patch(), frequency, velocity);
             }
-            AudioCommand::StopFm { id } => synth.note_off(id),
+            AudioCommand::StartFmPatch {
+                id,
+                patch,
+                frequency,
+                velocity,
+            } => {
+                sfx_synth.note_on_with_id(id, *patch, frequency, velocity);
+            }
+            AudioCommand::StopFm { id } => {
+                synth.note_off(id);
+                sfx_synth.note_off(id);
+            }
             AudioCommand::MusicVolume(volume) => mixer.set_music_volume(volume),
             AudioCommand::SfxVolume(volume) => mixer.set_sfx_volume(volume),
             AudioCommand::Muted(muted) => mixer.set_muted(muted),
@@ -426,6 +480,7 @@ mod tests {
         let (mut producer, mut consumer) = ring.split();
         let mut mixer = StereoMixer::new(2, 2);
         let mut synth = FmSynth::new(2, 48_000);
+        let mut sfx_synth = FmSynth::new(2, 48_000);
         let mut effects = AudioEffects::new(48_000);
         let id = VoiceId(42);
         producer
@@ -434,7 +489,13 @@ mod tests {
                 spec: VoiceSpec::new(VoiceKind::Music, 220.0, 0.5, 0.0),
             })
             .unwrap();
-        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
+        drain_commands(
+            &mut mixer,
+            &mut synth,
+            &mut sfx_synth,
+            &mut effects,
+            &mut consumer,
+        );
         assert_eq!(mixer.phase(id), Some(0.0));
         producer
             .try_push(AudioCommand::EffectSend {
@@ -443,11 +504,40 @@ mod tests {
                 amount: 0.75,
             })
             .unwrap();
-        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
+        drain_commands(
+            &mut mixer,
+            &mut synth,
+            &mut sfx_synth,
+            &mut effects,
+            &mut consumer,
+        );
         assert_eq!(effects.sends(AudioBus::Music).delay, 0.75);
         assert_eq!(effects.sends(AudioBus::Sfx).delay, 0.0);
+        producer
+            .try_push(AudioCommand::StartFmPatch {
+                id: FmNoteId(42),
+                patch: Box::new(FmPatch::bell()),
+                frequency: 440.0,
+                velocity: 0.5,
+            })
+            .unwrap();
+        drain_commands(
+            &mut mixer,
+            &mut synth,
+            &mut sfx_synth,
+            &mut effects,
+            &mut consumer,
+        );
+        assert_eq!(sfx_synth.note_frequency(FmNoteId(42)), Some(440.0));
+        assert_eq!(synth.note_frequency(FmNoteId(42)), None);
         producer.try_push(AudioCommand::Stop { id }).unwrap();
-        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
+        drain_commands(
+            &mut mixer,
+            &mut synth,
+            &mut sfx_synth,
+            &mut effects,
+            &mut consumer,
+        );
         let mut output = [0.0; 32];
         for _ in 0..4 {
             mixer.mix(&mut output, 2, 48_000);
