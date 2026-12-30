@@ -5,9 +5,10 @@ kind: subtask
 title: Создать векторные силуэты и телеграфы биома 4
 priority: 30
 parent: TSK-01MB1KV808MQWYVY8FZQESSW0W
+result: 'Добавлен Biome4Visual с четырьмя уникальными силуэтами и детерминированными анимациями. Rammer имеет dash afterimages и shockwave ring, Climber — пружинные ноги и вертикальную стрелку, Catapult — moving arm, trajectory dots и ArcShell trails, Skater — drop-through chevrons и мины с делениями таймера. Состояния Telegraph/Attack/Hurt/Dead поддержаны без растров. Три теста проверяют уникальность mesh-сигнатур, тесселляцию атак в двух разрешениях и повторяемость shells/mines. Проверки: fmt/clippy, cargo test --workspace (266 тестов), --enemy-smoke и --vector-smoke. Коммит eb8211a.'
 created_at: 2026-12-30T10:20:23.9878941Z
-updated_at: 2026-12-30T10:20:23.9878941Z
-completed_at: null
+updated_at: 2026-12-30T10:39:49.1479532Z
+completed_at: 2026-12-30T10:39:49.1479532Z
 reopened_at: null
 deleted_at: null
 ---
