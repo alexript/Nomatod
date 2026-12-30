@@ -5,9 +5,10 @@ kind: subtask
 title: Собрать данные и симуляцию комнаты вертикального среза
 priority: 10
 parent: TSK-01MB1KRBSS9K6BVANS1JDZB2A1
+result: 'Создана data-driven комната `content/vertical_slice.json` (24 м: пол, барьер, one-way платформа, Skitter, pickup стабилизатора, checkpoint, эвакуация) и `VerticalSliceRoom` в `src/vertical_slice.rs`. Fixed-tick runtime напрямую объединяет `CompiledLevel`, `OperatorMovement`, `BrigadeInventory`, `WorldInteractions`, `EnemyActor`, `CombatWorld` и `LevelSession`; игрок реально стреляет, получает/наносит урон, подбирает и сразу экипирует артефакт, умирает, перезапускает попытку с исходным врагом/арсеналом и эвакуируется. Модульные тесты подтверждают движение, выстрел, pickup/equip, evacuation и retry. Добавлена английская локализация комнаты. Пройдены fmt, Clippy `-D warnings` и `cargo test --workspace` (206 тестов). Коммит: `91cd7ce feat: assemble vertical slice room runtime`.'
 created_at: 2026-12-30T01:32:47.2785271Z
-updated_at: 2026-12-30T01:34:33.5608474Z
-completed_at: null
+updated_at: 2026-12-30T01:38:49.3605556Z
+completed_at: 2026-12-30T01:38:49.3605556Z
 reopened_at: null
 deleted_at: null
 ---
