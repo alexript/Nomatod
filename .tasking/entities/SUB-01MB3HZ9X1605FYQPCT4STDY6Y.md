@@ -1,0 +1,17 @@
+---
+schema: 1
+id: SUB-01MB3HZ9X1605FYQPCT4STDY6Y
+kind: subtask
+title: Реализовать GameFeedback и маппинг событий
+priority: 20
+parent: TSK-01MB1M18KKFRE76DDHMNHXCQ4J
+created_at: 2026-12-30T13:24:30.2410435Z
+updated_at: 2026-12-30T13:24:30.2410435Z
+completed_at: null
+reopened_at: null
+deleted_at: null
+---
+
+Реализовать GameFeedback: маппинг VerticalSliceEvent и BossEngaged на шесть атак, FM SFX, частицы, анимацию, фильтры/тени и MusicDirector; unit-тесты специализаций и настроек.
+
+<!-- tasking-decompose:fingerprint=05a800f8f013063051daa89b17c6d3049b6e42a86e49afd233165727008e1f58:index=0 -->
