@@ -8,9 +8,10 @@ parent: TSK-01MB1KV70HSZ0ZQVZEFVNYK1CA
 depends_on:
     - SUB-01MB31VSD18TS8N3K3YK9WBN7W
     - SUB-01MB31VSD18TS8N3K3YKFYNP51
+result: 'Четыре типа добавлены в vertical_slice.json только на уровень 1 в tutorial order с позициями и first_tick 0/90/180/270; добавлены name/attack строки. Biome1Encounter компилирует реальный Level и создаёт/шагает/рисует типы по расписанию. validate_biome1_levels требует ровно один level 1 с последовательностью Pouncer→Evader→ZoneWarden→Guardian и запрещает типы на других уровнях. --biome1-enemies-smoke проверяет тайминг, 4/5 уникальных архетипов, отклонение неверных кампаний, localization/reward budgets, реакции на геометрию/дистанцию/урон и 2 vector scenes. Проверки: fmt/clippy, cargo test --workspace (238 тестов), --vertical-slice-smoke и --level-loader-smoke. Коммит cec4739.'
 created_at: 2026-12-30T08:42:57.8252682Z
-updated_at: 2026-12-30T08:42:57.8252682Z
-completed_at: null
+updated_at: 2026-12-30T09:14:51.6040551Z
+completed_at: 2026-12-30T09:14:51.6040551Z
 reopened_at: null
 deleted_at: null
 ---
