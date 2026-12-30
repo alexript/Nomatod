@@ -321,6 +321,10 @@ impl Biome2Enemy {
         &self.actor
     }
 
+    pub fn dash_ticks_remaining(&self) -> u16 {
+        self.dash_remaining
+    }
+
     pub fn mines(&self) -> &[Mine] {
         &self.mines
     }
