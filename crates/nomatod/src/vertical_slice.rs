@@ -356,7 +356,7 @@ impl VerticalSliceRoom {
         }
     }
 
-    fn restart_attempt(&mut self) -> Result<(), VerticalSliceError> {
+    pub fn restart_attempt(&mut self) -> Result<(), VerticalSliceError> {
         let mut inventory = BrigadeInventory::from_content(&self.content)
             .map_err(|error| VerticalSliceError(error.to_string()))?;
         inventory.start_level();

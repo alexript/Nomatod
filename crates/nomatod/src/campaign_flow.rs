@@ -149,6 +149,11 @@ impl CampaignFlow {
                     S::LevelSelect
                 };
             }
+            (S::Results, C::Restart) | (S::CampaignComplete, C::Restart) => {
+                self.start_attempt(inventory)?
+            }
+            (S::Results, C::Cancel) => self.state = S::LevelSelect,
+            (S::CampaignComplete, C::Confirm) => self.state = S::LevelSelect,
             _ => {
                 return Err(FlowError::InvalidTransition {
                     state: self.state,
