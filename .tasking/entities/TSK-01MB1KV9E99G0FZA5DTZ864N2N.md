@@ -13,9 +13,10 @@ depends_on:
     - TSK-01MB1KY7M9MP6A16GPFZGSMWPQ
     - TSK-01MB1KY830TYBAGBRZ8PKS2WK8
     - TSK-01MB1KY8EASSFEEEH2P0BEEFMT
+result: 'Добавлен общий data-driven валидатор уникальности и сложности для пяти уровней. Каталог enemy_behaviors.json содержит 24 явных behavior ID, включая боссов; эксклюзивные типы с одинаковым поведением отклоняются как косметические псевдоуникальные. Проверяются ссылки, unique/total >= 0.60, рост artifact power, health/attack budgets и сопротивления 0.25–2.0 без иммунитета. Биомы 3 и 5 используют те же данные множителей в реальном бою. --campaign-enemies-smoke выводит отчёт: 80%, 100%, 100%, 100%, 100%; negative threshold scenario и unit-тесты подтверждают ошибки для порога, косметических дублей, запрещённых сопротивлений и превышения health budget. Правило добавлено в CI для трёх ОС. Проверки: fmt, clippy -D warnings, cargo test --workspace (295 тестов), campaign/biome3/biome5 smoke. Коммит 88e7e08.'
 created_at: 2026-12-29T19:18:46.985883Z
-updated_at: 2026-12-29T19:26:45.454272Z
-completed_at: null
+updated_at: 2026-12-30T12:36:12.617415Z
+completed_at: 2026-12-30T12:36:12.617415Z
 reopened_at: null
 deleted_at: null
 ---
