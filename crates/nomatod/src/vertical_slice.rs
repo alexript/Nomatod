@@ -30,6 +30,7 @@ use crate::interactions::InteractionEvent;
 use crate::inventory::BrigadeInventory;
 use crate::level_runtime::CompiledLevel;
 use crate::movement::{MovementInput, MovementParameters};
+use crate::operator_combat::{OperatorCombat, OperatorCombatInput};
 
 const DT: f32 = 1.0 / 60.0;
 const PLAYER_ID: EntityId = EntityId(1);
@@ -39,6 +40,8 @@ const ENEMY_ID: EntityId = EntityId(20);
 pub struct VerticalSliceInput {
     pub movement: MovementInput,
     pub fire: bool,
+    pub special: bool,
+    pub special_pressed: bool,
     pub interact_pressed: bool,
     pub retry_pressed: bool,
     pub weapon_next_pressed: bool,
@@ -66,6 +69,8 @@ impl VerticalSliceInput {
                 drop_pressed: pressed(Action::Down),
             },
             fire: down(Action::Fire),
+            special: down(Action::Special),
+            special_pressed: pressed(Action::Special),
             interact_pressed: pressed(Action::Interact),
             retry_pressed: pressed(Action::Restart),
             weapon_next_pressed: pressed(Action::WeaponNext),
@@ -77,6 +82,7 @@ impl VerticalSliceInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerticalSliceEvent {
     ShotFired,
+    SpecialUsed(OperatorRole),
     WeaponChanged(Id),
     ArtifactPickedUp(Id),
     ArtifactEquipped(Id),
@@ -116,6 +122,7 @@ pub struct VerticalSliceRoom {
     session: LevelSession,
     enemy: Option<EnemyActor>,
     combat: CombatWorld,
+    operator_combat: OperatorCombat,
     facing: f32,
     evacuated: bool,
     events: Vec<VerticalSliceEvent>,
@@ -174,6 +181,7 @@ impl VerticalSliceRoom {
             session,
             enemy,
             combat,
+            operator_combat: OperatorCombat::new(OperatorRole::Marksman),
             facing: 1.0,
             evacuated: false,
             events: Vec::new(),
@@ -195,6 +203,7 @@ impl VerticalSliceRoom {
         let mut room = Self::load_level1()?;
         let movement = MovementParameters::from_profile(&operator.movement);
         room.content.operators[0] = operator;
+        room.operator_combat = OperatorCombat::new(room.content.operators[0].role);
         room.inventory = BrigadeInventory::from_content(&room.content)
             .map_err(|error| VerticalSliceError(error.to_string()))?;
         room.inventory.start_level();
@@ -370,7 +379,10 @@ impl VerticalSliceRoom {
                 .map_err(|error| VerticalSliceError(error.to_string()))?;
             self.events.push(VerticalSliceEvent::WeaponChanged(id));
         }
-        self.fire_weapon(input.fire)?;
+        if self.content.operators[0].role != OperatorRole::Fighter {
+            self.fire_weapon(input.fire)?;
+        }
+        self.update_operator_combat(input);
         self.update_interactions(input.interact_pressed)?;
         if self.evacuated || self.session.life != PlayerLife::Alive {
             return Ok(&self.events);
@@ -514,6 +526,35 @@ impl VerticalSliceRoom {
         Ok(())
     }
 
+    fn update_operator_combat(&mut self, input: VerticalSliceInput) {
+        let source = DamageSource {
+            entity: PLAYER_ID,
+            team: Team::Player,
+        };
+        let target = self.hostile_target();
+        let body = self.player_body();
+        let outcome = self.operator_combat.tick(
+            &mut self.combat,
+            OperatorCombatInput {
+                body,
+                facing: self.facing,
+                fire: input.fire,
+                special: input.special,
+                special_pressed: input.special_pressed,
+                target,
+            },
+            source,
+        );
+        if outcome.primary_fired {
+            self.events.push(VerticalSliceEvent::ShotFired);
+        }
+        if outcome.special_used {
+            self.events.push(VerticalSliceEvent::SpecialUsed(
+                self.content.operators[0].role,
+            ));
+        }
+    }
+
     fn update_interactions(&mut self, interact: bool) -> Result<(), VerticalSliceError> {
         let player = self.player_body();
         let events = self
@@ -558,6 +599,77 @@ impl VerticalSliceRoom {
             }
         }
         Ok(())
+    }
+
+    fn hostile_target(&self) -> Option<Vec2> {
+        let player = self.player_body();
+        let player = Vec2::new(
+            (player.min.x + player.max.x) * 0.5,
+            (player.min.y + player.max.y) * 0.5,
+        );
+        let mut nearest: Option<(f32, Vec2)> = None;
+        let mut consider = |body: Aabb| {
+            let position = Vec2::new(
+                (body.min.x + body.max.x) * 0.5,
+                (body.min.y + body.max.y) * 0.5,
+            );
+            let delta = position - player;
+            let distance = delta.x * delta.x + delta.y * delta.y;
+            if nearest.is_none_or(|(current, _)| distance < current) {
+                nearest = Some((distance, position));
+            }
+        };
+        if let Some(enemy) = &self.enemy {
+            if enemy.ai().state() != AiState::Dead {
+                consider(enemy.body());
+            }
+        }
+        if let Some(encounter) = &self.biome1 {
+            for enemy in encounter.enemies() {
+                if enemy.actor().ai().health().current > 0 {
+                    consider(enemy.actor().body());
+                }
+            }
+        }
+        if let Some(encounter) = &self.biome2 {
+            for enemy in encounter.enemies() {
+                if enemy.actor().ai().health().current > 0 {
+                    consider(enemy.actor().body());
+                }
+            }
+            if let Some(boss) = encounter.boss() {
+                if boss.actor().ai().health().current > 0 {
+                    consider(boss.actor().body());
+                }
+            }
+        }
+        if let Some(encounter) = &self.biome3 {
+            for enemy in encounter.enemies() {
+                if enemy.actor().ai().health().current > 0 {
+                    consider(enemy.actor().body());
+                }
+            }
+        }
+        if let Some(encounter) = &self.biome4 {
+            for enemy in encounter.enemies() {
+                if enemy.actor().ai().health().current > 0 {
+                    consider(enemy.actor().body());
+                }
+            }
+            if let Some(boss) = encounter.boss() {
+                if boss.actor().ai().health().current > 0 {
+                    consider(boss.actor().body());
+                }
+            }
+        }
+        if let Some(encounter) = &self.biome5 {
+            for enemy in encounter.enemies() {
+                if enemy.actor().ai().health().current > 0 {
+                    consider(enemy.actor().body());
+                }
+            }
+        }
+        nearest.map(|(_, position)| position)
     }
 
     fn update_enemy(&mut self) {
@@ -713,7 +825,8 @@ impl VerticalSliceRoom {
             );
             let outcome = self.session.apply_contact_damage(
                 ContactDamage {
-                    amount: hit.final_amount,
+                    amount: (hit.final_amount as f32 * self.operator_combat.damage_multiplier())
+                        .round() as u32,
                     knockback: Vec2::new(4.0, 6.0),
                 },
                 source_x,
@@ -912,6 +1025,7 @@ impl VerticalSliceRoom {
         }
         self.combat = CombatWorld::new(self.compiled.platform.collision().clone());
         self.inventory = inventory;
+        self.operator_combat = OperatorCombat::new(self.content.operators[0].role);
         self.facing = 1.0;
         self.evacuated = false;
         self.events

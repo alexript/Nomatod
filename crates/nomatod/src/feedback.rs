@@ -67,7 +67,7 @@ impl GameFeedback {
         position: Vec2,
     ) -> Result<(), MusicDirectorError> {
         let (sound, profile, space) = match event {
-            VerticalSliceEvent::ShotFired => {
+            VerticalSliceEvent::ShotFired | VerticalSliceEvent::SpecialUsed(_) => {
                 self.attack_ticks = 6;
                 (
                     attack_sound(self.role),

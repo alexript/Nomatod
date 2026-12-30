@@ -69,6 +69,7 @@ pub mod menu;
 pub mod menu_visual;
 pub mod movement;
 pub mod music_director;
+pub mod operator_combat;
 pub mod results;
 pub mod results_visual;
 pub mod roboticist;

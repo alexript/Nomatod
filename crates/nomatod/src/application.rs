@@ -228,7 +228,7 @@ mod tests {
 
     use crate::artifacts::ArtifactSlot;
     use crate::combat::{DamageSource, EntityId, Team};
-    use crate::content::Id;
+    use crate::content::{Id, OperatorRole};
     use crate::controls::Action;
     use crate::health::{ContactDamage, DeathCause, PlayerLife};
     use crate::inventory::InventoryPhase;
@@ -460,6 +460,103 @@ mod tests {
             GamepadButton::East,
         );
         assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn every_operator_uses_unique_combat_mechanics() {
+        let roles = [
+            OperatorRole::Marksman,
+            OperatorRole::Mage,
+            OperatorRole::Bombardier,
+            OperatorRole::Fighter,
+            OperatorRole::Roboticist,
+            OperatorRole::General,
+        ];
+        for (index, role) in roles.into_iter().enumerate() {
+            let mut application = NomatodApplication::new().unwrap();
+            let mut input = Input::new();
+            let mut tick = 0;
+            for _ in 0..2 {
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+            for _ in 0..index {
+                tap_key(&mut application, &mut input, &mut tick, Key::ArrowRight);
+            }
+            for _ in 0..2 {
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+            assert_eq!(state(&application), CampaignState::Playing);
+            match index {
+                0 => {
+                    input.set_key(Key::K, true);
+                    for _ in 0..15 {
+                        assert_eq!(
+                            update(&mut application, &mut input, &mut tick),
+                            WindowAction::Continue
+                        );
+                    }
+                    input.set_key(Key::K, false);
+                    assert_eq!(
+                        update(&mut application, &mut input, &mut tick),
+                        WindowAction::Continue
+                    );
+                }
+                4 => {
+                    let id = GamepadId(51);
+                    input.connect_gamepad(id);
+                    input.set_gamepad_button(id, GamepadButton::North, true);
+                    assert_eq!(
+                        update(&mut application, &mut input, &mut tick),
+                        WindowAction::Continue
+                    );
+                }
+                _ => {
+                    input.set_key(Key::K, true);
+                    assert_eq!(
+                        update(&mut application, &mut input, &mut tick),
+                        WindowAction::Continue
+                    );
+                }
+            }
+            assert!(
+                application
+                    .gameplay
+                    .as_ref()
+                    .unwrap()
+                    .room()
+                    .events()
+                    .contains(&VerticalSliceEvent::SpecialUsed(role)),
+                "operator {role:?} did not use special mechanic"
+            );
+            if index != 0 {
+                if index == 4 {
+                    input.set_gamepad_button(GamepadId(51), GamepadButton::North, false);
+                } else {
+                    input.set_key(Key::K, false);
+                }
+                assert_eq!(
+                    update(&mut application, &mut input, &mut tick),
+                    WindowAction::Continue
+                );
+            }
+            if role == OperatorRole::Fighter {
+                input.set_key(Key::J, true);
+                assert_eq!(
+                    update(&mut application, &mut input, &mut tick),
+                    WindowAction::Continue
+                );
+                assert!(
+                    application
+                        .gameplay
+                        .as_ref()
+                        .unwrap()
+                        .room()
+                        .events()
+                        .contains(&VerticalSliceEvent::ShotFired)
+                );
+            }
+            assert_eq!(application.inventory.phase(), InventoryPhase::InLevel);
+        }
     }
 
     #[test]
