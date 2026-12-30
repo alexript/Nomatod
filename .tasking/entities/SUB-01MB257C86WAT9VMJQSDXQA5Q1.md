@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KY6HFKK61HCW3HVF9NEX6
 depends_on:
     - SUB-01MB257C86WAT9VMJQS9ZB85F6
+result: 'Добавлен --campaign-flow-smoke, коммит 8bf7e00. Настоящий Input и ControlSettings прогоняют Confirm/Cancel/Special/Pause/Restart/Right на клавиатуре и GamepadId(9), а игровые Died/Evacuated подаются как события. Keyboard и gamepad дают идентичные 18 состояний: меню, level/operator select, Equipment, Briefing, Playing, pause/resume, death, same-operator retry, Cancel+Right для другого оператора, evacuation/results и next unlock. Проверены locked attempt op0 при retry и op1 между попытками. Все стандартные проверки и 178 тестов прошли.'
 created_at: 2026-12-30T00:22:28.8709858Z
-updated_at: 2026-12-30T00:22:28.8709858Z
-completed_at: null
+updated_at: 2026-12-30T00:26:25.1671952Z
+completed_at: 2026-12-30T00:26:25.1671952Z
 reopened_at: null
 deleted_at: null
 ---
