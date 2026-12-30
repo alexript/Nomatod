@@ -1,16 +1,24 @@
+//! Data-driven musical notes, timed instructions, tracks, and score validation.
+
 use std::error::Error;
 use std::fmt;
 
 use super::FmPreset;
 
+/// One note in musical ticks, compiled into note-on and note-off instructions.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Note {
+    /// Start offset from the beginning of the score loop.
     pub start_tick: u32,
+    /// Note duration in musical ticks.
     pub duration_ticks: u32,
+    /// Base frequency in Hz.
     pub frequency: f32,
+    /// Normalized note velocity in `0.0..=1.0`.
     pub velocity: f32,
 }
 
+/// Command executed by a sequencer at a musical tick.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MusicInstruction {
     ProgramChange {
@@ -41,12 +49,14 @@ impl MusicInstruction {
     }
 }
 
+/// Musical instruction and its loop-relative tick.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TimedInstruction {
     pub tick: u32,
     pub instruction: MusicInstruction,
 }
 
+/// Ordered instructions assigned to one sequencer channel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
     pub channel: u8,
@@ -54,6 +64,7 @@ pub struct Track {
 }
 
 impl Track {
+    /// Compiles notes into a preset change and ordered note-on/note-off commands.
     pub fn from_notes(channel: u8, preset: FmPreset, notes: &[Note]) -> Self {
         let mut instructions = vec![TimedInstruction {
             tick: 0,
@@ -85,15 +96,21 @@ impl Track {
     }
 }
 
+/// Complete looped musical composition made from generator instructions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
+    /// Playback tempo in beats per minute, from 1 to 400.
     pub tempo_bpm: f32,
+    /// Number of musical ticks in one beat.
     pub ticks_per_beat: u32,
+    /// Loop length in musical ticks.
     pub loop_ticks: u32,
+    /// Independent instrument channels.
     pub tracks: Vec<Track>,
 }
 
 impl Score {
+    /// Validates timing, channels, notes, velocities, and loop boundaries.
     pub fn validate(&self) -> Result<(), Vec<ScoreError>> {
         let mut errors = Vec::new();
         if !self.tempo_bpm.is_finite() || !(1.0..=400.0).contains(&self.tempo_bpm) {
@@ -209,9 +226,12 @@ impl Score {
     }
 }
 
+/// Score validation diagnostic with a stable field path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScoreError {
+    /// JSON-like path to the invalid score field or instruction.
     pub path: String,
+    /// Human-readable validation rule violation.
     pub message: String,
 }
 

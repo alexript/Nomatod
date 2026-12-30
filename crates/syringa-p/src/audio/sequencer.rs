@@ -1,3 +1,5 @@
+//! Sample-accurate score playback, looping, and loop-boundary score transitions.
+
 use std::error::Error;
 use std::fmt;
 
@@ -5,9 +7,12 @@ use super::{FmNoteId, FmPreset, FmSynth, MusicInstruction, Note, Score, ScoreErr
 
 const MAX_TRACKS: usize = 32;
 
+/// Score rejected by sequencer construction or a pending transition.
 #[derive(Debug, Clone)]
 pub enum SequencerError {
+    /// One or more score invariants failed validation.
     InvalidScore(Vec<ScoreError>),
+    /// The score exceeds the fixed channel capacity of 32 tracks.
     TooManyTracks(usize),
 }
 
@@ -32,6 +37,7 @@ impl fmt::Display for SequencerError {
 
 impl Error for SequencerError {}
 
+/// FM score player with integer musical timing and bounded polyphony.
 #[derive(Debug, Clone)]
 pub struct Sequencer {
     scores: [Score; 2],
@@ -53,6 +59,7 @@ pub struct Sequencer {
 }
 
 impl Sequencer {
+    /// Validates `score` and starts playback at tick zero and sample zero.
     pub fn new(score: Score, max_voices: usize, sample_rate: u32) -> Result<Self, SequencerError> {
         validate_score(&score)?;
         let count = score.tracks.len();
@@ -76,6 +83,7 @@ impl Sequencer {
         })
     }
 
+    /// Queues a validated score to replace the current one at the next loop boundary.
     pub fn switch_at_loop(&mut self, score: Score) -> Result<(), SequencerError> {
         validate_score(&score)?;
         let next = 1 - self.active_score;
@@ -86,6 +94,7 @@ impl Sequencer {
         Ok(())
     }
 
+    /// Replaces `output` with mono samples and advances sample-accurate playback.
     pub fn render(&mut self, output: &mut [f32]) {
         output.fill(0.0);
         for sample in output {
@@ -98,10 +107,12 @@ impl Sequencer {
         }
     }
 
+    /// Returns the currently playing score, excluding any pending score.
     pub fn score(&self) -> &Score {
         &self.scores[self.active_score]
     }
 
+    /// Converts a musical tick to its integer sample offset at the configured tempo.
     pub fn sample_for_tick(&self, tick: u32) -> u64 {
         let score = self.score();
         let tempo_milli = (score.tempo_bpm * 1000.0).round().max(1.0) as u128;
@@ -110,30 +121,37 @@ impl Sequencer {
         (numerator / denominator) as u64
     }
 
+    /// Returns the number of completed loop boundaries.
     pub fn loop_count(&self) -> u64 {
         self.loops
     }
 
+    /// Returns the number of applied score transitions.
     pub fn switch_count(&self) -> u64 {
         self.switches
     }
 
+    /// Returns the total number of rendered samples since construction.
     pub fn total_samples(&self) -> u64 {
         self.total_samples
     }
 
+    /// Returns the sample offset within the current loop.
     pub fn sample_position(&self) -> u64 {
         self.sample_position
     }
 
+    /// Returns the next musical tick scheduled for processing.
     pub fn current_tick(&self) -> u32 {
         self.tick
     }
 
+    /// Returns the most recent application-defined musical marker.
     pub fn last_marker(&self) -> Option<u16> {
         self.last_marker
     }
 
+    /// Reports whether an `End` instruction has stopped playback.
     pub fn is_playing(&self) -> bool {
         self.playing
     }

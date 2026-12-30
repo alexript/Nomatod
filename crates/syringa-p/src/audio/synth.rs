@@ -1,5 +1,8 @@
+//! Bounded-polyphony FM synthesizer and built-in instrument presets.
+
 use super::{Adsr, FmAlgorithm, FmOperator, FmPatch, FmVoice};
 
+/// Built-in FM instrument family used by musical tracks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FmPreset {
     Bass,
@@ -8,6 +11,7 @@ pub enum FmPreset {
 }
 
 impl FmPreset {
+    /// Returns a fresh patch value for this preset.
     pub fn patch(self) -> FmPatch {
         match self {
             Self::Bass => FmPatch::bass(),
@@ -17,6 +21,7 @@ impl FmPreset {
     }
 }
 
+/// Handle used to stop or inspect a playing FM note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FmNoteId(pub u16);
 
@@ -27,6 +32,7 @@ struct FmSlot {
     age: u64,
 }
 
+/// FM synthesizer with preallocated voice slots and oldest-note stealing.
 #[derive(Debug, Clone)]
 pub struct FmSynth {
     slots: Vec<FmSlot>,
@@ -36,6 +42,7 @@ pub struct FmSynth {
 }
 
 impl FmSynth {
+    /// Allocates at least one voice slot and sets the output sample rate in Hz.
     pub fn new(max_voices: usize, sample_rate: u32) -> Self {
         Self {
             slots: (0..max_voices.max(1))
@@ -51,6 +58,7 @@ impl FmSynth {
         }
     }
 
+    /// Starts a note with an automatically assigned handle.
     pub fn note_on(&mut self, patch: FmPatch, frequency: f32, velocity: f32) -> FmNoteId {
         self.next_id = self.next_id.wrapping_add(1).max(1);
         let id = FmNoteId(self.next_id);
@@ -58,6 +66,7 @@ impl FmSynth {
         id
     }
 
+    /// Starts a note with a caller-provided handle, stealing the oldest slot if full.
     pub fn note_on_with_id(&mut self, id: FmNoteId, patch: FmPatch, frequency: f32, velocity: f32) {
         let index = self
             .slots
@@ -80,6 +89,7 @@ impl FmSynth {
         };
     }
 
+    /// Starts the release phase for a note if its handle is still active.
     pub fn note_off(&mut self, id: FmNoteId) {
         if let Some(voice) = self
             .slots
@@ -91,11 +101,13 @@ impl FmSynth {
         }
     }
 
+    /// Replaces `output` with synthesized mono samples.
     pub fn render(&mut self, output: &mut [f32]) {
         output.fill(0.0);
         self.mix_into(output);
     }
 
+    /// Mixes synthesized samples into `output`, clamping every result to `[-1, 1]`.
     pub fn mix_into(&mut self, output: &mut [f32]) {
         let scale = 1.0 / (self.slots.len() as f32).sqrt();
         for sample in output {
@@ -117,6 +129,7 @@ impl FmSynth {
         }
     }
 
+    /// Returns the number of currently active voice slots.
     pub fn active_voices(&self) -> usize {
         self.slots
             .iter()
@@ -124,6 +137,7 @@ impl FmSynth {
             .count()
     }
 
+    /// Returns a playing note's base frequency, or `None` if its slot was released.
     pub fn note_frequency(&self, id: FmNoteId) -> Option<f32> {
         self.slots
             .iter()
@@ -134,6 +148,7 @@ impl FmSynth {
 }
 
 impl FmPatch {
+    /// Creates the built-in low-frequency instrument patch.
     pub fn bass() -> Self {
         Self {
             operators: [
@@ -148,6 +163,7 @@ impl FmPatch {
         }
     }
 
+    /// Creates the built-in decaying metallic instrument patch.
     pub fn bell() -> Self {
         Self {
             operators: [
@@ -162,6 +178,7 @@ impl FmPatch {
         }
     }
 
+    /// Creates the built-in sustained melodic instrument patch.
     pub fn lead() -> Self {
         let mut modulation = [[0.0; 4]; 4];
         modulation[0][1] = 0.9;

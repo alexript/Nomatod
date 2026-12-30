@@ -1,3 +1,27 @@
+//! CPU vector paths, transforms, draw scenes, and triangle tessellation.
+//!
+//! ```
+//! use syringa_p::graphics::Color;
+//! use syringa_p::graphics::vector::{
+//!     Camera2, Fill, Paint, Scene, Transform2, VectorPath, VectorPoint,
+//! };
+//!
+//! let camera = Camera2 {
+//!     center: VectorPoint::default(),
+//!     viewport: VectorPoint::new(1280.0, 720.0),
+//!     world_height: 12.0,
+//! };
+//! let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+//! scene.draw(
+//!     VectorPath::rectangle(VectorPoint::new(0.0, 0.0), VectorPoint::new(2.0, 1.0)),
+//!     Transform2::IDENTITY,
+//!     Paint::Fill(Fill { color: Color::rgba(1.0, 1.0, 1.0, 1.0) }),
+//! );
+//! let mesh = scene.tessellate()?;
+//! assert_eq!(mesh.indices.len(), 6);
+//! # Ok::<(), syringa_p::graphics::vector::VectorError>(())
+//! ```
+
 use std::error::Error;
 use std::fmt;
 
@@ -10,6 +34,7 @@ use lyon::tessellation::{
 use super::Color;
 use super::effects::ScreenEffects;
 
+/// Two-dimensional point in world units or logical pixels, depending on context.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct VectorPoint {
     pub x: f32,
@@ -17,15 +42,20 @@ pub struct VectorPoint {
 }
 
 impl VectorPoint {
+    /// Creates a point from Cartesian coordinates.
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
 }
 
+/// Scale, rotation, and translation applied to every point in a path.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform2 {
+    /// Offset applied after scale and rotation.
     pub translation: VectorPoint,
+    /// Counterclockwise rotation in radians.
     pub rotation: f32,
+    /// Independent horizontal and vertical scale factors.
     pub scale: VectorPoint,
 }
 
@@ -36,12 +66,14 @@ impl Default for Transform2 {
 }
 
 impl Transform2 {
+    /// Transform with unit scale, zero rotation, and zero translation.
     pub const IDENTITY: Self = Self {
         translation: VectorPoint::new(0.0, 0.0),
         rotation: 0.0,
         scale: VectorPoint::new(1.0, 1.0),
     };
 
+    /// Applies scale, then rotation, then translation to a point.
     pub fn apply(self, point: VectorPoint) -> VectorPoint {
         let x = point.x * self.scale.x;
         let y = point.y * self.scale.y;
@@ -53,14 +85,19 @@ impl Transform2 {
     }
 }
 
+/// Orthographic mapping from world units to clip-space coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Camera2 {
+    /// World-space point at the center of the viewport.
     pub center: VectorPoint,
+    /// Logical viewport size in pixels.
     pub viewport: VectorPoint,
+    /// Number of world units visible vertically.
     pub world_height: f32,
 }
 
 impl Camera2 {
+    /// Converts a world point to clip space, returning the origin for invalid sizes.
     pub fn world_to_clip(self, point: VectorPoint) -> VectorPoint {
         if self.viewport.x <= 0.0 || self.viewport.y <= 0.0 || self.world_height <= 0.0 {
             return VectorPoint::default();
@@ -82,28 +119,33 @@ enum PathCommand {
     Close,
 }
 
+/// Open or closed path built from lines and quadratic or cubic Bézier curves.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VectorPath {
     commands: Vec<PathCommand>,
 }
 
 impl VectorPath {
+    /// Starts a path at `start`.
     pub fn new(start: VectorPoint) -> Self {
         Self {
             commands: vec![PathCommand::MoveTo(start)],
         }
     }
 
+    /// Appends a straight segment and returns the same path for chaining.
     pub fn line_to(&mut self, point: VectorPoint) -> &mut Self {
         self.commands.push(PathCommand::LineTo(point));
         self
     }
 
+    /// Appends a quadratic Bézier segment.
     pub fn quadratic_to(&mut self, control: VectorPoint, to: VectorPoint) -> &mut Self {
         self.commands.push(PathCommand::QuadraticTo(control, to));
         self
     }
 
+    /// Appends a cubic Bézier segment with two control points.
     pub fn cubic_to(
         &mut self,
         first: VectorPoint,
@@ -114,11 +156,13 @@ impl VectorPath {
         self
     }
 
+    /// Closes the current contour by connecting it to its starting point.
     pub fn close(&mut self) -> &mut Self {
         self.commands.push(PathCommand::Close);
         self
     }
 
+    /// Builds a closed axis-aligned rectangle from opposite corners.
     pub fn rectangle(min: VectorPoint, max: VectorPoint) -> Self {
         let mut path = Self::new(min);
         path.line_to(VectorPoint::new(max.x, min.y))
@@ -128,6 +172,7 @@ impl VectorPath {
         path
     }
 
+    /// Approximates a closed circle with four cubic Bézier segments.
     pub fn circle(center: VectorPoint, radius: f32) -> Self {
         const KAPPA: f32 = 0.552_284_8;
         let k = radius * KAPPA;
@@ -156,6 +201,7 @@ impl VectorPath {
         path
     }
 
+    /// Returns conservative transformed bounds from vertices and control points.
     pub fn bounds(&self, transform: Transform2) -> Option<(VectorPoint, VectorPoint)> {
         let mut min = VectorPoint::new(f32::INFINITY, f32::INFINITY);
         let mut max = VectorPoint::new(f32::NEG_INFINITY, f32::NEG_INFINITY);
@@ -221,23 +267,27 @@ impl VectorPath {
     }
 }
 
+/// Solid interior paint for a closed path.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fill {
     pub color: Color,
 }
 
+/// Colored outline paint with a world-unit width.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stroke {
     pub color: Color,
     pub width: f32,
 }
 
+/// Interior or outline paint used by a draw command.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Paint {
     Fill(Fill),
     Stroke(Stroke),
 }
 
+/// One transformed path and its paint in a scene.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawCommand {
     pub path: VectorPath,
@@ -245,15 +295,21 @@ pub struct DrawCommand {
     pub paint: Paint,
 }
 
+/// Ordered vector drawing commands with a camera and screen-space effects.
 #[derive(Debug, Clone)]
 pub struct Scene {
+    /// Render-target clear color.
     pub clear: Color,
+    /// Orthographic world-to-clip mapping.
     pub camera: Camera2,
+    /// Runtime post-processing parameters.
     pub effects: ScreenEffects,
+    /// Draw commands in presentation order.
     pub commands: Vec<DrawCommand>,
 }
 
 impl Scene {
+    /// Creates an empty scene with neutral screen effects.
     pub fn new(clear: Color, camera: Camera2) -> Self {
         Self {
             clear,
@@ -263,6 +319,7 @@ impl Scene {
         }
     }
 
+    /// Appends a transformed path to the scene.
     pub fn draw(&mut self, path: VectorPath, transform: Transform2, paint: Paint) {
         self.commands.push(DrawCommand {
             path,
@@ -271,10 +328,12 @@ impl Scene {
         });
     }
 
+    /// Converts all commands into indexed triangles with per-vertex colors.
     pub fn tessellate(&self) -> Result<VectorMesh, VectorError> {
         self.tessellate_with(&mut FillTessellator::new(), &mut StrokeTessellator::new())
     }
 
+    /// Tessellates with caller-owned Lyon tessellators to reuse their allocations.
     pub fn tessellate_with(
         &self,
         fill_tessellator: &mut FillTessellator,
@@ -330,6 +389,7 @@ impl Scene {
     }
 }
 
+/// GPU-compatible colored vertex produced by tessellation.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct VectorVertex {
@@ -337,12 +397,14 @@ pub struct VectorVertex {
     pub color: [f32; 4],
 }
 
+/// Indexed triangle mesh produced from a vector scene.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VectorMesh {
     pub vertices: Vec<VectorVertex>,
     pub indices: Vec<u32>,
 }
 
+/// Vector tessellation failure with the underlying diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VectorError(pub String);
 

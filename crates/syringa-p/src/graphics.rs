@@ -1,3 +1,10 @@
+//! Vector graphics, cameras, runtime effects, and the `wgpu` renderer.
+//!
+//! Games normally access rendering through [`crate::app::run_game`]. Construct a
+//! [`vector::Scene`] with paths and paints; the renderer tessellates it and presents
+//! it through the active GPU surface. [`layers::BatchedScene`] is the pre-tessellated
+//! alternative for cached geometry.
+
 pub mod camera;
 pub mod effects;
 pub mod layers;
@@ -25,6 +32,7 @@ use postprocess::PostProcessGpu;
 use vector::{Camera2, Scene, VectorMesh, VectorPoint};
 use vector_gpu::VectorGpu;
 
+/// Linear RGBA color used by vector vertices and render targets.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
     pub r: f32,
@@ -34,6 +42,7 @@ pub struct Color {
 }
 
 impl Color {
+    /// Creates a color from red, green, blue, and alpha components.
     pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self { r, g, b, a }
     }
@@ -50,18 +59,27 @@ impl From<Color> for wgpu::Color {
     }
 }
 
+/// Result of attempting to present one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderOutcome {
+    /// A frame was submitted and presented.
     Presented,
+    /// Rendering was skipped because the surface was unavailable or had zero size.
     Skipped,
 }
 
+/// GPU initialization, vector tessellation, or surface presentation failure.
 #[derive(Debug)]
 pub enum GraphicsError {
+    /// The native window surface could not be created.
     CreateSurface(CreateSurfaceError),
+    /// No compatible GPU adapter was available.
     RequestAdapter(RequestAdapterError),
+    /// The selected adapter could not create a device and queue.
     RequestDevice(RequestDeviceError),
+    /// Vector paths could not be tessellated.
     Vector(vector::VectorError),
+    /// A named GPU surface operation failed.
     Surface {
         operation: &'static str,
         source: SurfaceError,
@@ -98,6 +116,10 @@ impl Error for GraphicsError {
     }
 }
 
+/// `wgpu` surface renderer for clear-only frames and vector meshes.
+///
+/// Instances are created and recovered by the application loop. Lost and outdated
+/// surfaces are reconfigured automatically; zero-sized surfaces skip presentation.
 pub struct Renderer {
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
@@ -183,6 +205,7 @@ impl Renderer {
         Ok(renderer)
     }
 
+    /// Resizes render targets and reconfigures a non-zero-sized surface.
     pub fn resize(&mut self, size: WindowSize) {
         self.size = size;
         self.configuration.width = size.width.max(1);
@@ -203,15 +226,18 @@ impl Renderer {
         }
     }
 
+    /// Presents a frame filled with `clear`.
     pub fn render(&mut self, clear: Color) -> Result<RenderOutcome, GraphicsError> {
         self.render_internal(clear, None, ScreenEffects::default())
     }
 
+    /// Tessellates and presents a vector scene with its camera and screen effects.
     pub fn render_scene(&mut self, scene: &Scene) -> Result<RenderOutcome, GraphicsError> {
         let mesh = scene.tessellate().map_err(GraphicsError::Vector)?;
         self.render_internal(scene.clear, Some((scene.camera, &mesh)), scene.effects)
     }
 
+    /// Presents a previously tessellated and batched vector scene.
     pub fn render_batch(&mut self, batch: &BatchedScene) -> Result<RenderOutcome, GraphicsError> {
         self.render_internal(
             batch.clear,

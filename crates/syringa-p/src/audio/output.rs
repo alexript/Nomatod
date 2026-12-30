@@ -1,3 +1,5 @@
+//! Native CPAL output driven by bounded lock-free commands from the game thread.
+
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
@@ -65,13 +67,18 @@ enum AudioCommand {
     },
 }
 
+/// Active native output device configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioStreamInfo {
+    /// Platform-reported device name.
     pub device_name: String,
+    /// Stream sample rate in Hz.
     pub sample_rate: u32,
+    /// Number of interleaved output channels.
     pub channels: u16,
 }
 
+/// Native stream, command queue, or device configuration failure.
 #[derive(Debug)]
 pub enum AudioError {
     NoOutputDevice,
@@ -111,6 +118,7 @@ impl Error for AudioError {
     }
 }
 
+/// Running native audio stream and its game-thread command producer.
 pub struct AudioOutput {
     stream: cpal::Stream,
     producer: HeapProd<AudioCommand>,
@@ -122,6 +130,7 @@ pub struct AudioOutput {
 }
 
 impl AudioOutput {
+    /// Opens the default output device and starts its real-time mixing stream.
     pub fn new(max_voices: usize, queue_capacity: usize) -> Result<Self, AudioError> {
         let host = cpal::default_host();
         let device = host
@@ -187,6 +196,7 @@ impl AudioOutput {
         })
     }
 
+    /// Queues a simple oscillator voice and returns its generated handle.
     pub fn start_voice(&mut self, spec: VoiceSpec) -> Result<VoiceId, AudioError> {
         self.next_voice_id = self.next_voice_id.wrapping_add(1).max(1);
         let id = VoiceId(self.next_voice_id);
@@ -194,10 +204,12 @@ impl AudioOutput {
         Ok(id)
     }
 
+    /// Queues a fade-out and stop for a simple oscillator voice.
     pub fn stop_voice(&mut self, id: VoiceId) -> Result<(), AudioError> {
         self.send(AudioCommand::Stop { id })
     }
 
+    /// Queues an FM note using a built-in preset and returns its generated handle.
     pub fn start_fm(
         &mut self,
         preset: FmPreset,
@@ -215,6 +227,7 @@ impl AudioOutput {
         Ok(id)
     }
 
+    /// Queues an FM note using a custom patch and returns its generated handle.
     pub fn start_fm_patch(
         &mut self,
         patch: FmPatch,
@@ -227,6 +240,7 @@ impl AudioOutput {
         Ok(id)
     }
 
+    /// Queues a custom-patch FM note with a caller-provided handle.
     pub fn start_fm_patch_with_id(
         &mut self,
         id: FmNoteId,
@@ -243,22 +257,27 @@ impl AudioOutput {
         })
     }
 
+    /// Queues note-off for an FM voice.
     pub fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError> {
         self.send(AudioCommand::StopFm { id })
     }
 
+    /// Queues a normalized music-bus volume change.
     pub fn set_music_volume(&mut self, volume: f32) -> Result<(), AudioError> {
         self.send(AudioCommand::MusicVolume(volume))
     }
 
+    /// Queues a normalized sound-effects-bus volume change.
     pub fn set_sfx_volume(&mut self, volume: f32) -> Result<(), AudioError> {
         self.send(AudioCommand::SfxVolume(volume))
     }
 
+    /// Queues a global mute state change.
     pub fn set_muted(&mut self, muted: bool) -> Result<(), AudioError> {
         self.send(AudioCommand::Muted(muted))
     }
 
+    /// Queues a delay, reverb, or distortion send-level change for a bus.
     pub fn set_effect_send(
         &mut self,
         bus: AudioBus,
@@ -272,6 +291,7 @@ impl AudioOutput {
         })
     }
 
+    /// Queues an effect bypass state for a bus.
     pub fn set_effect_bypass(
         &mut self,
         bus: AudioBus,
@@ -285,6 +305,7 @@ impl AudioOutput {
         })
     }
 
+    /// Queues new delay parameters for a bus.
     pub fn set_delay_parameters(
         &mut self,
         bus: AudioBus,
@@ -293,6 +314,7 @@ impl AudioOutput {
         self.send(AudioCommand::DelayParameters { bus, parameters })
     }
 
+    /// Queues new reverb parameters for a bus.
     pub fn set_reverb_parameters(
         &mut self,
         bus: AudioBus,
@@ -301,6 +323,7 @@ impl AudioOutput {
         self.send(AudioCommand::ReverbParameters { bus, parameters })
     }
 
+    /// Queues new distortion parameters for a bus.
     pub fn set_distortion_parameters(
         &mut self,
         bus: AudioBus,
@@ -309,26 +332,31 @@ impl AudioOutput {
         self.send(AudioCommand::DistortionParameters { bus, parameters })
     }
 
+    /// Pauses the native stream without discarding mixer state.
     pub fn pause(&mut self) -> Result<(), AudioError> {
         self.stream.pause().map_err(AudioError::PauseStream)?;
         self.paused = true;
         Ok(())
     }
 
+    /// Resumes the native stream after a pause.
     pub fn resume(&mut self) -> Result<(), AudioError> {
         self.stream.play().map_err(AudioError::PlayStream)?;
         self.paused = false;
         Ok(())
     }
 
+    /// Reports whether the native stream is paused.
     pub fn is_paused(&self) -> bool {
         self.paused
     }
 
+    /// Returns the active native device configuration.
     pub fn info(&self) -> &AudioStreamInfo {
         &self.info
     }
 
+    /// Returns the number of errors reported by the real-time stream.
     pub fn stream_errors(&self) -> u64 {
         self.errors.load(Ordering::Relaxed)
     }

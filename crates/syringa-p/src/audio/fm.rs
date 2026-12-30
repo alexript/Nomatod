@@ -1,10 +1,17 @@
+//! Four-operator FM patches, envelopes, and sample-by-sample voices.
+
 use std::f32::consts::TAU;
 
+/// Attack, decay, sustain, and release envelope parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Adsr {
+    /// Time in seconds from zero to full level.
     pub attack: f32,
+    /// Time in seconds from full level to the sustain level.
     pub decay: f32,
+    /// Held level in the range `0.0..=1.0`.
     pub sustain: f32,
+    /// Time in seconds from the current level to silence after note-off.
     pub release: f32,
 }
 
@@ -19,6 +26,7 @@ impl Default for Adsr {
     }
 }
 
+/// Current phase of an [`Envelope`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnvelopeStage {
     Attack,
@@ -28,14 +36,18 @@ pub enum EnvelopeStage {
     Idle,
 }
 
+/// Sample-driven ADSR state starting in the attack phase.
 #[derive(Debug, Clone, Copy)]
 pub struct Envelope {
+    /// Current envelope phase.
     pub stage: EnvelopeStage,
+    /// Current normalized amplitude.
     pub value: f32,
     settings: Adsr,
 }
 
 impl Envelope {
+    /// Creates an envelope at zero amplitude in the attack phase.
     pub fn new(settings: Adsr) -> Self {
         Self {
             stage: EnvelopeStage::Attack,
@@ -44,6 +56,7 @@ impl Envelope {
         }
     }
 
+    /// Advances the envelope by one sample at `sample_rate` Hz.
     pub fn next(&mut self, sample_rate: u32) {
         let rate = sample_rate.max(1) as f32;
         match self.stage {
@@ -74,6 +87,7 @@ impl Envelope {
         }
     }
 
+    /// Starts the release phase unless the envelope is already idle.
     pub fn release(&mut self) {
         if self.stage != EnvelopeStage::Idle {
             self.stage = EnvelopeStage::Release;
@@ -81,12 +95,18 @@ impl Envelope {
     }
 }
 
+/// Configuration of one oscillator in a four-operator FM patch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FmOperator {
+    /// Frequency multiplier relative to the played note.
     pub ratio: f32,
+    /// Additional tuning offset in cents.
     pub detune_cents: f32,
+    /// Normalized oscillator output level.
     pub level: f32,
+    /// Self-modulation amount from the previous sample.
     pub feedback: f32,
+    /// Oscillator amplitude envelope.
     pub envelope: Adsr,
 }
 
@@ -102,6 +122,7 @@ impl Default for FmOperator {
     }
 }
 
+/// Built-in modulation routing or a caller-defined matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FmAlgorithm {
     Cascade,
@@ -110,16 +131,23 @@ pub enum FmAlgorithm {
     Matrix,
 }
 
+/// Complete four-operator FM instrument definition.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FmPatch {
+    /// Oscillators participating in modulation and output routing.
     pub operators: [FmOperator; 4],
+    /// Modulation topology.
     pub algorithm: FmAlgorithm,
+    /// Destination-to-source modulation weights used by `Matrix`.
     pub modulation: [[f32; 4]; 4],
+    /// Output weights for each operator used by `Matrix`.
     pub carriers: [f32; 4],
+    /// Normalized instrument output level.
     pub master_level: f32,
 }
 
 impl FmPatch {
+    /// Creates a single-carrier patch suitable for further customization.
     pub fn simple() -> Self {
         let carrier = FmOperator {
             level: 1.0,
@@ -174,6 +202,7 @@ struct OperatorState {
     envelope: Envelope,
 }
 
+/// Stateful FM voice producing one finite sample at a time.
 #[derive(Debug, Clone)]
 pub struct FmVoice {
     patch: FmPatch,
@@ -190,6 +219,7 @@ pub struct FmVoice {
 }
 
 impl FmVoice {
+    /// Starts a voice with frequency in Hz and velocity normalized to `0.0..=1.0`.
     pub fn new(patch: FmPatch, frequency: f32, velocity: f32, sample_rate: u32) -> Self {
         let sample_rate = sample_rate.max(1);
         let maximum_frequency = sample_rate as f32 * 0.45;
@@ -228,6 +258,7 @@ impl FmVoice {
         }
     }
 
+    /// Produces the next sample in `[-1.0, 1.0]`, or silence after the release ends.
     pub fn next_sample(&mut self) -> f32 {
         if !self.active {
             return 0.0;
@@ -273,20 +304,24 @@ impl FmVoice {
         }
     }
 
+    /// Starts release on every operator in the voice.
     pub fn note_off(&mut self) {
         for operator in &mut self.operators {
             operator.envelope.release();
         }
     }
 
+    /// Reports whether at least one operator envelope has not become idle.
     pub fn is_active(&self) -> bool {
         self.active
     }
 
+    /// Returns the clamped base frequency in Hz.
     pub fn frequency(&self) -> f32 {
         self.frequency
     }
 
+    /// Returns the normalized note velocity.
     pub fn velocity(&self) -> f32 {
         self.velocity
     }
