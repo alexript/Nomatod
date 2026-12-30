@@ -7,9 +7,10 @@ priority: 10
 parent: TSK-01MB1KV5DB7PRVRX84KHBZKMN8
 depends_on:
     - SUB-01MB246SXGVJDA3SERT1P9QXB2
+result: 'Добавлены InventoryUiModel и --inventory-smoke, коммит c4c6c2c. OperatorUiItem/EquipmentUiItem содержат selected/equipped, enabled и disabled_reason; UI использует те же phase/compatibility checks, что и BrigadeInventory. В уровне все operator choices disabled, активный арсенал enabled, неактивный disabled с inventory.equipment.locked; между уровнями доступны все. Строки причин добавлены в en.json. Smoke использует настоящий Input и ControlSettings для Fire/WeaponNext: проверяет kinetic→energy ActiveShot, сохранение энергии, запреты select/equip, UI states, select/equip другого оператора после finish_level и локализацию причин. Дополнительный unit test сравнивает UI/gameplay permissions. Все стандартные проверки и 175 тестов прошли.'
 created_at: 2026-12-30T00:04:41.5209888Z
-updated_at: 2026-12-30T00:04:41.5209888Z
-completed_at: null
+updated_at: 2026-12-30T00:12:47.5756043Z
+completed_at: 2026-12-30T00:12:47.5756043Z
 reopened_at: null
 deleted_at: null
 ---
