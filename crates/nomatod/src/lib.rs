@@ -26,4 +26,5 @@ pub mod marksman_visual;
 pub mod movement;
 pub mod roboticist;
 pub mod roboticist_visual;
+pub mod save;
 pub mod ui_navigation;

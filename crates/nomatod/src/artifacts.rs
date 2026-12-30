@@ -2,13 +2,16 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use crate::combat::{DamagePacket, DamageSource};
 use crate::content::{
     ArtifactEffect, ContentBundle, DamageType, Id, ModifierOperation, Operator, Stat, StatModifier,
     Weapon,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ArtifactSlot {
     Weapon,
     Offense,
@@ -95,7 +98,8 @@ impl fmt::Display for ArtifactError {
 
 impl Error for ArtifactError {}
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Loadout {
     pub operator_id: Id,
     pub slots: BTreeMap<ArtifactSlot, Id>,
