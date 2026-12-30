@@ -4,7 +4,8 @@ use syringa_p::physics::Vec2;
 use crate::biome5_enemies::{Biome5Enemy, Biome5EnemyCatalog, Biome5EnemyError, Biome5EnemyKind};
 use crate::biome5_visual::Biome5Visual;
 use crate::combat::{CombatTarget, CombatWorld, EntityId};
-use crate::content::Level;
+use crate::content::{Id, Level};
+use crate::interactions::InteractionEvent;
 use crate::level_runtime::CompiledLevel;
 
 #[derive(Debug, Clone)]
@@ -22,6 +23,8 @@ pub struct Biome5Encounter {
     pending: Vec<ScheduledSpawn>,
     enemies: Vec<Biome5Enemy>,
     visuals: Vec<Biome5Visual>,
+    collected_artifacts: Vec<Id>,
+    evacuated: bool,
     ticks: u64,
     next_entity: u64,
 }
@@ -59,6 +62,8 @@ impl Biome5Encounter {
             pending,
             enemies: Vec::new(),
             visuals: Vec::new(),
+            collected_artifacts: Vec::new(),
+            evacuated: false,
             ticks: 0,
             next_entity: 500,
         };
@@ -107,6 +112,37 @@ impl Biome5Encounter {
         Ok(())
     }
 
+    pub fn step_level(
+        &mut self,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+    ) -> Result<(), Biome5EnemyError> {
+        let events = self
+            .compiled
+            .interactions
+            .step(
+                &mut self.compiled.platform,
+                target.body,
+                target_alive,
+                false,
+            )
+            .to_vec();
+        for event in events {
+            match event {
+                InteractionEvent::PickedUp { artifact_id, .. } => {
+                    self.collected_artifacts.push(artifact_id);
+                }
+                InteractionEvent::Evacuated(_) => self.evacuated = true,
+                _ => {}
+            }
+        }
+        if self.evacuated || !target_alive {
+            return Ok(());
+        }
+        self.step(target, target_alive, fixed_dt)
+    }
+
     pub fn draw(&mut self, scene: &mut Scene) {
         for (enemy, visual) in self.enemies.iter().zip(&mut self.visuals) {
             visual.step();
@@ -130,6 +166,14 @@ impl Biome5Encounter {
         self.enemies
             .iter_mut()
             .find(|enemy| enemy.actor().ai().id() == id)
+    }
+
+    pub fn collected_artifacts(&self) -> &[Id] {
+        &self.collected_artifacts
+    }
+
+    pub fn evacuated(&self) -> bool {
+        self.evacuated
     }
 
     pub fn combat(&self) -> &CombatWorld {
