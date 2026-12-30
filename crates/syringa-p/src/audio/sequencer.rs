@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 
-use super::{FmNoteId, FmPreset, FmSynth, MusicInstruction, Note, Score, ScoreError, Track};
+use super::{FmNoteId, FmPreset, FmSynth, MusicInstruction, Score, ScoreError};
 
 const MAX_TRACKS: usize = 32;
 
@@ -234,114 +234,36 @@ fn validate_score(score: &Score) -> Result<(), SequencerError> {
     Ok(())
 }
 
-pub mod compiled {
-    use super::{FmPreset, Note, Score, Track};
-
-    pub const RELAY_BASS: [Note; 4] = [
-        Note {
-            start_tick: 0,
-            duration_ticks: 4,
-            frequency: 110.0,
-            velocity: 0.7,
-        },
-        Note {
-            start_tick: 4,
-            duration_ticks: 4,
-            frequency: 130.81,
-            velocity: 0.7,
-        },
-        Note {
-            start_tick: 8,
-            duration_ticks: 4,
-            frequency: 146.83,
-            velocity: 0.7,
-        },
-        Note {
-            start_tick: 12,
-            duration_ticks: 4,
-            frequency: 98.0,
-            velocity: 0.7,
-        },
-    ];
-
-    pub const RELAY_BELL: [Note; 2] = [
-        Note {
-            start_tick: 0,
-            duration_ticks: 8,
-            frequency: 440.0,
-            velocity: 0.35,
-        },
-        Note {
-            start_tick: 8,
-            duration_ticks: 8,
-            frequency: 523.25,
-            velocity: 0.35,
-        },
-    ];
-
-    pub const TUNDRA_LEAD: [Note; 4] = [
-        Note {
-            start_tick: 0,
-            duration_ticks: 4,
-            frequency: 329.63,
-            velocity: 0.5,
-        },
-        Note {
-            start_tick: 4,
-            duration_ticks: 4,
-            frequency: 392.0,
-            velocity: 0.5,
-        },
-        Note {
-            start_tick: 8,
-            duration_ticks: 4,
-            frequency: 493.88,
-            velocity: 0.5,
-        },
-        Note {
-            start_tick: 12,
-            duration_ticks: 2,
-            frequency: 587.33,
-            velocity: 0.5,
-        },
-    ];
-
-    pub fn relay() -> Score {
-        Score {
-            tempo_bpm: 120.0,
-            ticks_per_beat: 4,
-            loop_ticks: 16,
-            tracks: vec![
-                Track::from_notes(0, FmPreset::Bass, &RELAY_BASS),
-                Track::from_notes(1, FmPreset::Bell, &RELAY_BELL),
-            ],
-        }
-    }
-
-    pub fn tundra() -> Score {
-        Score {
-            tempo_bpm: 140.0,
-            ticks_per_beat: 4,
-            loop_ticks: 14,
-            tracks: vec![Track::from_notes(0, FmPreset::Lead, &TUNDRA_LEAD)],
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::{Note, Track};
+
+    fn score(tempo_bpm: f32, loop_ticks: u32) -> Score {
+        let notes = [Note {
+            start_tick: 0,
+            duration_ticks: loop_ticks,
+            frequency: 110.0,
+            velocity: 0.7,
+        }];
+        Score {
+            tempo_bpm,
+            ticks_per_beat: 4,
+            loop_ticks,
+            tracks: vec![Track::from_notes(0, FmPreset::Bass, &notes)],
+        }
+    }
 
     #[test]
     fn integer_timing_has_exact_tick_and_loop_offsets() {
-        let sequencer = Sequencer::new(compiled::relay(), 8, 48_000).unwrap();
+        let sequencer = Sequencer::new(score(120.0, 16), 8, 48_000).unwrap();
         assert_eq!(sequencer.sample_for_tick(1), 6000);
         assert_eq!(sequencer.sample_for_tick(16), 96_000);
     }
 
     #[test]
     fn two_loops_have_no_sample_drift() {
-        let mut sequencer = Sequencer::new(compiled::relay(), 8, 48_000).unwrap();
+        let mut sequencer = Sequencer::new(score(120.0, 16), 8, 48_000).unwrap();
         let mut output = vec![0.0; 192_001];
         for chunk in output.chunks_mut(997) {
             sequencer.render(chunk);
@@ -354,8 +276,8 @@ mod tests {
 
     #[test]
     fn pending_score_switches_exactly_at_loop_boundary() {
-        let mut sequencer = Sequencer::new(compiled::relay(), 8, 48_000).unwrap();
-        sequencer.switch_at_loop(compiled::tundra()).unwrap();
+        let mut sequencer = Sequencer::new(score(120.0, 16), 8, 48_000).unwrap();
+        sequencer.switch_at_loop(score(140.0, 14)).unwrap();
         let mut first_loop = vec![0.0; 96_001];
         sequencer.render(&mut first_loop);
         assert_eq!(sequencer.switch_count(), 1);

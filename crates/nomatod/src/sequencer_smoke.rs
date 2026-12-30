@@ -1,18 +1,33 @@
 use std::process::ExitCode;
 
-use syringa_p::audio::{Sequencer, compiled};
+use syringa_p::audio::{FmPreset, Note, Score, Sequencer, Track};
+
+fn score(tempo_bpm: f32, loop_ticks: u32) -> Score {
+    let notes = [Note {
+        start_tick: 0,
+        duration_ticks: loop_ticks,
+        frequency: 110.0,
+        velocity: 0.7,
+    }];
+    Score {
+        tempo_bpm,
+        ticks_per_beat: 4,
+        loop_ticks,
+        tracks: vec![Track::from_notes(0, FmPreset::Bass, &notes)],
+    }
+}
 
 fn verify() -> Result<(), String> {
-    compiled::relay()
+    score(120.0, 16)
         .validate()
         .map_err(|errors| format!("{errors:?}"))?;
-    compiled::tundra()
+    score(140.0, 14)
         .validate()
         .map_err(|errors| format!("{errors:?}"))?;
     let mut sequencer =
-        Sequencer::new(compiled::relay(), 8, 48_000).map_err(|error| error.to_string())?;
+        Sequencer::new(score(120.0, 16), 8, 48_000).map_err(|error| error.to_string())?;
     sequencer
-        .switch_at_loop(compiled::tundra())
+        .switch_at_loop(score(140.0, 14))
         .map_err(|error| error.to_string())?;
     let mut output = vec![0.0; 168_002];
     for chunk in output.chunks_mut(641) {
