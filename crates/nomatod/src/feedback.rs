@@ -211,6 +211,10 @@ impl GameFeedback {
     pub fn music_id(&self) -> &crate::content::Id {
         self.music.music_id()
     }
+
+    pub fn music_sample_for_tick(&self, tick: u32) -> u64 {
+        self.music.sample_for_tick(tick)
+    }
 }
 
 pub fn attack_sound(role: OperatorRole) -> GameSound {
