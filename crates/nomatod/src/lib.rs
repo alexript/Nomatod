@@ -4,6 +4,7 @@ pub mod bombardier_visual;
 pub mod campaign_flow;
 pub mod character_animation;
 pub mod combat;
+pub mod common_enemies;
 pub mod content;
 pub mod controls;
 pub mod enemy_actor;

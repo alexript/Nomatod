@@ -122,6 +122,10 @@
     "artifact.adaptive_core.name": "Adaptive core",
     "artifact.adaptive_core.description": "Increases weapon damage by 10% when equipped.",
     "artifact.field_kit.name": "Field kit",
-    "artifact.field_kit.description": "Adds 25 maximum health when equipped."
+    "artifact.field_kit.description": "Adds 25 maximum health when equipped.",
+    "enemy.skitter.name": "Skitter",
+    "enemy.skitter.attack": "Tripod lunge",
+    "enemy.needlewing.name": "Needlewing",
+    "enemy.needlewing.attack": "Needle shot"
   }
 }

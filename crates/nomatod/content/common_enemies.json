@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "enemies": [
+    {
+      "id": "enemy.skitter",
+      "name": "enemy.skitter.name",
+      "boss": false,
+      "health": 36.0,
+      "movement": {
+        "kind": "ground",
+        "speed": 3.2,
+        "acceleration": 24.0,
+        "jump_speed": 9.0
+      },
+      "attacks": [
+        {
+          "name": "enemy.skitter.attack",
+          "damage": {
+            "amount": 8.0,
+            "kind": "kinetic"
+          },
+          "cooldown_ticks": 38,
+          "range": 1.4,
+          "projectile": null
+        }
+      ],
+      "appearance": {
+        "shapes": [
+          {
+            "kind": "polygon",
+            "points": [
+              {"x": -0.5, "y": -0.2},
+              {"x": -0.25, "y": 0.35},
+              {"x": 0.2, "y": 0.42},
+              {"x": 0.5, "y": 0.05},
+              {"x": 0.25, "y": -0.28}
+            ],
+            "style": {
+              "fill": [0.125, 0.165, 0.208, 1.0],
+              "stroke": [0.325, 0.384, 0.451, 1.0],
+              "stroke_width": 0.035
+            }
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {"x": -0.25, "y": -0.15},
+              {"x": -0.45, "y": -0.38},
+              {"x": -0.35, "y": -0.5}
+            ],
+            "style": {
+              "fill": null,
+              "stroke": [0.839, 0.886, 0.910, 1.0],
+              "stroke_width": 0.025
+            }
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {"x": 0.15, "y": -0.18},
+              {"x": 0.35, "y": -0.38},
+              {"x": 0.35, "y": -0.5}
+            ],
+            "style": {
+              "fill": null,
+              "stroke": [0.839, 0.886, 0.910, 1.0],
+              "stroke_width": 0.025
+            }
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {"x": 0.28, "y": 0.0},
+              {"x": 0.48, "y": -0.25},
+              {"x": 0.42, "y": -0.5}
+            ],
+            "style": {
+              "fill": null,
+              "stroke": [0.839, 0.886, 0.910, 1.0],
+              "stroke_width": 0.025
+            }
+          },
+          {
+            "kind": "circle",
+            "center": {"x": 0.24, "y": 0.52},
+            "radius": 0.09,
+            "style": {
+              "fill": [0.325, 0.384, 0.451, 1.0],
+              "stroke": null,
+              "stroke_width": 0.0
+            }
+          }
+        ]
+      },
+      "drops": []
+    },
+    {
+      "id": "enemy.needlewing",
+      "name": "enemy.needlewing.name",
+      "boss": false,
+      "health": 26.0,
+      "movement": {
+        "kind": "flying",
+        "speed": 2.8,
+        "acceleration": 16.0,
+        "jump_speed": null
+      },
+      "attacks": [
+        {
+          "name": "enemy.needlewing.attack",
+          "damage": {
+            "amount": 7.0,
+            "kind": "electric"
+          },
+          "cooldown_ticks": 48,
+          "range": 7.0,
+          "projectile": {
+            "speed": 7.5,
+            "radius": 0.14,
+            "lifetime_ticks": 100,
+            "piercing": 0,
+            "appearance": {
+              "shapes": [
+                {
+                  "kind": "polygon",
+                  "points": [
+                    {"x": 0.22, "y": 0.0},
+                    {"x": -0.1, "y": 0.12},
+                    {"x": -0.18, "y": 0.0},
+                    {"x": -0.1, "y": -0.12}
+                  ],
+                  "style": {
+                    "fill": [0.125, 0.165, 0.208, 1.0],
+                    "stroke": [0.392, 0.710, 1.0, 1.0],
+                    "stroke_width": 0.025
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "appearance": {
+        "shapes": [
+          {
+            "kind": "polygon",
+            "points": [
+              {"x": 0.0, "y": 0.1},
+              {"x": -0.62, "y": 0.32},
+              {"x": -0.4, "y": -0.12}
+            ],
+            "style": {
+              "fill": [0.125, 0.165, 0.208, 1.0],
+              "stroke": [0.325, 0.384, 0.451, 1.0],
+              "stroke_width": 0.035
+            }
+          },
+          {
+            "kind": "polygon",
+            "points": [
+              {"x": 0.0, "y": 0.1},
+              {"x": 0.62, "y": 0.32},
+              {"x": 0.4, "y": -0.12}
+            ],
+            "style": {
+              "fill": [0.125, 0.165, 0.208, 1.0],
+              "stroke": [0.325, 0.384, 0.451, 1.0],
+              "stroke_width": 0.035
+            }
+          },
+          {
+            "kind": "polygon",
+            "points": [
+              {"x": 0.0, "y": 0.48},
+              {"x": 0.28, "y": 0.0},
+              {"x": 0.0, "y": -0.48},
+              {"x": -0.28, "y": 0.0}
+            ],
+            "style": {
+              "fill": [0.325, 0.384, 0.451, 1.0],
+              "stroke": [0.839, 0.886, 0.910, 1.0],
+              "stroke_width": 0.025
+            }
+          },
+          {
+            "kind": "circle",
+            "center": {"x": 0.0, "y": 0.08},
+            "radius": 0.08,
+            "style": {
+              "fill": [0.392, 0.710, 1.0, 1.0],
+              "stroke": null,
+              "stroke_width": 0.0
+            }
+          }
+        ]
+      },
+      "drops": []
+    }
+  ]
+}
