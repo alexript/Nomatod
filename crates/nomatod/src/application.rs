@@ -9,8 +9,10 @@ use syringa_p::app::{
 };
 use syringa_p::graphics::text::VectorFont;
 use syringa_p::input::InputSnapshot;
+use syringa_p::physics::Vec2;
 use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
 
+use crate::application_audio::ApplicationAudio;
 use crate::campaign_balance::balance_operators;
 use crate::campaign_enemies::embedded_levels;
 use crate::campaign_flow::CampaignState;
@@ -42,6 +44,7 @@ pub struct NomatodApplication {
     inventory: BrigadeInventory,
     operators: Vec<Operator>,
     gameplay: Option<GameplaySession>,
+    audio: ApplicationAudio,
     last_input: InputSnapshot,
     localizer: Localizer,
     font: VectorFont<'static>,
@@ -121,12 +124,15 @@ impl NomatodApplication {
             .map_err(|error| ApplicationError(format!("English UI localization: {error}")))?;
         let font = VectorFont::roboto()
             .map_err(|error| ApplicationError(format!("embedded vector font: {error}")))?;
+        let audio = ApplicationAudio::new(&operators[0], 0, settings.clone())
+            .map_err(|error| ApplicationError(format!("audio initialization: {error}")))?;
         Ok(Self {
             menu,
             settings,
             inventory,
             operators,
             gameplay: None,
+            audio,
             last_input: InputSnapshot::default(),
             localizer,
             font,
@@ -181,11 +187,15 @@ impl NomatodApplication {
                     self.gameplay = Some(
                         GameplaySession::new(
                             self.menu.screens().flow().selected_level(),
-                            operator,
+                            operator.clone(),
                             self.inventory.clone(),
                         )
                         .map_err(|error| ApplicationError(format!("gameplay start: {error}")))?,
                     );
+                    let level_order = self.gameplay.as_ref().unwrap().room().level().order;
+                    self.audio =
+                        ApplicationAudio::new(&operator, level_order, self.settings.clone())
+                            .map_err(|error| ApplicationError(format!("level audio: {error}")))?;
                 }
                 if events.contains(&MenuEvent::RestartAttempt) {
                     let session = self.gameplay.as_mut().unwrap();
@@ -199,6 +209,20 @@ impl NomatodApplication {
                 let result = session
                     .tick(&self.settings.controls, input)
                     .map_err(|error| ApplicationError(format!("gameplay tick: {error}")))?;
+                let body = session.room().player_body();
+                let position = Vec2::new(
+                    (body.min.x + body.max.x) * 0.5,
+                    (body.min.y + body.max.y) * 0.5,
+                );
+                for event in session.room().events().to_vec() {
+                    self.audio
+                        .handle_gameplay_event(&event, position)
+                        .map_err(|error| ApplicationError(format!("gameplay audio: {error}")))?;
+                }
+                self.audio.step(
+                    session.room().session().movement.character.velocity.x,
+                    session.room().session().movement.character.grounded,
+                );
                 self.inventory = session.inventory().clone();
                 if let Some(model) = result {
                     self.show_result(model)?;
@@ -238,6 +262,10 @@ impl Game for NomatodApplication {
             };
         if let Some(settings_menu) = self.menu.settings_menu() {
             self.settings = settings_menu.settings().clone();
+        }
+        self.audio.apply_settings(self.settings.clone());
+        for event in &events {
+            self.audio.handle_menu_event(event);
         }
         if self.menu.exit_requested() {
             if let Err(error) = self.save_now() {
@@ -332,6 +360,7 @@ mod tests {
     use syringa_p::physics::{Aabb, Vec2 as PhysicsVec2};
 
     use crate::artifacts::ArtifactSlot;
+    use crate::campaign_music::MusicCue;
     use crate::combat::{DamageSource, EntityId, Team};
     use crate::content::{Id, OperatorRole};
     use crate::controls::Action;
@@ -1300,6 +1329,50 @@ mod tests {
                 tap_key(&mut application, &mut input, &mut tick, Key::Enter);
             }
         }
+    }
+
+    #[test]
+    fn gameplay_events_produce_finite_audio_and_pause_resume() {
+        let mut application = test_application();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        input.set_key(Key::J, true);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        input.set_key(Key::J, false);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        let mut samples = [0.0_f32; 4_096];
+        application.audio.render_audio(&mut samples);
+        assert!(samples.iter().all(|sample| sample.is_finite()));
+        assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
+        assert_eq!(application.audio.stream_errors(), 0);
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        assert!(application.audio.is_paused());
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        assert!(!application.audio.is_paused());
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .session_mut()
+            .movement
+            .character
+            .body = Aabb::new(PhysicsVec2::new(21.1, 1.0), PhysicsVec2::new(21.95, 2.9));
+        tap_key(&mut application, &mut input, &mut tick, Key::E);
+        assert_eq!(
+            application.audio.pending_music_cue(),
+            Some(MusicCue::Evacuation)
+        );
+        assert_eq!(application.audio.stream_errors(), 0);
     }
 
     #[test]

@@ -142,6 +142,12 @@ impl GameFeedback {
         Ok(())
     }
 
+    pub fn apply_settings(&mut self, settings: GameSettings) {
+        self.particles
+            .set_intensity(settings.preferences.effect_intensity);
+        self.settings = settings;
+    }
+
     pub fn step(&mut self, speed: f32, grounded: bool, fixed_dt: f32) {
         self.attack_ticks = self.attack_ticks.saturating_sub(1);
         self.hit_ticks = self.hit_ticks.saturating_sub(1);

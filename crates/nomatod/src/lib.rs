@@ -1,4 +1,5 @@
 pub mod application;
+pub mod application_audio;
 pub mod arsenal;
 pub mod arsenal_visual;
 pub mod artifacts;
