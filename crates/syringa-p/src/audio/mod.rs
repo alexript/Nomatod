@@ -1,3 +1,4 @@
+mod effects;
 mod fm;
 mod mixer;
 mod output;
@@ -5,6 +6,7 @@ mod score;
 mod sequencer;
 mod synth;
 
+pub use effects::*;
 pub use fm::*;
 pub use mixer::*;
 pub use output::*;
