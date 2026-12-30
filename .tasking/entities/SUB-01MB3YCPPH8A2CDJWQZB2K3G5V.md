@@ -5,8 +5,10 @@ kind: subtask
 title: Провести сквозную приёмку обычного запуска
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
+depends_on:
+    - SUB-01MB3YCPAKNTNJDBSR3MT4HZ5G
 created_at: 2026-12-30T17:01:32.2410205Z
-updated_at: 2026-12-30T17:01:32.2410205Z
+updated_at: 2026-12-30T17:01:51.4377474Z
 completed_at: null
 reopened_at: null
 deleted_at: null
