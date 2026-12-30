@@ -8,9 +8,10 @@ parent: TSK-01MB1M17QC8NQVDA36HB2Z6DC0
 depends_on:
     - SUB-01MB2YZ9SMQBEERZGKMN62AMPP
     - SUB-01MB2YZ9SMQBEERZGKMQVNTFYR
+result: 'MenuController подключён к SettingsMenu: настройки работают из главного меню и паузы, захват привязки не закрывает экран. Добавлены menu_visual с векторными главным меню/паузой/настройками, прокруткой, значениями, binding feedback и keyboard/gamepad подсказками; английская локализация дополнена. --menu-smoke проходит start/continue/campaign/quit, настройку и применение всех параметров, save/reopen, keyboard/gamepad rebind, pause без тиков LevelSession, retry/return, operator lock и смену оператора между попытками; 100 сцен тесселлированы в двух разрешениях. Проверки: cargo run -p nomatod -- --menu-smoke; cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (224 теста). Коммит 50a6328.'
 created_at: 2026-12-30T07:52:27.1881891Z
-updated_at: 2026-12-30T07:52:27.1881891Z
-completed_at: null
+updated_at: 2026-12-30T08:19:20.2080715Z
+completed_at: 2026-12-30T08:19:20.2080715Z
 reopened_at: null
 deleted_at: null
 ---
