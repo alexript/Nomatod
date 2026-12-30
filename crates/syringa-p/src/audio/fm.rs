@@ -181,6 +181,11 @@ pub struct FmVoice {
     frequency: f32,
     velocity: f32,
     sample_rate: u32,
+    modulation: [[f32; 4]; 4],
+    carriers: [f32; 4],
+    carrier_sum: f32,
+    phase_increments: [f32; 4],
+    master_level: f32,
     active: bool,
 }
 
@@ -193,6 +198,17 @@ impl FmVoice {
         } else {
             0.01
         };
+        let (modulation, carriers) = patch.routing();
+        let carrier_sum = carriers
+            .iter()
+            .map(|weight| finite_or(*weight, 0.0).abs())
+            .sum::<f32>()
+            .max(0.001);
+        let phase_increments = patch.operators.map(|operator| {
+            let ratio = finite_or(operator.ratio, 1.0).abs().clamp(0.0, 32.0);
+            let detune = finite_or(operator.detune_cents, 0.0).clamp(-1200.0, 1200.0);
+            frequency * ratio * 2.0_f32.powf(detune / 1200.0) * TAU / sample_rate as f32
+        });
         Self {
             operators: patch.operators.map(|operator| OperatorState {
                 phase: 0.0,
@@ -203,6 +219,11 @@ impl FmVoice {
             frequency,
             velocity: unit(velocity),
             sample_rate,
+            modulation,
+            carriers,
+            carrier_sum,
+            phase_increments,
+            master_level: unit(patch.master_level),
             active: true,
         }
     }
@@ -211,14 +232,13 @@ impl FmVoice {
         if !self.active {
             return 0.0;
         }
-        let (matrix, carriers) = self.patch.routing();
         let mut outputs = [0.0_f32; 4];
         for index in (0..4).rev() {
             let operator = self.patch.operators[index];
             let state = &mut self.operators[index];
             let mut modulation = 0.0;
             for source in 0..4 {
-                let amount = finite_or(matrix[index][source], 0.0);
+                let amount = finite_or(self.modulation[index][source], 0.0);
                 modulation += amount * outputs[source];
             }
             let feedback = finite_or(operator.feedback, 0.0).clamp(-4.0, 4.0) * state.previous;
@@ -226,27 +246,18 @@ impl FmVoice {
             let envelope = state.envelope.value;
             outputs[index] = phase.sin() * unit(operator.level) * envelope;
             state.previous = outputs[index];
-            let ratio = finite_or(operator.ratio, 1.0).abs().clamp(0.0, 32.0);
-            let detune = finite_or(operator.detune_cents, 0.0).clamp(-1200.0, 1200.0);
-            let increment = self.frequency * ratio * 2.0_f32.powf(detune / 1200.0) * TAU
-                / self.sample_rate as f32;
-            state.phase += increment;
+            state.phase += self.phase_increments[index];
             if state.phase >= TAU {
                 state.phase %= TAU;
             }
             state.envelope.next(self.sample_rate);
         }
-        let carrier_sum = carriers
-            .iter()
-            .map(|weight| finite_or(*weight, 0.0).abs())
-            .sum::<f32>()
-            .max(0.001);
         let mixed = outputs
             .iter()
-            .zip(carriers)
+            .zip(self.carriers)
             .map(|(sample, carrier)| sample * finite_or(carrier, 0.0))
             .sum::<f32>()
-            / carrier_sum;
+            / self.carrier_sum;
         if self
             .operators
             .iter()
@@ -254,7 +265,7 @@ impl FmVoice {
         {
             self.active = false;
         }
-        let output = mixed * unit(self.patch.master_level) * self.velocity * self.velocity;
+        let output = mixed * self.master_level * self.velocity * self.velocity;
         if output.is_finite() {
             output.clamp(-1.0, 1.0)
         } else {
