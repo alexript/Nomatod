@@ -47,6 +47,8 @@
     "ui.action.cancel": "Rebind: Cancel",
     "ui.action.restart": "Rebind: Restart",
     "ui.results.title": "Operation complete",
+    "ui.results.continue": "Continue campaign",
+    "ui.results.attempt": "Attempt",
     "ui.campaign_complete.title": "Evacuation complete",
     "ui.confirm": "Confirm",
     "ui.cancel": "Cancel",

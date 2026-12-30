@@ -16,6 +16,7 @@ mod fighter_smoke;
 mod fm_smoke;
 mod game_smoke;
 mod generalist_smoke;
+mod hud_smoke;
 mod input_smoke;
 mod interaction_smoke;
 mod inventory_smoke;
@@ -77,13 +78,14 @@ fn main() -> ExitCode {
         [flag] if flag == "--fighter-smoke" => fighter_smoke::run(),
         [flag] if flag == "--roboticist-smoke" => roboticist_smoke::run(),
         [flag] if flag == "--generalist-smoke" => generalist_smoke::run(),
+        [flag] if flag == "--hud-smoke" => hud_smoke::run(),
         [flag] if flag == "--save-smoke" => save_smoke::run(),
         [flag] if flag == "--artifact-catalog-smoke" => artifact_catalog_smoke::run(),
         [flag] if flag == "--common-enemies-smoke" => common_enemies_smoke::run(),
         [flag] if flag == "--vertical-slice-smoke" => vertical_slice_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --hud-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
             );
             ExitCode::from(2)
         }
