@@ -37,7 +37,7 @@
       "material": "solid"
     },
     {
-      "points": [{"x": 12.0, "y": 3.8}, {"x": 15.0, "y": 3.8}, {"x": 15.0, "y": 4.0}, {"x": 12.0, "y": 4.0}],
+      "points": [{"x": 10.0, "y": 2.0}, {"x": 15.0, "y": 2.0}, {"x": 15.0, "y": 2.2}, {"x": 10.0, "y": 2.2}],
       "material": "one_way"
     },
     {
@@ -88,8 +88,13 @@
   "interactives": [
     {
       "id": "pickup.shaped_charge",
-      "zone": {"bounds": {"min": {"x": 9.0, "y": 1.0}, "max": {"x": 10.0, "y": 3.0}}},
+      "zone": {"bounds": {"min": {"x": 9.0, "y": 1.0}, "max": {"x": 10.0, "y": 2.0}}},
       "kind": {"kind": "pickup", "artifact_id": "artifact.shaped_charge"}
+    },
+    {
+      "id": "pickup.arc_prism",
+      "zone": {"bounds": {"min": {"x": 11.0, "y": 3.0}, "max": {"x": 12.0, "y": 4.2}}},
+      "kind": {"kind": "pickup", "artifact_id": "artifact.arc_prism"}
     },
     {
       "id": "checkpoint.mid",
