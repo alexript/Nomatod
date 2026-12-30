@@ -24,6 +24,7 @@ mod common_enemies_smoke;
 mod diagnostics_smoke;
 mod effects_smoke;
 mod enemy_smoke;
+mod experiment_smoke;
 mod feedback_smoke;
 mod fighter_smoke;
 mod fm_smoke;
@@ -86,6 +87,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--ui-smoke" => ui_smoke::run(),
         [flag] if flag == "--animation-smoke" => animation_smoke::run(),
         [flag] if flag == "--enemy-smoke" => enemy_smoke::run(),
+        [flag] if flag == "--experiment-smoke" => experiment_smoke::run(),
         [flag] if flag == "--feedback-smoke" => feedback_smoke::run(),
         [flag] if flag == "--effects-smoke" => effects_smoke::run(),
         [flag] if flag == "--camera-smoke" => camera_smoke::run(),
@@ -126,7 +128,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--regression-smoke" => regression_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-performance-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --frame-performance-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --feedback-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --level1-smoke | --level2-smoke | --level3-smoke | --level4-smoke | --level5-smoke | --campaign-balance-smoke | --campaign-enemies-smoke | --campaign-flow-smoke | --campaign-music-smoke | --campaign-routes-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --biome1-enemies-smoke | --biome2-enemies-smoke | --biome3-enemies-smoke | --biome4-enemies-smoke | --biome5-enemies-smoke | --bombardier-smoke | --boss2-smoke | --boss4-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --hud-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke | --regression-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-performance-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --frame-performance-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --experiment-smoke | --feedback-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --level1-smoke | --level2-smoke | --level3-smoke | --level4-smoke | --level5-smoke | --campaign-balance-smoke | --campaign-enemies-smoke | --campaign-flow-smoke | --campaign-music-smoke | --campaign-routes-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --biome1-enemies-smoke | --biome2-enemies-smoke | --biome3-enemies-smoke | --biome4-enemies-smoke | --biome5-enemies-smoke | --bombardier-smoke | --boss2-smoke | --boss4-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --hud-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke | --regression-smoke]"
             );
             ExitCode::from(2)
         }
