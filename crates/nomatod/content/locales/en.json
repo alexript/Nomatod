@@ -129,6 +129,27 @@
     "enemy.needlewing.attack": "Needle shot",
     "level.vertical_slice.title": "Relay calibration room",
     "level.vertical_slice.summary": "Verify movement, combat, artifacts and evacuation.",
-    "level.vertical_slice.intel": "One hostile signature; incomplete route data."
+    "level.vertical_slice.intel": "One hostile signature; incomplete route data.",
+    "ui.level_select.title": "Select operation",
+    "ui.level_select.locked": "Locked",
+    "ui.level_select.completed": "Completed",
+    "ui.operator_select.title": "Select Nomatod operator",
+    "ui.operator.age": "Age",
+    "ui.operator.health": "HP",
+    "ui.operator.run": "Run",
+    "ui.operator.jump": "Jump",
+    "ui.operator.equipment": "Equipment",
+    "ui.briefing.start": "Confirm to begin the attempt",
+    "operator.role.marksman": "Marksman",
+    "operator.role.mage": "Mage",
+    "operator.role.bombardier": "Bombardier",
+    "operator.role.fighter": "Fighter",
+    "operator.role.roboticist": "Roboticist",
+    "operator.role.general": "Generalist",
+    "damage.kinetic": "Kinetic",
+    "damage.arcane": "Arcane",
+    "damage.explosive": "Explosive",
+    "damage.electric": "Electric",
+    "damage.energy": "Energy"
   }
 }
