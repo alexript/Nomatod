@@ -10,8 +10,9 @@ depends_on:
     - TSK-01MB1M18KKFRE76DDHMNHXCQ4J
     - TSK-01MB1M1AV9W1FC47803GDS24HN
     - TSK-01MB1M1BECD1542Q7ADHV1TBEJ
+result: 'Частичный результат: Windows release и smoke window/vector/audio/input/save/level1 пройдены. CI workflow дополнен release build, native Windows/macOS smoke и Linux Xvfb/PulseAudio smoke. Коммит 95c7427. Для фактической проверки Linux/macOS нужен запуск CI; GitHub API возвращает 401 Bad credentials, токен keyring недействителен. Задача не закрыта до получения результатов этих ОС.'
 created_at: 2026-12-29T19:22:06.8597648Z
-updated_at: 2026-12-29T19:26:47.8451104Z
+updated_at: 2026-12-30T14:19:42.2933213Z
 completed_at: null
 reopened_at: null
 deleted_at: null
