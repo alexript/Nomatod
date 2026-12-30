@@ -9,6 +9,7 @@ pub mod biome2_enemies;
 pub mod biome2_runtime;
 pub mod biome2_visual;
 pub mod biome3_enemies;
+pub mod biome3_runtime;
 pub mod biome3_visual;
 pub mod bombardier;
 pub mod bombardier_visual;
