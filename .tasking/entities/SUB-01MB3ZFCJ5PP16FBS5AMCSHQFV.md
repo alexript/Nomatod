@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
     - SUB-01MB3ZFCJ5PP16FBS5AK2XGDAV
+result: 'SettingsMenu синхронизирован с живыми GameSettings приложения: настройки и keyboard/gamepad rebinding применяются к последующему вводу. ArsenalScreen интегрирован в MenuController и векторный UI: открытие K/North из OperatorSelect, отдельный пункт Equipment в Pause, возврат в исходный экран, подсказки локализованы. Между уровнями доступна экипировка бригады; во время попытки сохраняется InLevel и действуют ограничения active-only. Добавлены тесты live preferences/rebinding, gamepad hot-plug в арсенале, смены снаряжения активного оператора из pause. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (217 Nomatod, 103 syringa-p, 4 doctest); --menu-smoke; --campaign-screens-smoke; --arsenal-smoke; --window-smoke. Реальный Windows маршрут Enter→Enter→K открыл Brigade arsenal, окно закрылось кодом 0; временный снимок удалён. Коммит c56f537.'
 created_at: 2026-12-30T17:20:28.741919Z
-updated_at: 2026-12-30T17:20:28.741919Z
-completed_at: null
+updated_at: 2026-12-30T17:46:37.1673481Z
+completed_at: 2026-12-30T17:46:37.1673481Z
 reopened_at: null
 deleted_at: null
 ---
