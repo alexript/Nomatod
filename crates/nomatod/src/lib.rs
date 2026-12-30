@@ -29,3 +29,4 @@ pub mod roboticist;
 pub mod roboticist_visual;
 pub mod save;
 pub mod ui_navigation;
+pub mod vertical_slice;

@@ -1,0 +1,463 @@
+use std::error::Error;
+use std::fmt;
+
+use syringa_p::physics::{Aabb, Vec2};
+
+use crate::combat::{
+    CombatTarget, CombatWorld, DamagePacket, DamageSource, DamageTarget, EntityId, HitEvent, Team,
+};
+use crate::common_enemies::{CommonEnemyCatalog, CommonEnemyKind};
+use crate::content::{
+    ArtifactCatalog, ContentBundle, DamageType, GaitStyle, Id, Level, Localization,
+    MovementProfile, Operator, OperatorRole, VectorAppearance,
+};
+use crate::enemy_actor::EnemyActor;
+use crate::enemy_ai::AiState;
+use crate::health::{ContactDamage, DamageOutcome, DeathCause, LevelSession, PlayerLife};
+use crate::interactions::InteractionEvent;
+use crate::inventory::BrigadeInventory;
+use crate::level_runtime::CompiledLevel;
+use crate::movement::{MovementInput, MovementParameters};
+
+const DT: f32 = 1.0 / 60.0;
+const PLAYER_ID: EntityId = EntityId(1);
+const ENEMY_ID: EntityId = EntityId(20);
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct VerticalSliceInput {
+    pub movement: MovementInput,
+    pub fire: bool,
+    pub interact_pressed: bool,
+    pub retry_pressed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VerticalSliceEvent {
+    ShotFired,
+    ArtifactPickedUp(Id),
+    ArtifactEquipped(Id),
+    EnemyDamaged(u32),
+    EnemyDefeated(Id),
+    PlayerDamaged(u32),
+    PlayerDied(DeathCause),
+    AttemptRestarted(u32),
+    Evacuated,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerticalSliceError(pub String);
+
+impl fmt::Display for VerticalSliceError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl Error for VerticalSliceError {}
+
+#[derive(Debug, Clone)]
+pub struct VerticalSliceRoom {
+    level: Level,
+    content: ContentBundle,
+    common_enemies: CommonEnemyCatalog,
+    compiled: CompiledLevel,
+    inventory: BrigadeInventory,
+    session: LevelSession,
+    enemy: EnemyActor,
+    combat: CombatWorld,
+    facing: f32,
+    evacuated: bool,
+    events: Vec<VerticalSliceEvent>,
+}
+
+impl VerticalSliceRoom {
+    pub fn load_embedded() -> Result<Self, VerticalSliceError> {
+        let level: Level = serde_json::from_str(include_str!("../content/vertical_slice.json"))
+            .map_err(|error| VerticalSliceError(format!("vertical slice level: {error}")))?;
+        let artifacts = ArtifactCatalog::load_embedded()
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        let common_enemies = CommonEnemyCatalog::load_embedded()
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        let localization: Localization =
+            serde_json::from_str(include_str!("../content/locales/en.json"))
+                .map_err(|error| VerticalSliceError(format!("vertical slice locale: {error}")))?;
+        let operator = arden();
+        let movement = MovementParameters::from_profile(&operator.movement);
+        let content = ContentBundle {
+            schema_version: 1,
+            operators: vec![operator],
+            weapons: artifacts.weapons,
+            artifacts: artifacts.artifacts,
+            compatibility: artifacts.compatibility,
+            enemies: common_enemies.enemies.clone(),
+            levels: vec![level.clone()],
+            localizations: vec![localization],
+            music: Vec::new(),
+        };
+        let compiled = CompiledLevel::compile(&level)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        let mut inventory = BrigadeInventory::from_content(&content)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        inventory.start_level();
+        let stats = inventory.active_stats();
+        let session = LevelSession::new(
+            compiled.player_spawn,
+            movement,
+            stats.maximum_health.round() as u32,
+            30,
+            level.bounds.min.y - 5.0,
+        );
+        let enemy = spawn_enemy(&common_enemies, &level)?;
+        let combat = CombatWorld::new(compiled.platform.collision().clone());
+        Ok(Self {
+            level,
+            content,
+            common_enemies,
+            compiled,
+            inventory,
+            session,
+            enemy,
+            combat,
+            facing: 1.0,
+            evacuated: false,
+            events: Vec::new(),
+        })
+    }
+
+    pub fn step(
+        &mut self,
+        input: VerticalSliceInput,
+    ) -> Result<&[VerticalSliceEvent], VerticalSliceError> {
+        self.events.clear();
+        if input.retry_pressed {
+            self.restart_attempt()?;
+            return Ok(&self.events);
+        }
+        if self.evacuated || self.session.life != PlayerLife::Alive {
+            return Ok(&self.events);
+        }
+
+        self.session.tick();
+        if input.movement.move_x != 0.0 {
+            self.facing = input.movement.move_x.signum();
+        }
+        self.session
+            .movement
+            .step(&self.compiled.platform, input.movement, DT);
+        if self.session.check_fall() {
+            self.events
+                .push(VerticalSliceEvent::PlayerDied(DeathCause::Fall));
+            return Ok(&self.events);
+        }
+        self.fire_weapon(input.fire)?;
+        self.update_interactions(input.interact_pressed)?;
+        if self.evacuated || self.session.life != PlayerLife::Alive {
+            return Ok(&self.events);
+        }
+        self.update_enemy();
+        self.combat.step(DT);
+        let hits = self.combat.events().to_vec();
+        for hit in hits {
+            self.apply_hit(hit);
+        }
+        Ok(&self.events)
+    }
+
+    pub fn level(&self) -> &Level {
+        &self.level
+    }
+
+    pub fn compiled(&self) -> &CompiledLevel {
+        &self.compiled
+    }
+
+    pub fn inventory(&self) -> &BrigadeInventory {
+        &self.inventory
+    }
+
+    pub fn session(&self) -> &LevelSession {
+        &self.session
+    }
+
+    pub fn enemy(&self) -> &EnemyActor {
+        &self.enemy
+    }
+
+    pub fn player_body(&self) -> Aabb {
+        self.session.movement.character.body
+    }
+
+    pub fn evacuated(&self) -> bool {
+        self.evacuated
+    }
+
+    pub fn events(&self) -> &[VerticalSliceEvent] {
+        &self.events
+    }
+
+    fn fire_weapon(&mut self, fire: bool) -> Result<(), VerticalSliceError> {
+        let source = DamageSource {
+            entity: PLAYER_ID,
+            team: Team::Player,
+        };
+        let shots = self
+            .inventory
+            .tick_active(fire, source)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        let player = self.player_body();
+        let origin = Vec2::new(
+            (player.min.x + player.max.x) * 0.5 + self.facing * 0.5,
+            (player.min.y + player.max.y) * 0.5,
+        );
+        for shot in shots {
+            let projectile = shot.projectile;
+            self.combat.spawn_projectile(
+                Aabb::from_center(origin, Vec2::new(projectile.radius, projectile.radius)),
+                Vec2::new(self.facing * projectile.speed, 0.0),
+                shot.damage,
+                projectile.lifetime_ticks,
+                projectile.piercing,
+            );
+            self.events.push(VerticalSliceEvent::ShotFired);
+        }
+        Ok(())
+    }
+
+    fn update_interactions(&mut self, interact: bool) -> Result<(), VerticalSliceError> {
+        let player = self.player_body();
+        let events = self
+            .compiled
+            .interactions
+            .step(&mut self.compiled.platform, player, true, interact)
+            .to_vec();
+        for event in events {
+            match event {
+                InteractionEvent::PickedUp { artifact_id, .. } => {
+                    self.inventory
+                        .unlock_artifact(&artifact_id)
+                        .map_err(|error| VerticalSliceError(error.to_string()))?;
+                    let operator = self.inventory.active_operator().clone();
+                    self.inventory
+                        .equip(&operator, &artifact_id)
+                        .map_err(|error| VerticalSliceError(error.to_string()))?;
+                    self.session
+                        .runtime
+                        .collected_artifacts
+                        .insert(artifact_id.clone());
+                    self.events
+                        .push(VerticalSliceEvent::ArtifactPickedUp(artifact_id.clone()));
+                    self.events
+                        .push(VerticalSliceEvent::ArtifactEquipped(artifact_id));
+                }
+                InteractionEvent::CheckpointReached(checkpoint) => {
+                    self.session.activate_checkpoint(checkpoint);
+                }
+                InteractionEvent::Evacuated(_) => {
+                    self.evacuated = true;
+                    self.inventory.finish_level();
+                    self.events.push(VerticalSliceEvent::Evacuated);
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn update_enemy(&mut self) {
+        if self.enemy.ai().state() != AiState::Dead {
+            self.combat.insert_target(CombatTarget {
+                damage: DamageTarget::new(ENEMY_ID, Team::Enemy),
+                body: self.enemy.body(),
+            });
+        }
+        let target = CombatTarget {
+            damage: DamageTarget::new(PLAYER_ID, Team::Player),
+            body: self.player_body(),
+        };
+        self.enemy
+            .step(&self.compiled.platform, &mut self.combat, target, true, DT);
+    }
+
+    fn apply_hit(&mut self, hit: HitEvent) {
+        if hit.target == PLAYER_ID && self.session.life == PlayerLife::Alive {
+            let source_x = (self.enemy.body().min.x + self.enemy.body().max.x) * 0.5;
+            let outcome = self.session.apply_contact_damage(
+                ContactDamage {
+                    amount: hit.final_amount,
+                    knockback: Vec2::new(4.0, 6.0),
+                },
+                source_x,
+            );
+            match outcome {
+                DamageOutcome::Applied { .. } => self
+                    .events
+                    .push(VerticalSliceEvent::PlayerDamaged(hit.final_amount)),
+                DamageOutcome::Died => {
+                    self.events
+                        .push(VerticalSliceEvent::PlayerDamaged(hit.final_amount));
+                    self.events
+                        .push(VerticalSliceEvent::PlayerDied(DeathCause::Damage));
+                }
+                DamageOutcome::Ignored => {}
+            }
+        } else if hit.target == ENEMY_ID && self.enemy.ai().state() != AiState::Dead {
+            let mut packet = DamagePacket::new(hit.source, hit.kind, hit.raw_amount);
+            packet.specialization_multiplier = hit.multiplier;
+            if self.enemy.apply_damage(packet) == Ok(DamageOutcome::Died) {
+                let id = Id(CommonEnemyKind::Skitter.id().to_owned());
+                self.session.runtime.defeated_enemies.insert(id.clone());
+                self.combat.remove_target(ENEMY_ID);
+                self.events.push(VerticalSliceEvent::EnemyDefeated(id));
+            } else {
+                self.events
+                    .push(VerticalSliceEvent::EnemyDamaged(hit.final_amount));
+            }
+        }
+    }
+
+    fn restart_attempt(&mut self) -> Result<(), VerticalSliceError> {
+        let mut inventory = BrigadeInventory::from_content(&self.content)
+            .map_err(|error| VerticalSliceError(error.to_string()))?;
+        inventory.start_level();
+        self.session.restart_attempt();
+        self.compiled
+            .interactions
+            .restart(&mut self.compiled.platform);
+        self.enemy = spawn_enemy(&self.common_enemies, &self.level)?;
+        self.combat = CombatWorld::new(self.compiled.platform.collision().clone());
+        self.inventory = inventory;
+        self.facing = 1.0;
+        self.evacuated = false;
+        self.events
+            .push(VerticalSliceEvent::AttemptRestarted(self.session.attempts));
+        Ok(())
+    }
+}
+
+fn arden() -> Operator {
+    Operator {
+        id: Id("operator.arden".to_owned()),
+        name: "operator.arden.name".to_owned(),
+        description: "operator.arden.description".to_owned(),
+        age: 23,
+        role: OperatorRole::Marksman,
+        quotes: vec![
+            "operator.arden.quote.1".to_owned(),
+            "operator.arden.quote.2".to_owned(),
+            "operator.arden.quote.3".to_owned(),
+        ],
+        movement: MovementProfile {
+            run_speed: 7.5,
+            ground_acceleration: 60.0,
+            air_control: 0.5,
+            jump_speed: 15.0,
+            gait: GaitStyle::Precise,
+        },
+        damage_specialization: DamageType::Kinetic,
+        starting_artifacts: vec![Id("artifact.arden_rifle".to_owned())],
+        appearance: VectorAppearance { shapes: Vec::new() },
+    }
+}
+
+fn spawn_enemy(
+    catalog: &CommonEnemyCatalog,
+    level: &Level,
+) -> Result<EnemyActor, VerticalSliceError> {
+    let spawn = level
+        .spawns
+        .first()
+        .ok_or_else(|| VerticalSliceError("vertical slice has no enemy spawn".to_owned()))?;
+    if spawn.enemy_id.0 != CommonEnemyKind::Skitter.id() || spawn.count != 1 {
+        return Err(VerticalSliceError(
+            "vertical slice expects one Skitter spawn".to_owned(),
+        ));
+    }
+    catalog
+        .spawn(
+            CommonEnemyKind::Skitter,
+            ENEMY_ID,
+            Vec2::new(spawn.position.x, spawn.position.y),
+        )
+        .map_err(|error| VerticalSliceError(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::inventory::InventoryPhase;
+
+    use super::*;
+
+    #[test]
+    fn embedded_room_composes_real_movement_combat_inventory_and_extraction() {
+        let mut room = VerticalSliceRoom::load_embedded().unwrap();
+        assert!(
+            room.compiled
+                .platform
+                .support(room.compiled.player_spawn, true)
+                .is_some()
+        );
+        let start_x = room.player_body().min.x;
+        room.step(VerticalSliceInput {
+            movement: MovementInput {
+                move_x: 1.0,
+                ..MovementInput::default()
+            },
+            ..VerticalSliceInput::default()
+        })
+        .unwrap();
+        assert!(room.player_body().min.x > start_x);
+        room.step(VerticalSliceInput {
+            fire: true,
+            ..VerticalSliceInput::default()
+        })
+        .unwrap();
+        assert!(room.events().contains(&VerticalSliceEvent::ShotFired));
+
+        room.session.movement.character.body = Aabb::new(Vec2::new(9.1, 1.0), Vec2::new(9.95, 2.9));
+        room.step(VerticalSliceInput::default()).unwrap();
+        assert!(
+            room.events()
+                .contains(&VerticalSliceEvent::ArtifactPickedUp(Id(
+                    "artifact.stabilizer".to_owned()
+                )))
+        );
+        assert!(room.inventory.active_stats().damage_multiplier > 1.0);
+
+        room.session.movement.character.body =
+            Aabb::new(Vec2::new(21.1, 1.0), Vec2::new(21.95, 2.9));
+        room.step(VerticalSliceInput::default()).unwrap();
+        assert!(room.evacuated());
+        assert_eq!(room.inventory.phase(), InventoryPhase::BetweenLevels);
+        assert!(room.events().contains(&VerticalSliceEvent::Evacuated));
+    }
+
+    #[test]
+    fn retry_restores_the_original_enemy_and_arsenal() {
+        let mut room = VerticalSliceRoom::load_embedded().unwrap();
+        room.session.apply_contact_damage(
+            ContactDamage {
+                amount: 100,
+                knockback: Vec2::ZERO,
+            },
+            0.0,
+        );
+        room.step(VerticalSliceInput {
+            retry_pressed: true,
+            ..VerticalSliceInput::default()
+        })
+        .unwrap();
+        assert_eq!(room.session.attempts, 2);
+        assert_eq!(room.session.life, PlayerLife::Alive);
+        assert_eq!(room.enemy.ai().health().current, 36);
+        assert!(
+            !room
+                .inventory
+                .arsenal()
+                .contains(&Id("artifact.stabilizer".to_owned()))
+        );
+        assert!(
+            room.events()
+                .contains(&VerticalSliceEvent::AttemptRestarted(2))
+        );
+    }
+}

@@ -126,6 +126,9 @@
     "enemy.skitter.name": "Skitter",
     "enemy.skitter.attack": "Tripod lunge",
     "enemy.needlewing.name": "Needlewing",
-    "enemy.needlewing.attack": "Needle shot"
+    "enemy.needlewing.attack": "Needle shot",
+    "level.vertical_slice.title": "Relay calibration room",
+    "level.vertical_slice.summary": "Verify movement, combat, artifacts and evacuation.",
+    "level.vertical_slice.intel": "One hostile signature; incomplete route data."
   }
 }
