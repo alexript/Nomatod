@@ -120,6 +120,7 @@ impl CampaignFlow {
             (S::Briefing, C::Cancel) => self.state = S::OperatorSelect,
             (S::Playing, C::Pause) => self.state = S::Paused,
             (S::Paused, C::Pause) | (S::Paused, C::Confirm) => self.state = S::Playing,
+            (S::Paused, C::Restart) => self.start_attempt(inventory)?,
             (S::Paused, C::Cancel) => {
                 inventory.finish_level();
                 self.attempt_operator = None;
