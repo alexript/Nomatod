@@ -5,9 +5,10 @@ kind: subtask
 title: Подключить навигацию кампании к реальному вводу
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
+result: 'InputSnapshot подключен к MenuController/CampaignScreens в NomatodApplication с GameSettings/ControlSettings. Работают main menu, level/operator select, briefing, pause/resume, возврат назад и Quit; ошибки ввода/рендера пробрасываются в диагностику приложения. Добавлены тесты клавиатурного и gamepad-маршрутов, hot-plug с сохранением выбранного оператора и выхода через меню. В syringa-p::input исправлена потеря короткого tap между snapshots: JustPressed и JustReleased теперь доставляются последовательно; добавлен регрессионный тест. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (214 Nomatod, 103 syringa-p, 4 doctest); --window-smoke. Реальный Windows SendKeys маршрут main menu → level select → operator select → briefing → playing → Paused подтверждён снимком, окно закрылось кодом 0; временный снимок удалён. Коммит 1f962b4.'
 created_at: 2026-12-30T17:20:28.741919Z
-updated_at: 2026-12-30T17:20:28.741919Z
-completed_at: null
+updated_at: 2026-12-30T17:33:23.0512394Z
+completed_at: 2026-12-30T17:33:23.0512394Z
 reopened_at: null
 deleted_at: null
 ---
