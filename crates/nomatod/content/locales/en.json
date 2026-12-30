@@ -49,6 +49,7 @@
     "ui.results.title": "Operation complete",
     "ui.results.continue": "Continue campaign",
     "ui.results.attempt": "Attempt",
+    "ui.results.no_artifacts": "No artifacts recovered",
     "ui.campaign_complete.title": "Evacuation complete",
     "ui.confirm": "Confirm",
     "ui.cancel": "Cancel",

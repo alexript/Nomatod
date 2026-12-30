@@ -25,6 +25,7 @@ use crate::mage::MiraProfile;
 use crate::marksman::ArdenProfile;
 use crate::menu::MenuController;
 use crate::menu_visual::draw_menu;
+use crate::results::ResultModel;
 use crate::roboticist::IvoProfile;
 use crate::settings::{GameSettings, SettingsMenu};
 
@@ -93,6 +94,12 @@ impl NomatodApplication {
 }
 
 impl NomatodApplication {
+    pub fn show_result(&mut self, model: ResultModel) -> Result<(), ApplicationError> {
+        self.menu
+            .show_result(model, &mut self.inventory)
+            .map_err(|error| ApplicationError(format!("result transition: {error}")))
+    }
+
     fn fail(&mut self, context: &str, error: impl fmt::Display) -> WindowAction {
         *self.failure.borrow_mut() = Some(format!("{context}: {error}"));
         WindowAction::Exit
@@ -241,8 +248,10 @@ mod tests {
 
     use crate::campaign_flow::CampaignState;
     use crate::controls::Action;
+    use crate::health::DeathCause;
     use crate::inventory::InventoryPhase;
     use crate::menu::MenuView;
+    use crate::results::ResultKind;
 
     use super::*;
 
@@ -286,6 +295,25 @@ mod tests {
 
     fn state(application: &NomatodApplication) -> CampaignState {
         application.menu.screens().flow().state()
+    }
+
+    fn result_model(application: &NomatodApplication, kind: ResultKind) -> ResultModel {
+        let (title, detail) = match kind {
+            ResultKind::Death(_) => ("ui.death.title", "ui.death.damage"),
+            ResultKind::Evacuation => ("ui.results.title", "ui.results.evacuated"),
+            ResultKind::CampaignComplete => (
+                "ui.campaign_complete.title",
+                "ui.results.campaign_complete_detail",
+            ),
+        };
+        ResultModel {
+            kind,
+            title: title.to_owned(),
+            detail: detail.to_owned(),
+            attempt: 1,
+            operator: application.inventory.active_operator().clone(),
+            artifacts: Vec::new(),
+        }
     }
 
     fn focused_artifact(application: &NomatodApplication) -> Id {
@@ -449,6 +477,135 @@ mod tests {
             GamepadButton::East,
         );
         assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn gamepad_death_results_support_hotplug_retry_and_return() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        let first = GamepadId(31);
+        input.connect_gamepad(first);
+        for _ in 0..4 {
+            tap_button(
+                &mut application,
+                &mut input,
+                &mut tick,
+                first,
+                GamepadButton::South,
+            );
+        }
+        application
+            .show_result(result_model(
+                &application,
+                ResultKind::Death(DeathCause::Damage),
+            ))
+            .unwrap();
+        assert_eq!(state(&application), CampaignState::Dead);
+        assert_eq!(application.menu.view(), MenuView::Results);
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            first,
+            GamepadButton::DPadDown,
+        );
+        assert_eq!(application.menu.result().unwrap().focused_item(), "return");
+        input.disconnect_gamepad(first);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        let second = GamepadId(32);
+        input.connect_gamepad(second);
+        assert_eq!(application.menu.result().unwrap().focused_item(), "return");
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::DPadUp,
+        );
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::South,
+        );
+        assert_eq!(state(&application), CampaignState::Playing);
+        assert_eq!(application.inventory.phase(), InventoryPhase::InLevel);
+        application
+            .show_result(result_model(
+                &application,
+                ResultKind::Death(DeathCause::Damage),
+            ))
+            .unwrap();
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::East,
+        );
+        assert_eq!(state(&application), CampaignState::OperatorSelect);
+        assert_eq!(application.inventory.phase(), InventoryPhase::BetweenLevels);
+    }
+
+    #[test]
+    fn evacuation_results_complete_full_campaign_ui_route() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        for level in 0..5 {
+            if level > 0 {
+                tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+            }
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            assert_eq!(state(&application), CampaignState::Playing);
+            if level == 0 {
+                tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+                for _ in 0..2 {
+                    tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+                }
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+                assert_eq!(application.menu.view(), MenuView::Settings);
+                tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+                tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+                assert_eq!(application.menu.view(), MenuView::Equipment);
+                tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+                tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+            }
+            application
+                .show_result(result_model(&application, ResultKind::Evacuation))
+                .unwrap();
+            assert_eq!(application.menu.view(), MenuView::Results);
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            if level < 4 {
+                assert_eq!(state(&application), CampaignState::LevelSelect);
+            } else {
+                assert_eq!(state(&application), CampaignState::CampaignComplete);
+                assert_eq!(
+                    application.menu.result().unwrap().model().kind,
+                    ResultKind::CampaignComplete
+                );
+            }
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::LevelSelect);
+        assert_eq!(application.menu.screens().flow().completed_levels(), 5);
+        assert!(
+            application
+                .menu
+                .screens()
+                .visible_level_items()
+                .iter()
+                .all(|level| level.completed)
+        );
     }
 
     #[test]

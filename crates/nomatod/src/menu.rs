@@ -8,6 +8,7 @@ use crate::campaign_flow::{CampaignState, FlowCommand, FlowError};
 use crate::campaign_screens::CampaignScreens;
 use crate::controls::{Action, ControlSettings};
 use crate::inventory::BrigadeInventory;
+use crate::results::{ResultAction, ResultKind, ResultModel, ResultScreen};
 use crate::settings::SettingsMenu;
 use crate::ui_navigation::{MenuItem, MenuList};
 
@@ -22,6 +23,7 @@ pub enum MenuView {
     Pause,
     Settings,
     Equipment,
+    Results,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +64,7 @@ pub struct MenuController {
     pause_menu: MenuList,
     settings_menu: Option<SettingsMenu>,
     arsenal: Option<ArsenalScreen>,
+    result: Option<ResultScreen>,
     continue_available: bool,
     exit_requested: bool,
 }
@@ -77,6 +80,7 @@ impl MenuController {
             pause_menu: MenuList::new(pause_items(), 5),
             settings_menu: None,
             arsenal: None,
+            result: None,
             continue_available,
             exit_requested: false,
         };
@@ -111,6 +115,9 @@ impl MenuController {
         }
         if self.view == MenuView::Equipment {
             return self.handle_equipment(settings, input, inventory);
+        }
+        if self.view == MenuView::Results {
+            return self.handle_results(settings, input, inventory);
         }
         if self.screens.flow().state() == CampaignState::OperatorSelect && pressed(Action::Special)
         {
@@ -158,6 +165,9 @@ impl MenuController {
             CampaignState::Playing => MenuView::Gameplay,
             CampaignState::Paused => MenuView::Pause,
             CampaignState::Equipment => MenuView::Equipment,
+            CampaignState::Dead | CampaignState::Results | CampaignState::CampaignComplete => {
+                MenuView::Results
+            }
             _ => MenuView::Campaign,
         };
         self.clock
@@ -216,6 +226,29 @@ impl MenuController {
 
     pub fn arsenal(&self) -> Option<&ArsenalScreen> {
         self.arsenal.as_ref()
+    }
+
+    pub fn show_result(
+        &mut self,
+        model: ResultModel,
+        inventory: &mut BrigadeInventory,
+    ) -> Result<(), FlowError> {
+        let command = match model.kind {
+            ResultKind::Death(_) => Some(FlowCommand::Died),
+            ResultKind::Evacuation => Some(FlowCommand::Evacuated),
+            ResultKind::CampaignComplete => None,
+        };
+        if let Some(command) = command {
+            self.screens.flow_mut().command(command, inventory)?;
+        }
+        self.result = Some(ResultScreen::new(model));
+        self.view = MenuView::Results;
+        self.clock.set_paused(true);
+        Ok(())
+    }
+
+    pub fn result(&self) -> Option<&ResultScreen> {
+        self.result.as_ref()
     }
 
     pub fn exit_requested(&self) -> bool {
@@ -320,6 +353,57 @@ impl MenuController {
             .command(FlowCommand::Pause, inventory)?;
         self.synchronize();
         Ok(vec![MenuEvent::Resumed])
+    }
+
+    fn handle_results(
+        &mut self,
+        settings: &ControlSettings,
+        input: &InputSnapshot,
+        inventory: &mut BrigadeInventory,
+    ) -> Result<Vec<MenuEvent>, FlowError> {
+        let action = self
+            .result
+            .as_mut()
+            .expect("results view always has a result screen")
+            .choose_action(settings, input);
+        let Some(action) = action else {
+            return Ok(Vec::new());
+        };
+        if action == ResultAction::Retry {
+            self.screens
+                .flow_mut()
+                .command(FlowCommand::Restart, inventory)?;
+            self.result = None;
+            self.synchronize();
+            return Ok(vec![MenuEvent::RestartAttempt]);
+        }
+        let kind = self.result.as_ref().unwrap().model().kind;
+        let command = if action == ResultAction::Return && kind != ResultKind::CampaignComplete {
+            FlowCommand::Cancel
+        } else {
+            FlowCommand::Confirm
+        };
+        self.screens.flow_mut().command(command, inventory)?;
+        if action == ResultAction::Continue
+            && self.screens.flow().state() == CampaignState::CampaignComplete
+        {
+            let previous = self.result.as_ref().unwrap().model().clone();
+            self.result = Some(ResultScreen::new(ResultModel {
+                kind: ResultKind::CampaignComplete,
+                title: "ui.campaign_complete.title".to_owned(),
+                detail: "ui.results.campaign_complete_detail".to_owned(),
+                attempt: previous.attempt,
+                operator: previous.operator.clone(),
+                artifacts: inventory.arsenal().iter().cloned().collect(),
+            }));
+        } else {
+            self.result = None;
+            self.screens.sync_progress();
+            self.synchronize();
+        }
+        Ok(vec![MenuEvent::CampaignStateChanged(
+            self.screens.flow().state(),
+        )])
     }
 
     fn open_equipment(&mut self, inventory: &BrigadeInventory) -> Result<(), FlowError> {

@@ -9,6 +9,7 @@ use crate::controls::Action;
 use crate::inventory::BrigadeInventory;
 use crate::localization::Localizer;
 use crate::menu::{MenuController, MenuEntryModel, MenuView};
+use crate::results_visual::draw_results;
 use crate::settings::{EffectQuality, SettingEntry, SettingsMenu};
 
 const TEXT: Color = Color::rgba(0.957, 0.973, 0.980, 1.0);
@@ -83,6 +84,12 @@ pub fn draw_menu(
                 .arsenal()
                 .ok_or_else(|| "equipment view has no arsenal screen".to_owned())?;
             draw_arsenal(scene, font, localizer, arsenal, inventory)
+        }
+        MenuView::Results => {
+            let result = controller
+                .result()
+                .ok_or_else(|| "results view has no result screen".to_owned())?;
+            draw_results(scene, font, localizer, result)
         }
         MenuView::Gameplay => {
             clear(scene);

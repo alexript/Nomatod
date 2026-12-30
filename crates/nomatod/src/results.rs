@@ -134,14 +134,11 @@ impl ResultScreen {
             .unwrap_or("")
     }
 
-    pub fn handle_input(
+    pub fn choose_action(
         &mut self,
         settings: &ControlSettings,
         input: &InputSnapshot,
-        flow: &mut CampaignFlow,
-        inventory: &mut BrigadeInventory,
-        room: &mut VerticalSliceRoom,
-    ) -> Result<Option<ResultAction>, ResultError> {
+    ) -> Option<ResultAction> {
         let pressed = |action| settings.action_state(action, input) == ButtonState::JustPressed;
         if pressed(Action::Up) || pressed(Action::Left) {
             self.menu.move_previous();
@@ -150,32 +147,47 @@ impl ResultScreen {
             self.menu.move_next();
         }
         if pressed(Action::Restart) {
-            return self.retry(flow, inventory, room).map(Some);
+            return Some(ResultAction::Retry);
         }
         if pressed(Action::Cancel) {
-            let command = if self.model.kind == ResultKind::CampaignComplete {
-                FlowCommand::Confirm
-            } else {
-                FlowCommand::Cancel
-            };
-            flow.command(command, inventory)?;
-            return Ok(Some(ResultAction::Return));
+            return Some(ResultAction::Return);
         }
         if !pressed(Action::Confirm) {
-            return Ok(None);
+            return None;
         }
         match (self.model.kind, self.focused_item()) {
-            (_, "retry") => self.retry(flow, inventory, room),
-            (ResultKind::Death(_), _) => {
-                flow.command(FlowCommand::Cancel, inventory)?;
-                Ok(ResultAction::Return)
-            }
-            _ => {
-                flow.command(FlowCommand::Confirm, inventory)?;
-                Ok(ResultAction::Continue)
-            }
+            (_, "retry") => Some(ResultAction::Retry),
+            (ResultKind::Death(_), _) => Some(ResultAction::Return),
+            _ => Some(ResultAction::Continue),
         }
-        .map(Some)
+    }
+
+    pub fn handle_input(
+        &mut self,
+        settings: &ControlSettings,
+        input: &InputSnapshot,
+        flow: &mut CampaignFlow,
+        inventory: &mut BrigadeInventory,
+        room: &mut VerticalSliceRoom,
+    ) -> Result<Option<ResultAction>, ResultError> {
+        let Some(action) = self.choose_action(settings, input) else {
+            return Ok(None);
+        };
+        match action {
+            ResultAction::Retry => {
+                self.retry(flow, inventory, room)?;
+            }
+            ResultAction::Return => {
+                let command = if self.model.kind == ResultKind::CampaignComplete {
+                    FlowCommand::Confirm
+                } else {
+                    FlowCommand::Cancel
+                };
+                flow.command(command, inventory)?;
+            }
+            ResultAction::Continue => flow.command(FlowCommand::Confirm, inventory)?,
+        }
+        Ok(Some(action))
     }
 
     fn retry(
