@@ -1,7 +1,7 @@
 use syringa_p::audio::{AudioBus, AudioOutput, EffectKind};
 use syringa_p::physics::Vec2;
 
-use crate::audio_sfx::GameSound;
+use crate::audio_sfx::{GameSound, SfxStats};
 use crate::campaign_music::MusicCue;
 use crate::content::{Operator, OperatorRole};
 use crate::feedback::GameFeedback;
@@ -70,7 +70,7 @@ impl ApplicationAudio {
                 (AudioBus::Sfx, EffectKind::Delay),
                 (AudioBus::Sfx, EffectKind::Distortion),
             ] {
-                let amount = settings.preferences.effect_intensity;
+                let amount = settings.preferences.effect_intensity * 0.25;
                 if let Err(error) = output.set_effect_send(bus, effect, amount) {
                     eprintln!("Audio effect update failed: {error}");
                 }
@@ -123,6 +123,11 @@ impl ApplicationAudio {
 
     pub fn step(&mut self, speed: f32, grounded: bool) {
         self.feedback.step(speed, grounded, 1.0 / 60.0);
+        if let AudioBackend::Native(output) = &mut self.backend {
+            if let Err(error) = self.feedback.tick_output(output) {
+                eprintln!("SFX cleanup failed: {error}");
+            }
+        }
         self.stream_audio();
     }
 
@@ -163,6 +168,10 @@ impl ApplicationAudio {
         self.feedback.music_total_samples()
     }
 
+    pub fn sfx_stats(&self) -> SfxStats {
+        self.feedback.sfx_stats()
+    }
+
     pub fn music_cue(&self) -> MusicCue {
         self.feedback.music_cue()
     }
@@ -191,10 +200,7 @@ impl ApplicationAudio {
 
     fn play_sound(&mut self, sound: GameSound) {
         if let AudioBackend::Native(output) = &mut self.backend {
-            let definition = sound.definition();
-            if let Err(error) =
-                output.start_fm_patch(definition.patch, definition.frequency, definition.velocity)
-            {
+            if let Err(error) = self.feedback.trigger_output(sound, output) {
                 eprintln!("Sound playback failed: {error}");
             }
         }
@@ -241,6 +247,17 @@ mod tests {
     use crate::campaign_balance::balance_operators;
 
     use super::*;
+
+    #[test]
+    fn menu_sfx_expire_instead_of_humming() {
+        let mut audio =
+            ApplicationAudio::new(&balance_operators()[0], 0, GameSettings::default()).unwrap();
+        audio.handle_menu_event(&MenuEvent::SettingsOpened);
+        for _ in 0..20 {
+            audio.step(0.0, true);
+        }
+        assert!(audio.sfx_stats().expired >= 1);
+    }
 
     #[test]
     fn mono_music_is_duplicated_to_both_stereo_channels() {

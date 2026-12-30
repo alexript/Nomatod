@@ -1,4 +1,4 @@
-use syringa_p::audio::FmSynth;
+use syringa_p::audio::{AudioError, AudioOutput, FmSynth};
 use syringa_p::graphics::camera::GameCamera;
 use syringa_p::graphics::shadows::{ShadowSettings, draw_dynamic_shadow};
 use syringa_p::graphics::vector::{Scene, Transform2};
@@ -160,6 +160,18 @@ impl GameFeedback {
         self.animation.step();
         self.particles.step(fixed_dt);
         self.sfx.tick_with_synth(&mut self.synth);
+    }
+
+    pub fn trigger_output(
+        &mut self,
+        sound: GameSound,
+        output: &mut AudioOutput,
+    ) -> Result<(), AudioError> {
+        self.sfx.trigger_with_output(sound, output).map(|_| ())
+    }
+
+    pub fn tick_output(&mut self, output: &mut AudioOutput) -> Result<(), AudioError> {
+        self.sfx.tick_with_output(output)
     }
 
     pub fn render_audio(&mut self, output: &mut [f32]) {
