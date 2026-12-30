@@ -38,6 +38,7 @@ pub mod controls;
 pub mod enemy_actor;
 pub mod enemy_ai;
 pub mod enemy_visual;
+pub mod feedback;
 pub mod fighter;
 pub mod fighter_visual;
 pub mod generalist;

@@ -68,6 +68,7 @@ pub enum VerticalSliceEvent {
     ArtifactPickedUp(Id),
     ArtifactEquipped(Id),
     CheckpointActivated(Id),
+    BossEngaged(Id),
     EnemyDamaged(u32),
     EnemyDefeated(Id),
     PlayerDamaged(u32),
@@ -334,6 +335,9 @@ impl VerticalSliceRoom {
                     self.session.activate_checkpoint(checkpoint);
                     self.events
                         .push(VerticalSliceEvent::CheckpointActivated(id));
+                }
+                InteractionEvent::BossEntered { boss_id, .. } => {
+                    self.events.push(VerticalSliceEvent::BossEngaged(boss_id));
                 }
                 InteractionEvent::Evacuated(_) => {
                     self.evacuated = true;
