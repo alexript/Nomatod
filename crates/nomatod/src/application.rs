@@ -41,10 +41,11 @@ impl Error for ApplicationError {}
 
 pub struct NomatodApplication {
     menu: MenuController,
+    settings: GameSettings,
     inventory: BrigadeInventory,
     localizer: Localizer,
     font: VectorFont<'static>,
-    render_error: Rc<RefCell<Option<String>>>,
+    failure: Rc<RefCell<Option<String>>>,
 }
 
 impl NomatodApplication {
@@ -74,27 +75,43 @@ impl NomatodApplication {
         let clock = FixedClock::new(FixedClockConfig::default())
             .map_err(|error| ApplicationError(format!("application clock: {error}")))?;
         let mut menu = MenuController::new(screens, clock, false);
-        menu.set_settings_menu(SettingsMenu::new(
-            GameSettings::default(),
-            vec!["en".to_owned()],
-        ));
+        let settings = GameSettings::default();
+        menu.set_settings_menu(SettingsMenu::new(settings.clone(), vec!["en".to_owned()]));
         let localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
             .map_err(|error| ApplicationError(format!("English UI localization: {error}")))?;
         let font = VectorFont::roboto()
             .map_err(|error| ApplicationError(format!("embedded vector font: {error}")))?;
         Ok(Self {
             menu,
+            settings,
             inventory,
             localizer,
             font,
-            render_error: Rc::new(RefCell::new(None)),
+            failure: Rc::new(RefCell::new(None)),
         })
     }
 }
 
+impl NomatodApplication {
+    fn fail(&mut self, context: &str, error: impl fmt::Display) -> WindowAction {
+        *self.failure.borrow_mut() = Some(format!("{context}: {error}"));
+        WindowAction::Exit
+    }
+}
+
 impl Game for NomatodApplication {
-    fn update(&mut self, _tick: Tick, _input: &InputSnapshot) -> WindowAction {
-        WindowAction::Continue
+    fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        if let Err(error) =
+            self.menu
+                .handle_input(&self.settings.controls, input, &mut self.inventory)
+        {
+            return self.fail("menu input failed", error);
+        }
+        if self.menu.exit_requested() {
+            WindowAction::Exit
+        } else {
+            WindowAction::Continue
+        }
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
@@ -105,8 +122,7 @@ impl Game for NomatodApplication {
             &self.menu,
             &self.inventory,
         ) {
-            *self.render_error.borrow_mut() = Some(format!("menu rendering failed: {error}"));
-            return WindowAction::Exit;
+            return self.fail("menu rendering failed", error);
         }
         WindowAction::Continue
     }
@@ -121,7 +137,7 @@ impl Game for NomatodApplication {
 
 pub fn run() -> Result<(), ApplicationError> {
     let application = NomatodApplication::new()?;
-    let render_error = Rc::clone(&application.render_error);
+    let failure = Rc::clone(&application.failure);
     run_game(
         EngineConfig {
             window: WindowConfig {
@@ -133,7 +149,7 @@ pub fn run() -> Result<(), ApplicationError> {
         application,
     )
     .map_err(|error| ApplicationError(error.to_string()))?;
-    if let Some(error) = render_error.borrow_mut().take() {
+    if let Some(error) = failure.borrow_mut().take() {
         Err(ApplicationError(error))
     } else {
         Ok(())
@@ -218,6 +234,7 @@ fn operator(
 #[cfg(test)]
 mod tests {
     use syringa_p::app::WindowSize;
+    use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
 
     use crate::campaign_flow::CampaignState;
     use crate::menu::MenuView;
@@ -231,6 +248,39 @@ mod tests {
             suspended: false,
             close_requested: false,
         }
+    }
+
+    fn update(
+        application: &mut NomatodApplication,
+        input: &mut Input,
+        tick: &mut u64,
+    ) -> WindowAction {
+        *tick += 1;
+        application.update(Tick(*tick), &input.snapshot())
+    }
+
+    fn tap_key(application: &mut NomatodApplication, input: &mut Input, tick: &mut u64, key: Key) {
+        input.set_key(key, true);
+        assert_eq!(update(application, input, tick), WindowAction::Continue);
+        input.set_key(key, false);
+        assert_eq!(update(application, input, tick), WindowAction::Continue);
+    }
+
+    fn tap_button(
+        application: &mut NomatodApplication,
+        input: &mut Input,
+        tick: &mut u64,
+        id: GamepadId,
+        button: GamepadButton,
+    ) {
+        input.set_gamepad_button(id, button, true);
+        assert_eq!(update(application, input, tick), WindowAction::Continue);
+        input.set_gamepad_button(id, button, false);
+        assert_eq!(update(application, input, tick), WindowAction::Continue);
+    }
+
+    fn state(application: &NomatodApplication) -> CampaignState {
+        application.menu.screens().flow().state()
     }
 
     #[test]
@@ -263,6 +313,137 @@ mod tests {
         assert_eq!(
             application.event(PlatformEvent::FramePresented, &window_state()),
             WindowAction::Continue
+        );
+    }
+
+    #[test]
+    fn keyboard_input_navigates_campaign_pause_and_back() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::LevelSelect);
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::OperatorSelect);
+        for _ in 0..5 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowRight);
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::Briefing);
+        assert_eq!(application.inventory.active_operator().0, "operator.rin");
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::Playing);
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        assert_eq!(state(&application), CampaignState::Paused);
+        assert_eq!(application.menu.view(), MenuView::Pause);
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        assert_eq!(state(&application), CampaignState::Playing);
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        for _ in 0..3 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        }
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::OperatorSelect);
+        tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+        assert_eq!(state(&application), CampaignState::LevelSelect);
+        tap_key(&mut application, &mut input, &mut tick, Key::Backspace);
+        assert_eq!(state(&application), CampaignState::MainMenu);
+    }
+
+    #[test]
+    fn gamepad_input_preserves_selection_across_hotplug() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        let first = GamepadId(9);
+        input.connect_gamepad(first);
+        for _ in 0..2 {
+            tap_button(
+                &mut application,
+                &mut input,
+                &mut tick,
+                first,
+                GamepadButton::South,
+            );
+        }
+        assert_eq!(state(&application), CampaignState::OperatorSelect);
+        for _ in 0..2 {
+            tap_button(
+                &mut application,
+                &mut input,
+                &mut tick,
+                first,
+                GamepadButton::DPadRight,
+            );
+        }
+        assert_eq!(
+            application.menu.screens().flow().selected_operator_index(),
+            2
+        );
+        input.disconnect_gamepad(first);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        let second = GamepadId(10);
+        input.connect_gamepad(second);
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::DPadRight,
+        );
+        assert_eq!(
+            application.menu.screens().flow().selected_operator_index(),
+            3
+        );
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::South,
+        );
+        assert_eq!(state(&application), CampaignState::Briefing);
+        assert_eq!(application.inventory.active_operator().0, "operator.jae");
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::South,
+        );
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::Start,
+        );
+        assert_eq!(state(&application), CampaignState::Paused);
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            second,
+            GamepadButton::East,
+        );
+        assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn quit_menu_item_requests_exit() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..2 {
+            tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+        }
+        input.set_key(Key::Enter, true);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Exit
         );
     }
 

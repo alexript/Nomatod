@@ -165,7 +165,6 @@ impl<K: Ord + Copy> Buttons<K> {
             }
         } else if self.pressed.remove(&key) {
             self.just_released.insert(key);
-            self.just_pressed.remove(&key);
         }
     }
 
@@ -182,8 +181,9 @@ impl<K: Ord + Copy> Buttons<K> {
     }
 
     fn clear_transitions(&mut self) {
+        self.just_released
+            .retain(|key| self.just_pressed.contains(key));
         self.just_pressed.clear();
-        self.just_released.clear();
     }
 
     fn reset(&mut self) {
@@ -570,6 +570,16 @@ mod tests {
         let released = input.snapshot();
         assert_eq!(released.key(Key::Space), ButtonState::JustReleased);
         assert_eq!(input.snapshot().key(Key::Space), ButtonState::Released);
+    }
+
+    #[test]
+    fn complete_tap_between_snapshots_exposes_press_then_release() {
+        let mut input = Input::new();
+        input.set_key(Key::Enter, true);
+        input.set_key(Key::Enter, false);
+        assert_eq!(input.snapshot().key(Key::Enter), ButtonState::JustPressed);
+        assert_eq!(input.snapshot().key(Key::Enter), ButtonState::JustReleased);
+        assert_eq!(input.snapshot().key(Key::Enter), ButtonState::Released);
     }
 
     #[test]
