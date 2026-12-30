@@ -1,4 +1,5 @@
 pub mod artifacts;
+pub mod audio_sfx;
 pub mod bombardier;
 pub mod bombardier_visual;
 pub mod campaign_flow;
