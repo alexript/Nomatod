@@ -13,5 +13,6 @@ pub mod interactions;
 pub mod inventory;
 pub mod level_runtime;
 pub mod localization;
+pub mod marksman;
 pub mod movement;
 pub mod ui_navigation;
