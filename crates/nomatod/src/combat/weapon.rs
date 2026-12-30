@@ -135,6 +135,23 @@ impl WeaponRuntime {
         self.energy
     }
 
+    pub fn energy_fraction(&self) -> f32 {
+        if self.config.maximum_energy > 0.0 {
+            (self.energy / self.config.maximum_energy).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    pub fn set_energy_fraction(&mut self, fraction: f32) {
+        let fraction = if fraction.is_finite() {
+            fraction.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self.energy = self.config.maximum_energy * fraction;
+    }
+
     pub fn cooldown(&self) -> u32 {
         self.cooldown
     }

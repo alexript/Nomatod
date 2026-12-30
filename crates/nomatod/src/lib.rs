@@ -9,6 +9,7 @@ pub mod enemy_visual;
 pub mod health;
 pub mod interaction_visual;
 pub mod interactions;
+pub mod inventory;
 pub mod localization;
 pub mod movement;
 pub mod ui_navigation;

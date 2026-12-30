@@ -277,6 +277,16 @@ impl ArtifactRegistry {
         Ok(stats)
     }
 
+    pub fn weapon_for_artifact(&self, artifact_id: &Id) -> Result<&Weapon, ArtifactError> {
+        let definition = self.definition(artifact_id)?;
+        let ArtifactEffect::Weapon { weapon_id } = &definition.effect else {
+            return Err(ArtifactError::WrongArtifactKind(artifact_id.clone()));
+        };
+        self.weapons
+            .get(weapon_id)
+            .ok_or_else(|| ArtifactError::UnknownWeapon(weapon_id.clone()))
+    }
+
     pub fn weapon_packet(
         &self,
         operator_id: &Id,
