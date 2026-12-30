@@ -10,9 +10,9 @@ depends_on:
     - TSK-01MB1M18KKFRE76DDHMNHXCQ4J
     - TSK-01MB1M1AV9W1FC47803GDS24HN
     - TSK-01MB1M1BECD1542Q7ADHV1TBEJ
-result: 'Частичный результат: Windows release и smoke window/vector/audio/input/save/level1 пройдены. CI workflow дополнен release build, native Windows/macOS smoke и Linux Xvfb/PulseAudio smoke. Коммит 95c7427. Для фактической проверки Linux/macOS нужен запуск CI; GitHub API возвращает 401 Bad credentials, токен keyring недействителен. Задача не закрыта до получения результатов этих ОС.'
+result: 'Частичный результат: Windows release и smoke window/vector/audio/input/save/level1 пройдены. Production application реализован и принят: все пять уровней, шесть операторов, keyboard/gamepad, UI, results, FM audio и saves. Полный --regression-smoke проходит 33 сценария; cargo fmt/clippy/tests зелёные (233 Nomatod, 103 syringa-p, 4 doctest). Обычный release запуск подтверждён, настройки сохраняются и восстанавливаются после перезапуска. CI workflow дополнен release build, native Windows/macOS smoke и Linux Xvfb/PulseAudio smoke (коммит 95c7427). Для фактической проверки Linux/macOS нужен запуск CI: gh auth возвращает 401 Bad credentials, публичный API actions/runs показывает 0 запусков. Локальный WSL Debian не содержит Rust и не монтирует проект Windows, macOS среда отсутствует. Задача не закрыта до получения результатов этих ОС.'
 created_at: 2026-12-29T19:22:06.8597648Z
-updated_at: 2026-12-30T14:19:42.2933213Z
+updated_at: 2026-12-30T20:37:53.6754515Z
 completed_at: null
 reopened_at: null
 deleted_at: null
