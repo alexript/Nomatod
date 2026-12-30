@@ -19,6 +19,7 @@ pub mod biome5_runtime;
 pub mod biome5_visual;
 pub mod bombardier;
 pub mod bombardier_visual;
+pub mod boss_relay_warden;
 pub mod campaign_flow;
 pub mod campaign_screens;
 pub mod campaign_screens_visual;

@@ -1,0 +1,26 @@
+{
+  "id": "enemy.boss_relay_warden",
+  "name": "enemy.boss_relay_warden.name",
+  "boss": true,
+  "health": 180.0,
+  "movement": {"kind": "ground", "speed": 4.5, "acceleration": 24.0, "jump_speed": 8.0},
+  "attacks": [
+    {
+      "name": "enemy.boss_relay_warden.attack",
+      "damage": {"amount": 24.0, "kind": "explosive"},
+      "cooldown_ticks": 28,
+      "range": 3.0,
+      "projectile": null
+    }
+  ],
+  "appearance": {
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [{"x": -0.8, "y": -0.6}, {"x": 0.8, "y": -0.6}, {"x": 0.6, "y": 0.3}, {"x": 0.0, "y": 0.75}, {"x": -0.6, "y": 0.3}],
+        "style": {"fill": [0.5, 0.25, 0.3, 1.0], "stroke": [0.98, 0.85, 0.8, 1.0], "stroke_width": 0.06}
+      }
+    ]
+  },
+  "drops": []
+}
