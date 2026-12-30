@@ -18,7 +18,7 @@ use crate::content::{ArtifactCatalog, ContentBundle, Localization, Operator};
 use crate::gameplay::GameplaySession;
 use crate::inventory::BrigadeInventory;
 use crate::localization::Localizer;
-use crate::menu::{MenuController, MenuEvent};
+use crate::menu::{MenuController, MenuEvent, MenuView};
 use crate::menu_visual::draw_menu;
 use crate::results::ResultModel;
 use crate::settings::{GameSettings, SettingsMenu};
@@ -40,6 +40,7 @@ pub struct NomatodApplication {
     inventory: BrigadeInventory,
     operators: Vec<Operator>,
     gameplay: Option<GameplaySession>,
+    last_input: InputSnapshot,
     localizer: Localizer,
     font: VectorFont<'static>,
     failure: Rc<RefCell<Option<String>>>,
@@ -84,6 +85,7 @@ impl NomatodApplication {
             inventory,
             operators,
             gameplay: None,
+            last_input: InputSnapshot::default(),
             localizer,
             font,
             failure: Rc::new(RefCell::new(None)),
@@ -158,6 +160,7 @@ impl NomatodApplication {
 
 impl Game for NomatodApplication {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        self.last_input = input.clone();
         let events =
             match self
                 .menu
@@ -179,6 +182,19 @@ impl Game for NomatodApplication {
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
+        if self.menu.view() == MenuView::Gameplay {
+            if let Some(session) = self.gameplay.as_mut() {
+                if let Err(error) = session.render(
+                    frame.scene_mut(),
+                    &self.font,
+                    &self.localizer,
+                    &self.last_input,
+                ) {
+                    return self.fail("gameplay rendering failed", error);
+                }
+                return WindowAction::Continue;
+            }
+        }
         if let Err(error) = draw_menu(
             frame.scene_mut(),
             &self.font,
@@ -223,6 +239,8 @@ pub fn run() -> Result<(), ApplicationError> {
 #[cfg(test)]
 mod tests {
     use syringa_p::app::WindowSize;
+    use syringa_p::graphics::Color;
+    use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
     use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
     use syringa_p::physics::{Aabb, Vec2 as PhysicsVec2};
 
@@ -1112,6 +1130,81 @@ mod tests {
             application.menu.result().unwrap().model().kind,
             ResultKind::CampaignComplete
         );
+    }
+
+    #[test]
+    fn gameplay_renderer_produces_valid_meshes_without_changing_simulation() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        for level in 0..5 {
+            if level > 0 {
+                tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+            }
+            for _ in 0..3 {
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+            for viewport in [
+                VectorPoint::new(1280.0, 720.0),
+                VectorPoint::new(900.0, 600.0),
+            ] {
+                let mut scene = Scene::new(
+                    Color::rgba(0.0, 0.0, 0.0, 1.0),
+                    Camera2 {
+                        center: VectorPoint::default(),
+                        viewport,
+                        world_height: 12.0,
+                    },
+                );
+                let before = application
+                    .gameplay
+                    .as_ref()
+                    .unwrap()
+                    .room()
+                    .session()
+                    .runtime
+                    .tick;
+                application
+                    .gameplay
+                    .as_mut()
+                    .unwrap()
+                    .render(
+                        &mut scene,
+                        &application.font,
+                        &application.localizer,
+                        &application.last_input,
+                    )
+                    .unwrap();
+                let mesh = scene.tessellate().unwrap();
+                assert!(
+                    !mesh.indices.is_empty(),
+                    "empty gameplay mesh on level {level}"
+                );
+                assert!(
+                    mesh.vertices
+                        .iter()
+                        .all(|vertex| vertex.position.iter().all(|value| value.is_finite()))
+                );
+                assert_eq!(
+                    application
+                        .gameplay
+                        .as_ref()
+                        .unwrap()
+                        .room()
+                        .session()
+                        .runtime
+                        .tick,
+                    before
+                );
+            }
+            if level < 4 {
+                application
+                    .show_result(result_model(&application, ResultKind::Evacuation))
+                    .unwrap();
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+        }
     }
 
     #[test]

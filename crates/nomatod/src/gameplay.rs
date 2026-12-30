@@ -1,8 +1,12 @@
+use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::vector::Scene;
 use syringa_p::input::InputSnapshot;
 
 use crate::content::{Id, Operator};
 use crate::controls::ControlSettings;
+use crate::gameplay_visual::GameplayRenderer;
 use crate::inventory::BrigadeInventory;
+use crate::localization::Localizer;
 use crate::results::ResultModel;
 use crate::vertical_slice::{VerticalSliceError, VerticalSliceInput, VerticalSliceRoom};
 
@@ -10,6 +14,7 @@ use crate::vertical_slice::{VerticalSliceError, VerticalSliceInput, VerticalSlic
 pub struct GameplaySession {
     room: VerticalSliceRoom,
     initial_inventory: BrigadeInventory,
+    renderer: GameplayRenderer,
 }
 
 impl GameplaySession {
@@ -33,9 +38,11 @@ impl GameplaySession {
             }
         };
         room.sync_inventory(inventory.clone());
+        let renderer = GameplayRenderer::new(room.operator().movement.gait);
         Ok(Self {
             room,
             initial_inventory: inventory,
+            renderer,
         })
     }
 
@@ -59,6 +66,17 @@ impl GameplaySession {
 
     pub fn sync_inventory(&mut self, inventory: BrigadeInventory) {
         self.room.sync_inventory(inventory);
+    }
+
+    pub fn render(
+        &mut self,
+        scene: &mut Scene,
+        font: &VectorFont<'_>,
+        localizer: &Localizer,
+        input: &InputSnapshot,
+    ) -> Result<(), String> {
+        self.renderer
+            .render(scene, &mut self.room, font, localizer, input)
     }
 
     pub fn inventory(&self) -> &BrigadeInventory {
