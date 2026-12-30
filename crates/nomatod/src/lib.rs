@@ -3,6 +3,7 @@ pub mod audio_sfx;
 pub mod bombardier;
 pub mod bombardier_visual;
 pub mod campaign_flow;
+pub mod campaign_screens;
 pub mod character_animation;
 pub mod combat;
 pub mod common_enemies;

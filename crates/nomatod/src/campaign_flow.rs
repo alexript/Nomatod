@@ -176,11 +176,20 @@ impl CampaignFlow {
     }
 
     pub fn select_next_operator(&mut self) -> Result<Id, FlowError> {
-        if self.state != CampaignState::OperatorSelect {
+        let next = (self.selected_operator + 1) % self.operators.len();
+        self.select_operator(next)
+    }
+
+    pub fn select_operator(&mut self, index: usize) -> Result<Id, FlowError> {
+        if self.state != CampaignState::OperatorSelect || index >= self.operators.len() {
             return Err(FlowError::UnknownOperator(Id(String::new())));
         }
-        self.selected_operator = (self.selected_operator + 1) % self.operators.len();
+        self.selected_operator = index;
         Ok(self.operators[self.selected_operator].clone())
+    }
+
+    pub fn selected_operator_index(&self) -> usize {
+        self.selected_operator
     }
 
     pub fn state(&self) -> CampaignState {
