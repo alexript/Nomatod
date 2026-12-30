@@ -272,9 +272,15 @@ impl Scene {
     }
 
     pub fn tessellate(&self) -> Result<VectorMesh, VectorError> {
+        self.tessellate_with(&mut FillTessellator::new(), &mut StrokeTessellator::new())
+    }
+
+    pub fn tessellate_with(
+        &self,
+        fill_tessellator: &mut FillTessellator,
+        stroke_tessellator: &mut StrokeTessellator,
+    ) -> Result<VectorMesh, VectorError> {
         let mut geometry = VertexBuffers::new();
-        let mut fill_tessellator = FillTessellator::new();
-        let mut stroke_tessellator = StrokeTessellator::new();
         for command in &self.commands {
             let path = command.path.to_lyon(command.transform);
             match command.paint {

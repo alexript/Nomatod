@@ -1,34 +1,16 @@
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use syringa_p::audio::{
     AudioBus, AudioEffects, EffectKind, FmPreset, FmSynth, StereoMixer, VoiceKind, VoiceSpec,
 };
 
+use crate::performance::allocation_count;
+
 const SAMPLE_RATE: u32 = 48_000;
 const MAX_REALTIME_RATIO: f64 = 2.0;
 const FRAMES: usize = SAMPLE_RATE as usize;
 const FRAMES_PER_CALLBACK: usize = 128;
-
-struct CountingAllocator;
-
-static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
-
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(pointer, layout) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[derive(Debug)]
 struct PerformanceReport {
@@ -76,7 +58,7 @@ fn run_performance_check() -> Result<PerformanceReport, String> {
     effects.process_bus(AudioBus::Music, &mut music, 2);
     effects.process_bus(AudioBus::Sfx, &mut sfx, 2);
 
-    let allocations = ALLOCATIONS.load(Ordering::Relaxed);
+    let allocations = allocation_count();
     let start = Instant::now();
     for _ in 0..FRAMES / FRAMES_PER_CALLBACK {
         mixer.mix_buses(&mut music, &mut sfx, 2, SAMPLE_RATE);
@@ -92,7 +74,7 @@ fn run_performance_check() -> Result<PerformanceReport, String> {
         }
     }
     let elapsed_seconds = start.elapsed().as_secs_f64();
-    let callback_allocations = ALLOCATIONS.load(Ordering::Relaxed) - allocations;
+    let callback_allocations = allocation_count() - allocations;
     let realtime_ratio = elapsed_seconds / (FRAMES as f64 / SAMPLE_RATE as f64);
     if callback_allocations != 0 {
         return Err(format!(
@@ -116,10 +98,10 @@ fn run_performance_check() -> Result<PerformanceReport, String> {
             effects.set_bypass(bus, effect, true);
         }
     }
-    let allocations = ALLOCATIONS.load(Ordering::Relaxed);
+    let allocations = allocation_count();
     effects.process_bus(AudioBus::Music, &mut music, 2);
     effects.process_bus(AudioBus::Sfx, &mut sfx, 2);
-    if ALLOCATIONS.load(Ordering::Relaxed) != allocations {
+    if allocation_count() != allocations {
         return Err("effect bypass introduced an allocation".to_owned());
     }
     Ok(PerformanceReport {

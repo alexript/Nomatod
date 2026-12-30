@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use lyon::tessellation::{FillTessellator, StrokeTessellator};
+
 use super::Color;
 use super::effects::ScreenEffects;
 use super::vector::{
@@ -66,13 +68,14 @@ pub struct BatchedScene {
     pub stats: BatchStats,
 }
 
-#[derive(Debug, Clone)]
 pub struct LayeredScene {
     pub clear: Color,
     pub camera: Camera2,
     pub effects: ScreenEffects,
     objects: BTreeMap<SceneObjectId, SceneObject>,
     next_id: u64,
+    fill_tessellator: FillTessellator,
+    stroke_tessellator: StrokeTessellator,
 }
 
 impl LayeredScene {
@@ -83,6 +86,8 @@ impl LayeredScene {
             effects: ScreenEffects::default(),
             objects: BTreeMap::new(),
             next_id: 0,
+            fill_tessellator: FillTessellator::new(),
+            stroke_tessellator: StrokeTessellator::new(),
         }
     }
 
@@ -152,35 +157,57 @@ impl LayeredScene {
     }
 
     pub fn build(&mut self) -> Result<BatchedScene, VectorError> {
-        let mut mesh = VectorMesh::default();
-        let mut draw_order = Vec::new();
+        let view = camera_bounds(self.camera);
         let mut stats = BatchStats {
             total_objects: self.objects.len(),
             ..BatchStats::default()
         };
-        let view = camera_bounds(self.camera);
+        for (_, object) in self
+            .objects
+            .iter_mut()
+            .filter(|(_, object)| object.visible && object.bounds.intersects(view))
+        {
+            if object.dirty || object.mesh.is_none() {
+                let mut scene = Scene::new(self.clear, self.camera);
+                scene.draw(object.path.clone(), object.transform, object.paint);
+                object.mesh =
+                    Some(scene.tessellate_with(
+                        &mut self.fill_tessellator,
+                        &mut self.stroke_tessellator,
+                    )?);
+                object.dirty = false;
+                stats.rebuilt_meshes += 1;
+            }
+        }
+        let (vertex_count, index_count, visible_count) = self
+            .objects
+            .values()
+            .filter(|object| object.visible && object.bounds.intersects(view))
+            .filter_map(|object| object.mesh.as_ref())
+            .fold((0, 0, 0), |(vertices, indices, count), mesh| {
+                (
+                    vertices + mesh.vertices.len(),
+                    indices + mesh.indices.len(),
+                    count + 1,
+                )
+            });
+        let mut mesh = VectorMesh {
+            vertices: Vec::with_capacity(vertex_count),
+            indices: Vec::with_capacity(index_count),
+        };
+        let mut draw_order = Vec::with_capacity(visible_count);
         for layer in Layer::ORDER {
-            let ids: Vec<SceneObjectId> = self
+            for (id, object) in self
                 .objects
                 .iter()
                 .filter(|(_, object)| object.layer == layer)
-                .map(|(id, _)| *id)
-                .collect();
-            for id in ids {
-                let object = self.objects.get_mut(&id).expect("object collected above");
+            {
                 if !object.visible || !object.bounds.intersects(view) {
                     continue;
                 }
-                if object.dirty || object.mesh.is_none() {
-                    let mut scene = Scene::new(self.clear, self.camera);
-                    scene.draw(object.path.clone(), object.transform, object.paint);
-                    object.mesh = Some(scene.tessellate()?);
-                    object.dirty = false;
-                    stats.rebuilt_meshes += 1;
-                }
                 if let Some(object_mesh) = &object.mesh {
                     append_mesh(&mut mesh, object_mesh);
-                    draw_order.push(id);
+                    draw_order.push(*id);
                     stats.visible_objects += 1;
                 }
             }

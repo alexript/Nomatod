@@ -173,6 +173,7 @@ impl ParticleBudget {
 pub struct ParticleSystem {
     particles: Vec<Particle>,
     emitters: Vec<Emitter>,
+    pending_emissions: Vec<ParticleEmission>,
     budget: ParticleBudget,
     intensity: f32,
     reduced_motion: bool,
@@ -186,6 +187,7 @@ impl ParticleSystem {
         Self {
             particles: Vec::with_capacity(WORLD_PARTICLE_LIMIT + UI_PARTICLE_LIMIT),
             emitters: Vec::with_capacity(EMITTER_LIMIT),
+            pending_emissions: Vec::with_capacity(EMITTER_LIMIT),
             budget,
             intensity: 1.0,
             reduced_motion: false,
@@ -259,10 +261,10 @@ impl ParticleSystem {
     }
 
     pub fn step(&mut self, fixed_dt: f32) {
-        let mut emissions = Vec::with_capacity(self.emitters.len());
+        self.pending_emissions.clear();
         for emitter in &mut self.emitters {
             if emitter.until_emit == 0 {
-                emissions.push(emitter.emission);
+                self.pending_emissions.push(emitter.emission);
                 emitter.until_emit = emitter.interval_ticks;
                 if let Some(remaining) = &mut emitter.emissions_remaining {
                     *remaining = remaining.saturating_sub(1);
@@ -272,9 +274,11 @@ impl ParticleSystem {
         }
         self.emitters
             .retain(|emitter| emitter.emissions_remaining != Some(0));
-        for emission in emissions {
+        for index in 0..self.pending_emissions.len() {
+            let emission = self.pending_emissions[index];
             self.emit(emission);
         }
+        self.pending_emissions.clear();
 
         let dt = if fixed_dt.is_finite() {
             fixed_dt.max(0.0)

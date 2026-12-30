@@ -42,6 +42,7 @@ mod level_loader_smoke;
 mod mage_smoke;
 mod marksman_smoke;
 mod menu_smoke;
+mod performance;
 mod regression_smoke;
 mod roboticist_smoke;
 mod save_smoke;
