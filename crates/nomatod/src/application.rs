@@ -1208,6 +1208,55 @@ mod tests {
     }
 
     #[test]
+    fn gameplay_renderer_keeps_operator_inside_camera_view() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        let mut scene = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Camera2 {
+                center: VectorPoint::default(),
+                viewport: VectorPoint::new(1280.0, 720.0),
+                world_height: 12.0,
+            },
+        );
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .render(
+                &mut scene,
+                &application.font,
+                &application.localizer,
+                &application.last_input,
+            )
+            .unwrap();
+        let mesh = scene.tessellate().unwrap();
+        let candidates: Vec<_> = mesh
+            .vertices
+            .iter()
+            .filter(|vertex| {
+                vertex.color[0] > 0.8
+                    && vertex.color[1] > 0.65
+                    && vertex.color[1] < 0.8
+                    && vertex.color[2] < 0.5
+            })
+            .collect();
+        let half_height = scene.camera.world_height * 0.5;
+        let half_width = half_height * scene.camera.viewport.x / scene.camera.viewport.y;
+        assert!(
+            candidates.iter().any(|vertex| {
+                (vertex.position[0] - scene.camera.center.x).abs() <= half_width
+                    && (vertex.position[1] - scene.camera.center.y).abs() <= half_height
+            }),
+            "operator is outside the camera view: {candidates:?}"
+        );
+    }
+
+    #[test]
     fn gameplay_result_depends_on_updates_not_wall_clock_tick_numbers() {
         let mut first = NomatodApplication::new().unwrap();
         let mut second = NomatodApplication::new().unwrap();
