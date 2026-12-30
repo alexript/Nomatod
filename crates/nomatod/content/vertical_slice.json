@@ -6,7 +6,7 @@
     "summary": "level.vertical_slice.summary",
     "intel": ["level.vertical_slice.intel"]
   },
-  "music_id": "music.vertical_slice",
+  "music_id": "music.biome1",
   "bounds": {
     "min": {"x": 0.0, "y": 0.0},
     "max": {"x": 24.0, "y": 10.0}

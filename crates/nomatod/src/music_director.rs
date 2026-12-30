@@ -1,0 +1,153 @@
+use std::error::Error;
+use std::fmt;
+
+use syringa_p::audio::{Sequencer, SequencerError};
+
+use crate::campaign_music::{MusicCue, score};
+use crate::content::Id;
+
+#[derive(Debug)]
+pub enum MusicDirectorError {
+    InvalidLevel(u32),
+    Sequencer(SequencerError),
+}
+
+impl fmt::Display for MusicDirectorError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidLevel(level) => write!(formatter, "invalid music level {level}"),
+            Self::Sequencer(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl Error for MusicDirectorError {}
+
+impl From<SequencerError> for MusicDirectorError {
+    fn from(error: SequencerError) -> Self {
+        Self::Sequencer(error)
+    }
+}
+
+#[derive(Debug)]
+pub struct MusicDirector {
+    sequencer: Sequencer,
+    cue: MusicCue,
+    pending_cue: Option<MusicCue>,
+    music_id: Id,
+    applied_switches: u64,
+}
+
+impl MusicDirector {
+    pub fn new(cue: MusicCue, sample_rate: u32) -> Result<Self, MusicDirectorError> {
+        validate_cue(cue)?;
+        Ok(Self {
+            sequencer: Sequencer::new(score(cue), 8, sample_rate)?,
+            cue,
+            pending_cue: None,
+            music_id: music_id(cue),
+            applied_switches: 0,
+        })
+    }
+
+    pub fn set_cue(&mut self, cue: MusicCue) -> Result<(), MusicDirectorError> {
+        validate_cue(cue)?;
+        if cue == self.cue && self.pending_cue.is_none() {
+            return Ok(());
+        }
+        if self.pending_cue == Some(cue) {
+            return Ok(());
+        }
+        self.sequencer.switch_at_loop(score(cue))?;
+        self.pending_cue = Some(cue);
+        Ok(())
+    }
+
+    pub fn render(&mut self, output: &mut [f32]) {
+        self.sequencer.render(output);
+        if self.sequencer.switch_count() > self.applied_switches {
+            self.applied_switches = self.sequencer.switch_count();
+            if let Some(cue) = self.pending_cue.take() {
+                self.cue = cue;
+                self.music_id = music_id(cue);
+            }
+        }
+    }
+
+    pub fn cue(&self) -> MusicCue {
+        self.cue
+    }
+
+    pub fn pending_cue(&self) -> Option<MusicCue> {
+        self.pending_cue
+    }
+
+    pub fn music_id(&self) -> &Id {
+        &self.music_id
+    }
+
+    pub fn sample_for_tick(&self, tick: u32) -> u64 {
+        self.sequencer.sample_for_tick(tick)
+    }
+
+    pub fn switch_count(&self) -> u64 {
+        self.sequencer.switch_count()
+    }
+
+    pub fn loop_count(&self) -> u64 {
+        self.sequencer.loop_count()
+    }
+
+    pub fn last_marker(&self) -> Option<u16> {
+        self.sequencer.last_marker()
+    }
+}
+
+pub fn level_music_id(level: u32) -> Option<Id> {
+    if (1..=5).contains(&level) {
+        Some(Id(format!("music.biome{level}")))
+    } else {
+        None
+    }
+}
+
+fn music_id(cue: MusicCue) -> Id {
+    match cue {
+        MusicCue::Menu => Id("music.menu".to_owned()),
+        MusicCue::Level(level) => level_music_id(level).expect("validated music level"),
+        MusicCue::Boss => Id("music.boss_signal".to_owned()),
+        MusicCue::Evacuation => Id("music.evacuation_signal".to_owned()),
+    }
+}
+
+fn validate_cue(cue: MusicCue) -> Result<(), MusicDirectorError> {
+    match cue {
+        MusicCue::Level(level) if !(1..=5).contains(&level) => {
+            Err(MusicDirectorError::InvalidLevel(level))
+        }
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transitions_apply_once_at_loop_boundaries_without_redundant_switches() {
+        let mut director = MusicDirector::new(MusicCue::Menu, 48_000).unwrap();
+        director.set_cue(MusicCue::Level(2)).unwrap();
+        director.set_cue(MusicCue::Level(2)).unwrap();
+        assert_eq!(director.cue(), MusicCue::Menu);
+        assert_eq!(director.pending_cue(), Some(MusicCue::Level(2)));
+        let samples = director.sample_for_tick(32) as usize + 31;
+        director.render(&mut vec![0.0; samples]);
+        assert_eq!(director.cue(), MusicCue::Level(2));
+        assert_eq!(director.music_id().0, "music.biome2");
+        assert_eq!(director.switch_count(), 1);
+        assert!(director.loop_count() >= 1);
+        director.set_cue(MusicCue::Level(2)).unwrap();
+        assert_eq!(director.switch_count(), 1);
+        assert!(MusicDirector::new(MusicCue::Level(6), 48_000).is_err());
+    }
+}
