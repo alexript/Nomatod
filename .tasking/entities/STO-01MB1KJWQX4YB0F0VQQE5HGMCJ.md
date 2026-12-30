@@ -6,8 +6,8 @@ title: 09. FM-аудио и музыкальное оформление
 priority: 20
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2026-12-29T19:14:11.837197Z
-updated_at: 2026-12-29T19:14:11.837197Z
-completed_at: null
+updated_at: 2026-12-30T13:44:51.2824788Z
+completed_at: 2026-12-30T13:44:51.2824788Z
 reopened_at: null
 deleted_at: null
 ---
