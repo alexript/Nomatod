@@ -9,6 +9,7 @@ pub mod controls;
 pub mod enemy_actor;
 pub mod enemy_ai;
 pub mod enemy_visual;
+pub mod fighter;
 pub mod health;
 pub mod interaction_visual;
 pub mod interactions;
