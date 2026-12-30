@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать механики взаимодействия с геометрией биома 4
 priority: 30
 parent: TSK-01MB1KV808MQWYVY8FZQESSW0W
+result: 'Добавлены biome4_enemies.json и Biome4EnemyCatalog/Biome4Enemy. Rammer делает dash и shockwave по контакту со стеной, Climber прыгает и выпускает вертикальный снаряд, Catapult обновляет ArcShell с гравитацией и CollisionWorld::move_body до контакта/таймера, Skater использует drop_through и мины с задержкой. Каталог валидирует HP<=130/damage<=22 и attack family; добавлен validate_biome4_levels. Шесть unit-тестов проверяют wall rebound/shockwave, вертикальное попадание, баллистику по полу, drop-through/мину и общие damage rules. Проверки: fmt/clippy, cargo test --workspace (263 теста), --enemy-smoke. Коммит f23cb8b.'
 created_at: 2026-12-30T10:20:23.9878941Z
-updated_at: 2026-12-30T10:20:23.9878941Z
-completed_at: null
+updated_at: 2026-12-30T10:35:10.5598669Z
+completed_at: 2026-12-30T10:35:10.5598669Z
 reopened_at: null
 deleted_at: null
 ---
