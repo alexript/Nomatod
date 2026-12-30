@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать модель главного меню и паузы
 priority: 20
 parent: TSK-01MB1M17QC8NQVDA36HB2Z6DC0
+result: 'Добавлен MenuController на CampaignScreens/CampaignFlow/FixedClock: начало и продолжение, выбор кампании, выход, пауза/возобновление, повтор, возврат к выбору оператора и переходы в настройки с возвратом в исходное меню. В CampaignFlow разрешён Restart из Paused без смены attempt_operator; MenuEvent::RestartAttempt подключает полный сброс LevelSession. Часы остановлены во всех неигровых состояниях, operator lock сохраняется до возврата между уровнями. Добавлены 3 unit-теста для keyboard/gamepad, continue/start/settings/quit, паузы без тиков, retry и смены оператора после возврата. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (221 тест); cargo run -p nomatod -- --campaign-flow-smoke. Коммит 87b9814.'
 created_at: 2026-12-30T07:52:27.1881891Z
-updated_at: 2026-12-30T07:52:27.1881891Z
-completed_at: null
+updated_at: 2026-12-30T08:00:57.5854944Z
+completed_at: 2026-12-30T08:00:57.5854944Z
 reopened_at: null
 deleted_at: null
 ---
