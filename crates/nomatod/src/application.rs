@@ -756,6 +756,90 @@ mod tests {
     }
 
     #[test]
+    fn level4_runs_retries_and_evacuates_through_campaign_session() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        for level in 0..4 {
+            if level > 0 {
+                tap_key(&mut application, &mut input, &mut tick, Key::ArrowDown);
+            }
+            for _ in 0..3 {
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+            if level < 3 {
+                application
+                    .show_result(result_model(&application, ResultKind::Evacuation))
+                    .unwrap();
+                tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+            }
+        }
+        let room = application.gameplay.as_ref().unwrap().room();
+        assert_eq!(room.level().id.0, "level.biome4");
+        assert!(room.biome4().is_some());
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .session_mut()
+            .apply_contact_damage(
+                ContactDamage {
+                    amount: 1_000,
+                    knockback: PhysicsVec2::ZERO,
+                },
+                0.0,
+            );
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        let room = application.gameplay.as_ref().unwrap().room();
+        assert_eq!(room.level().id.0, "level.biome4");
+        assert_eq!(room.biome4().unwrap().ticks(), 1);
+        assert_eq!(
+            room.biome4()
+                .unwrap()
+                .boss()
+                .unwrap()
+                .actor()
+                .ai()
+                .health()
+                .current,
+            320
+        );
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .session_mut()
+            .movement
+            .character
+            .body = Aabb::new(PhysicsVec2::new(21.1, 1.0), PhysicsVec2::new(21.95, 2.9));
+        tap_key(&mut application, &mut input, &mut tick, Key::E);
+        assert_eq!(state(&application), CampaignState::Results);
+        assert_eq!(
+            application.menu.result().unwrap().model().kind,
+            ResultKind::Evacuation
+        );
+        assert!(
+            !application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .biome4()
+                .unwrap()
+                .boss()
+                .unwrap()
+                .defeated()
+        );
+    }
+
+    #[test]
     fn gameplay_result_depends_on_updates_not_wall_clock_tick_numbers() {
         let mut first = NomatodApplication::new().unwrap();
         let mut second = NomatodApplication::new().unwrap();
@@ -888,7 +972,7 @@ mod tests {
             }
             tap_key(&mut application, &mut input, &mut tick, Key::Enter);
             tap_key(&mut application, &mut input, &mut tick, Key::Enter);
-            if level < 3 {
+            if level < 4 {
                 tap_key(&mut application, &mut input, &mut tick, Key::Enter);
             } else {
                 application

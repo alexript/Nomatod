@@ -23,6 +23,7 @@ impl GameplaySession {
             "level.vertical_slice" => VerticalSliceRoom::load_level1_with_operator(operator)?,
             "level.biome2" => VerticalSliceRoom::load_level2_with_operator(operator)?,
             "level.biome3" => VerticalSliceRoom::load_level3_with_operator(operator)?,
+            "level.biome4" => VerticalSliceRoom::load_level4_with_operator(operator)?,
             _ => {
                 return Err(VerticalSliceError(format!(
                     "unsupported gameplay level `{}`",
