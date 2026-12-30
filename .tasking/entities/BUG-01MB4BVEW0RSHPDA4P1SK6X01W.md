@@ -5,9 +5,9 @@ kind: bug
 title: Исправить потоковое воспроизведение музыки
 priority: 50
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
-result: 'Исправлено воспроизведение музыки и backpressure: AudioOutput получил lock-free PCM-очередь и ClearPcm, который при переполнении отбрасывает устаревшие сэмплы на стороне audio callback и сохраняет текущий темп без очереди ошибок. Pause также очищает старый PCM перед resume. ApplicationAudio передаёт MusicDirector/SFX с учётом sample rate и громкости, mono дублируется в оба канала, музыка обновляется и в меню, и в gameplay. Добавлены проверки PCM/underrun, сброса устаревших данных, количества сэмплов и продвижения музыки в меню. Полные проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (236 Nomatod, 104 syringa-p, 4 doctest); --audio-smoke; --window-smoke. Длительная release-навигация по меню завершилась без Music streaming failed в консоли. Коммиты 12e80c3, c1a9347 и 19aa38d; release пересобран.'
+result: 'Исправлены потоковая музыка и UI SFX: MusicDirector выводится через PCM с учётом sample rate и stereo, обновляется и в меню, и в gameplay; ClearPcm отбрасывает устаревшие данные при backpressure. UI SFX переведены на SfxDirector::trigger_with_output/tick_with_output и завершаются по длительности вместо бесконечного sustain, поэтому фоновый гул устранён. Максимальная влажность delay/reverb/distortion ограничена 25% effect intensity для уменьшения дребезга. Добавлены тесты истечения UI-голосов, PCM, количества сэмплов и продвижения музыки в меню. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (237 Nomatod, 104 syringa-p, 4 doctest); --audio-smoke; --window-smoke. Release прошёл 30 циклов меню без EarlyExit и без ошибок stderr. Коммиты 12e80c3, c1a9347, 19aa38d и ab62871; release пересобран.'
 created_at: 2026-12-30T20:56:47.2328774Z
-updated_at: 2026-12-30T21:31:05.7858287Z
+updated_at: 2026-12-30T21:45:16.6052859Z
 completed_at: 2026-12-30T20:57:00.341894Z
 reopened_at: null
 deleted_at: null
