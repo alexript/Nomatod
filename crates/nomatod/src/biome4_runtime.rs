@@ -3,8 +3,11 @@ use syringa_p::physics::Vec2;
 
 use crate::biome4_enemies::{Biome4Enemy, Biome4EnemyCatalog, Biome4EnemyError, Biome4EnemyKind};
 use crate::biome4_visual::Biome4Visual;
-use crate::combat::{CombatTarget, CombatWorld, EntityId};
-use crate::content::Level;
+use crate::boss_forge_colossus::ForgeColossus;
+use crate::boss_forge_colossus_visual::ForgeColossusVisual;
+use crate::combat::{CombatTarget, CombatWorld, DamageTarget, EntityId, Team};
+use crate::content::{Id, InteractiveKind, Level};
+use crate::interactions::InteractionEvent;
 use crate::level_runtime::CompiledLevel;
 
 #[derive(Debug, Clone)]
@@ -16,12 +19,17 @@ struct ScheduledSpawn {
 
 #[derive(Debug, Clone)]
 pub struct Biome4Encounter {
+    level: Level,
     catalog: Biome4EnemyCatalog,
     compiled: CompiledLevel,
     combat: CombatWorld,
     pending: Vec<ScheduledSpawn>,
     enemies: Vec<Biome4Enemy>,
     visuals: Vec<Biome4Visual>,
+    boss: Option<ForgeColossus>,
+    boss_visual: ForgeColossusVisual,
+    boss_rewards: Vec<Id>,
+    evacuated: bool,
     ticks: u64,
     next_entity: u64,
 }
@@ -51,14 +59,39 @@ impl Biome4Encounter {
             });
         }
         pending.sort_by_key(|spawn| spawn.first_tick);
+        let boss_zone = level
+            .interactives
+            .iter()
+            .find_map(|interactive| match &interactive.kind {
+                InteractiveKind::BossZone { boss_id }
+                    if boss_id.0 == "enemy.boss_forge_colossus" =>
+                {
+                    Some(&interactive.zone.bounds)
+                }
+                _ => None,
+            });
+        let boss = boss_zone
+            .map(|zone| {
+                ForgeColossus::load_embedded(
+                    EntityId(100),
+                    Vec2::new((zone.min.x + zone.max.x) * 0.5, zone.min.y + 0.71),
+                )
+                .map_err(|error| Biome4EnemyError(error.to_string()))
+            })
+            .transpose()?;
         let combat = CombatWorld::new(compiled.platform.collision().clone());
         let mut encounter = Self {
+            level: level.clone(),
             catalog,
             compiled,
             combat,
             pending,
             enemies: Vec::new(),
             visuals: Vec::new(),
+            boss,
+            boss_visual: ForgeColossusVisual::default(),
+            boss_rewards: Vec::new(),
+            evacuated: false,
             ticks: 0,
             next_entity: 400,
         };
@@ -107,10 +140,78 @@ impl Biome4Encounter {
         Ok(())
     }
 
+    pub fn step_level(
+        &mut self,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+    ) -> Result<(), Biome4EnemyError> {
+        let events = self
+            .compiled
+            .interactions
+            .step(
+                &mut self.compiled.platform,
+                target.body,
+                target_alive,
+                false,
+            )
+            .to_vec();
+        for event in events {
+            match event {
+                InteractionEvent::BossEntered { boss_id, .. }
+                    if boss_id.0 == "enemy.boss_forge_colossus" =>
+                {
+                    if let Some(boss) = &mut self.boss {
+                        boss.engage();
+                    }
+                }
+                InteractionEvent::Evacuated(_) => self.evacuated = true,
+                _ => {}
+            }
+        }
+        if self.evacuated || !target_alive {
+            return Ok(());
+        }
+        if let Some(boss) = &self.boss {
+            if boss.active() && !boss.defeated() {
+                self.combat.insert_target(CombatTarget {
+                    damage: DamageTarget::new(boss.actor().ai().id(), Team::Enemy),
+                    body: boss.actor().body(),
+                });
+            }
+        }
+        self.step(target, target_alive, fixed_dt)?;
+        if let Some(boss) = &mut self.boss {
+            boss.step(
+                &self.compiled.platform,
+                &mut self.combat,
+                target,
+                target_alive,
+                fixed_dt,
+            );
+            if boss.defeated() {
+                self.combat.remove_target(boss.actor().ai().id());
+            }
+            if let Some(reward) = boss.take_reward() {
+                self.boss_rewards.push(reward);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn retry(&mut self) -> Result<(), Biome4EnemyError> {
+        *self = Self::from_level(&self.level, self.catalog.clone())?;
+        Ok(())
+    }
+
     pub fn draw(&mut self, scene: &mut Scene) {
         for (enemy, visual) in self.enemies.iter().zip(&mut self.visuals) {
             visual.step();
             visual.draw(scene, enemy);
+        }
+        if let Some(boss) = &self.boss {
+            self.boss_visual.step();
+            self.boss_visual.draw(scene, boss);
         }
     }
 
@@ -130,6 +231,22 @@ impl Biome4Encounter {
         self.enemies
             .iter_mut()
             .find(|enemy| enemy.actor().ai().id() == id)
+    }
+
+    pub fn boss(&self) -> Option<&ForgeColossus> {
+        self.boss.as_ref()
+    }
+
+    pub fn boss_mut(&mut self) -> Option<&mut ForgeColossus> {
+        self.boss.as_mut()
+    }
+
+    pub fn boss_rewards(&self) -> &[Id] {
+        &self.boss_rewards
+    }
+
+    pub fn evacuated(&self) -> bool {
+        self.evacuated
     }
 
     pub fn combat(&self) -> &CombatWorld {
@@ -161,5 +278,61 @@ impl Biome4Encounter {
             self.visuals.push(Biome4Visual::new(spawn.kind));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use syringa_p::physics::Aabb;
+
+    use crate::combat::{DamagePacket, DamageSource};
+    use crate::content::DamageType;
+
+    use super::*;
+
+    fn target(x: f32) -> CombatTarget {
+        CombatTarget {
+            damage: DamageTarget::new(EntityId(1), Team::Player),
+            body: Aabb::new(Vec2::new(x, 1.0), Vec2::new(x + 0.85, 2.9)),
+        }
+    }
+
+    #[test]
+    fn boss_branch_grants_reward_and_retry_restores_the_attempt() {
+        let level: Level =
+            serde_json::from_str(include_str!("../content/biome4_level.json")).unwrap();
+        let mut encounter =
+            Biome4Encounter::from_level(&level, Biome4EnemyCatalog::load_embedded().unwrap())
+                .unwrap();
+        encounter
+            .step_level(target(17.2), true, 1.0 / 60.0)
+            .unwrap();
+        assert!(encounter.boss().unwrap().active());
+        encounter
+            .boss_mut()
+            .unwrap()
+            .apply_damage(DamagePacket::new(
+                DamageSource {
+                    entity: EntityId(1),
+                    team: Team::Player,
+                },
+                DamageType::Arcane,
+                400.0,
+            ))
+            .unwrap();
+        encounter
+            .step_level(target(17.2), true, 1.0 / 60.0)
+            .unwrap();
+        assert_eq!(encounter.boss_rewards()[0].0, "artifact.adaptive_core");
+        encounter.retry().unwrap();
+        assert!(!encounter.boss().unwrap().active());
+        assert_eq!(encounter.boss().unwrap().actor().ai().health().current, 320);
+        assert!(encounter.boss_rewards().is_empty());
+        assert_eq!(encounter.combat().area_count(), 0);
+        encounter
+            .step_level(target(21.1), true, 1.0 / 60.0)
+            .unwrap();
+        assert!(encounter.evacuated());
+        assert!(!encounter.boss().unwrap().active());
     }
 }

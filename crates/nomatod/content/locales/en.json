@@ -232,6 +232,8 @@
     "enemy.l4_catapult.attack": "Ballistic shell",
     "enemy.l4_skater.name": "Drop Skater",
     "enemy.l4_skater.attack": "Drop mine",
+    "enemy.boss_forge_colossus.name": "Forge Colossus",
+    "enemy.boss_forge_colossus.attack": "Piston ram, rebound volley and crucible burst",
     "enemy.l5_aegis.name": "Final Aegis",
     "enemy.l5_aegis.attack": "Aegis ram",
     "enemy.l5_nullifier.name": "Phase Nullifier",

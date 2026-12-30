@@ -11,6 +11,7 @@ mod biome4_enemies_smoke;
 mod biome5_enemies_smoke;
 mod bombardier_smoke;
 mod boss2_smoke;
+mod boss4_smoke;
 mod camera_smoke;
 mod campaign_flow_smoke;
 mod campaign_screens_smoke;
@@ -93,6 +94,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--biome5-enemies-smoke" => biome5_enemies_smoke::run(),
         [flag] if flag == "--bombardier-smoke" => bombardier_smoke::run(),
         [flag] if flag == "--boss2-smoke" => boss2_smoke::run(),
+        [flag] if flag == "--boss4-smoke" => boss4_smoke::run(),
         [flag] if flag == "--fighter-smoke" => fighter_smoke::run(),
         [flag] if flag == "--roboticist-smoke" => roboticist_smoke::run(),
         [flag] if flag == "--generalist-smoke" => generalist_smoke::run(),
@@ -103,7 +105,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--vertical-slice-smoke" => vertical_slice_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --level1-smoke | --level2-smoke | --level3-smoke | --campaign-flow-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --biome1-enemies-smoke | --biome2-enemies-smoke | --biome3-enemies-smoke | --biome4-enemies-smoke | --biome5-enemies-smoke | --bombardier-smoke | --boss2-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --hud-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-effects-smoke | --audio-sfx-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --level1-smoke | --level2-smoke | --level3-smoke | --campaign-flow-smoke | --campaign-screens-smoke | --arsenal-smoke | --marksman-smoke | --menu-smoke | --mage-smoke | --biome1-enemies-smoke | --biome2-enemies-smoke | --biome3-enemies-smoke | --biome4-enemies-smoke | --biome5-enemies-smoke | --bombardier-smoke | --boss2-smoke | --boss4-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --hud-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
             );
             ExitCode::from(2)
         }

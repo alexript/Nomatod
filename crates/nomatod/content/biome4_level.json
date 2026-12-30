@@ -37,11 +37,11 @@
       "material": "solid"
     },
     {
-      "points": [{"x": 10.0, "y": 1.0}, {"x": 10.5, "y": 1.0}, {"x": 10.5, "y": 5.0}, {"x": 10.0, "y": 5.0}],
+      "points": [{"x": 10.0, "y": 1.0}, {"x": 10.5, "y": 1.0}, {"x": 10.5, "y": 2.3}, {"x": 10.0, "y": 2.3}],
       "material": "solid"
     },
     {
-      "points": [{"x": 12.0, "y": 3.8}, {"x": 15.0, "y": 3.8}, {"x": 15.0, "y": 4.0}, {"x": 12.0, "y": 4.0}],
+      "points": [{"x": 12.0, "y": 2.0}, {"x": 20.0, "y": 2.0}, {"x": 20.0, "y": 2.2}, {"x": 12.0, "y": 2.2}],
       "material": "one_way"
     },
     {
@@ -99,6 +99,11 @@
       "id": "checkpoint.mid",
       "zone": {"bounds": {"min": {"x": 14.0, "y": 1.0}, "max": {"x": 15.0, "y": 3.0}}},
       "kind": {"kind": "checkpoint", "spawn": {"x": 14.0, "y": 1.0}}
+    },
+    {
+      "id": "boss.forge_colossus",
+      "zone": {"bounds": {"min": {"x": 17.0, "y": 1.0}, "max": {"x": 19.0, "y": 2.0}}},
+      "kind": {"kind": "boss_zone", "boss_id": "enemy.boss_forge_colossus"}
     }
   ],
   "rewards": ["artifact.arc_welder"]
