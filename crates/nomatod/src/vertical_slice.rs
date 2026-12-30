@@ -1,6 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
+use syringa_p::input::{ButtonState, GamepadAxis, InputSnapshot};
 use syringa_p::physics::{Aabb, Vec2};
 
 use crate::combat::{
@@ -11,6 +12,7 @@ use crate::content::{
     ArtifactCatalog, ContentBundle, DamageType, GaitStyle, Id, Level, Localization,
     MovementProfile, Operator, OperatorRole, VectorAppearance,
 };
+use crate::controls::{Action, ControlSettings};
 use crate::enemy_actor::EnemyActor;
 use crate::enemy_ai::AiState;
 use crate::health::{ContactDamage, DamageOutcome, DeathCause, LevelSession, PlayerLife};
@@ -29,6 +31,33 @@ pub struct VerticalSliceInput {
     pub fire: bool,
     pub interact_pressed: bool,
     pub retry_pressed: bool,
+}
+
+impl VerticalSliceInput {
+    pub fn from_controls(settings: &ControlSettings, input: &InputSnapshot) -> Self {
+        let down = |action| settings.action_state(action, input).is_down();
+        let pressed = |action| settings.action_state(action, input) == ButtonState::JustPressed;
+        let right = if down(Action::Right) { 1.0 } else { 0.0 };
+        let left = if down(Action::Left) { 1.0 } else { 0.0 };
+        let digital = right - left;
+        let analog = input.any_axis(GamepadAxis::LeftX);
+        let move_x = if analog.abs() > 0.15 {
+            analog.clamp(-1.0, 1.0)
+        } else {
+            digital
+        };
+        Self {
+            movement: MovementInput {
+                move_x,
+                jump_pressed: pressed(Action::Jump),
+                jump_held: down(Action::Jump),
+                drop_pressed: pressed(Action::Down),
+            },
+            fire: down(Action::Fire),
+            interact_pressed: pressed(Action::Interact),
+            retry_pressed: pressed(Action::Restart),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

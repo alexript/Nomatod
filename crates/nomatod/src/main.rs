@@ -23,6 +23,7 @@ mod save_smoke;
 mod sequencer_smoke;
 mod ui_smoke;
 mod vector_smoke;
+mod vertical_slice_smoke;
 
 use std::cell::Cell;
 use std::process::ExitCode;
@@ -69,9 +70,10 @@ fn main() -> ExitCode {
         [flag] if flag == "--save-smoke" => save_smoke::run(),
         [flag] if flag == "--artifact-catalog-smoke" => artifact_catalog_smoke::run(),
         [flag] if flag == "--common-enemies-smoke" => common_enemies_smoke::run(),
+        [flag] if flag == "--vertical-slice-smoke" => vertical_slice_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
             );
             ExitCode::from(2)
         }
