@@ -20,6 +20,7 @@ pub mod biome5_visual;
 pub mod bombardier;
 pub mod bombardier_visual;
 pub mod boss_forge_colossus;
+pub mod boss_forge_colossus_visual;
 pub mod boss_relay_warden;
 pub mod boss_relay_warden_visual;
 pub mod campaign_flow;
