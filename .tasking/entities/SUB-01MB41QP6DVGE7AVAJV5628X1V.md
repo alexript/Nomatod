@@ -5,9 +5,10 @@ kind: subtask
 title: Создать gameplay-сессию первого уровня
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
+result: 'Добавлен production GameplaySession поверх VerticalSliceRoom и подключён к NomatodApplication после Briefing. Реальный InputSnapshot управляет движением, прыжком, огнём и взаимодействием; pause останавливает симуляцию, смерть/эвакуация создают ResultModel из комнаты, RestartAttempt перезапускает сессию. Инвентарь синхронизируется при старте, pause, retry и после шагов; исходная loadout сохраняется для retry. Дублирование operator profiles устранено через balance_operators. Добавлены тесты movement/jump/fire/pause/evacuation, реальной смерти/retry и независимости результата от wall-clock tick numbers; прежние UI-маршруты проходят. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (223 Nomatod, 103 syringa-p, 4 doctest); --vertical-slice-smoke; --level1-smoke; --window-smoke. Коммит bac4f54.'
 created_at: 2026-12-30T17:59:57.901475Z
-updated_at: 2026-12-30T17:59:57.901475Z
-completed_at: null
+updated_at: 2026-12-30T18:13:10.7490224Z
+completed_at: 2026-12-30T18:13:10.7490224Z
 reopened_at: null
 deleted_at: null
 ---
