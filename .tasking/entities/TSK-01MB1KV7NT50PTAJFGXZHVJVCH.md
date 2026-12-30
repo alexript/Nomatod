@@ -8,8 +8,9 @@ parent: STO-01MB1KJW99M4BN5A4440KBDW3D
 depends_on:
     - TSK-01MB1KNECBR8KAZD4EY85B1S6P
     - TSK-01MB1KV6C9P48JWCBHPP4131X1
+result: 'Четыре уникальных врага уровня 3 реализованы через три подзадачи. Bulwark/Prism частично снижают разные специализации без неуязвимости, Orbit движется перпендикулярно и выпускает 4 области, Spiker создаёт последовательные линейные угрозы. Векторные силуэты и телеграфы различимы. Data-driven спавны эксклюзивны уровню 3 и согласованы с артефактами 1–3. --biome3-enemies-smoke проверяет механики, кампанию, бюджеты и vector scenes; biome2, level-loader, enemy и vector smoke зелёные. fmt/clippy и 257 workspace-тестов пройдены. Коммиты: 4684b5c, 8812ede, 2febd3b.'
 created_at: 2026-12-29T19:18:45.178984Z
-updated_at: 2026-12-30T10:18:36.0456911Z
+updated_at: 2026-12-30T10:18:47.5622102Z
 completed_at: 2026-12-30T10:18:36.0456911Z
 reopened_at: null
 deleted_at: null
