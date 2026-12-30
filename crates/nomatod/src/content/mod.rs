@@ -1,3 +1,4 @@
+mod artifact_catalog;
 mod common;
 mod enemies;
 mod equipment;
@@ -9,6 +10,7 @@ mod operators;
 mod resources;
 mod validation;
 
+pub use artifact_catalog::*;
 pub use common::*;
 pub use enemies::*;
 pub use equipment::*;

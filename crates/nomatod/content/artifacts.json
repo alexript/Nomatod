@@ -1,0 +1,957 @@
+{
+  "schema_version": 1,
+  "weapons": [
+    {
+      "id": "weapon.precision_rifle",
+      "name": "artifact.arden_rifle.name",
+      "description": "artifact.arden_rifle.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "kinetic"
+      },
+      "fire_mode": "semi_automatic",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.rune_staff",
+      "name": "artifact.mira_staff.name",
+      "description": "artifact.mira_staff.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "arcane"
+      },
+      "fire_mode": "charge",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.grenade_mortar",
+      "name": "artifact.tessa_mortar.name",
+      "description": "artifact.tessa_mortar.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "explosive"
+      },
+      "fire_mode": "burst",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.impact_gauntlets",
+      "name": "artifact.jae_gauntlets.name",
+      "description": "artifact.jae_gauntlets.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "kinetic"
+      },
+      "fire_mode": "automatic",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.drone_hive",
+      "name": "artifact.ivo_hive.name",
+      "description": "artifact.ivo_hive.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "electric"
+      },
+      "fire_mode": "burst",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.service_carbine",
+      "name": "artifact.rin_carbine.name",
+      "description": "artifact.rin_carbine.description",
+      "damage": {
+        "amount": 18.0,
+        "kind": "energy"
+      },
+      "fire_mode": "automatic",
+      "cooldown_ticks": 10,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 20.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.needle_carbine",
+      "name": "artifact.needle_carbine.name",
+      "description": "artifact.needle_carbine.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "kinetic"
+      },
+      "fire_mode": "charge",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.arc_prism",
+      "name": "artifact.arc_prism.name",
+      "description": "artifact.arc_prism.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "arcane"
+      },
+      "fire_mode": "burst",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.cluster_launcher",
+      "name": "artifact.cluster_launcher.name",
+      "description": "artifact.cluster_launcher.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "explosive"
+      },
+      "fire_mode": "automatic",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.chain_blade",
+      "name": "artifact.chain_blade.name",
+      "description": "artifact.chain_blade.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "kinetic"
+      },
+      "fire_mode": "burst",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.arc_welder",
+      "name": "artifact.arc_welder.name",
+      "description": "artifact.arc_welder.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "electric"
+      },
+      "fire_mode": "automatic",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.multi_tool",
+      "name": "artifact.multi_tool.name",
+      "description": "artifact.multi_tool.description",
+      "damage": {
+        "amount": 22.0,
+        "kind": "energy"
+      },
+      "fire_mode": "semi_automatic",
+      "cooldown_ticks": 12,
+      "energy_per_shot": 2.0,
+      "projectile": {
+        "speed": 22.0,
+        "radius": 0.1,
+        "lifetime_ticks": 90,
+        "piercing": 0,
+        "appearance": {
+          "shapes": [
+            {
+              "kind": "circle",
+              "center": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "radius": 0.1,
+              "style": {
+                "fill": [
+                  0.84,
+                  0.89,
+                  0.91,
+                  1.0
+                ],
+                "stroke": null,
+                "stroke_width": 0.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "artifact.arden_rifle",
+      "name": "artifact.arden_rifle.name",
+      "description": "artifact.arden_rifle.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.precision_rifle"
+      }
+    },
+    {
+      "id": "artifact.mira_staff",
+      "name": "artifact.mira_staff.name",
+      "description": "artifact.mira_staff.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.rune_staff"
+      }
+    },
+    {
+      "id": "artifact.tessa_mortar",
+      "name": "artifact.tessa_mortar.name",
+      "description": "artifact.tessa_mortar.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.grenade_mortar"
+      }
+    },
+    {
+      "id": "artifact.jae_gauntlets",
+      "name": "artifact.jae_gauntlets.name",
+      "description": "artifact.jae_gauntlets.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.impact_gauntlets"
+      }
+    },
+    {
+      "id": "artifact.ivo_hive",
+      "name": "artifact.ivo_hive.name",
+      "description": "artifact.ivo_hive.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.drone_hive"
+      }
+    },
+    {
+      "id": "artifact.rin_carbine",
+      "name": "artifact.rin_carbine.name",
+      "description": "artifact.rin_carbine.description",
+      "quality": 1,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.service_carbine"
+      }
+    },
+    {
+      "id": "artifact.needle_carbine",
+      "name": "artifact.needle_carbine.name",
+      "description": "artifact.needle_carbine.description",
+      "quality": 2,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.needle_carbine"
+      }
+    },
+    {
+      "id": "artifact.arc_prism",
+      "name": "artifact.arc_prism.name",
+      "description": "artifact.arc_prism.description",
+      "quality": 2,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.arc_prism"
+      }
+    },
+    {
+      "id": "artifact.cluster_launcher",
+      "name": "artifact.cluster_launcher.name",
+      "description": "artifact.cluster_launcher.description",
+      "quality": 3,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.cluster_launcher"
+      }
+    },
+    {
+      "id": "artifact.chain_blade",
+      "name": "artifact.chain_blade.name",
+      "description": "artifact.chain_blade.description",
+      "quality": 3,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.chain_blade"
+      }
+    },
+    {
+      "id": "artifact.arc_welder",
+      "name": "artifact.arc_welder.name",
+      "description": "artifact.arc_welder.description",
+      "quality": 4,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.arc_welder"
+      }
+    },
+    {
+      "id": "artifact.multi_tool",
+      "name": "artifact.multi_tool.name",
+      "description": "artifact.multi_tool.description",
+      "quality": 4,
+      "effect": {
+        "kind": "weapon",
+        "weapon_id": "weapon.multi_tool"
+      }
+    },
+    {
+      "id": "artifact.stabilizer",
+      "name": "artifact.stabilizer.name",
+      "description": "artifact.stabilizer.description",
+      "quality": 2,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "damage",
+            "operation": "multiply",
+            "value": 1.15
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.charge_lens",
+      "name": "artifact.charge_lens.name",
+      "description": "artifact.charge_lens.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "maximum_energy",
+            "operation": "add",
+            "value": 25.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.echo_coil",
+      "name": "artifact.echo_coil.name",
+      "description": "artifact.echo_coil.description",
+      "quality": 2,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "energy_recovery",
+            "operation": "multiply",
+            "value": 1.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.mana_conduit",
+      "name": "artifact.mana_conduit.name",
+      "description": "artifact.mana_conduit.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "maximum_energy",
+            "operation": "add",
+            "value": 30.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.shaped_charge",
+      "name": "artifact.shaped_charge.name",
+      "description": "artifact.shaped_charge.description",
+      "quality": 3,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "damage",
+            "operation": "multiply",
+            "value": 1.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.blast_boots",
+      "name": "artifact.blast_boots.name",
+      "description": "artifact.blast_boots.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "jump_speed",
+            "operation": "multiply",
+            "value": 1.15
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.kinetic_weave",
+      "name": "artifact.kinetic_weave.name",
+      "description": "artifact.kinetic_weave.description",
+      "quality": 3,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "maximum_health",
+            "operation": "add",
+            "value": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.counter_servo",
+      "name": "artifact.counter_servo.name",
+      "description": "artifact.counter_servo.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "damage_resistance",
+            "operation": "add",
+            "value": 0.12
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.drone_bay",
+      "name": "artifact.drone_bay.name",
+      "description": "artifact.drone_bay.description",
+      "quality": 4,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "energy_recovery",
+            "operation": "multiply",
+            "value": 1.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.capacitor_mesh",
+      "name": "artifact.capacitor_mesh.name",
+      "description": "artifact.capacitor_mesh.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "maximum_energy",
+            "operation": "add",
+            "value": 30.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.adaptive_core",
+      "name": "artifact.adaptive_core.name",
+      "description": "artifact.adaptive_core.description",
+      "quality": 4,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "damage",
+            "operation": "multiply",
+            "value": 1.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "artifact.field_kit",
+      "name": "artifact.field_kit.name",
+      "description": "artifact.field_kit.description",
+      "quality": 5,
+      "effect": {
+        "kind": "upgrade",
+        "modifiers": [
+          {
+            "stat": "maximum_health",
+            "operation": "add",
+            "value": 25.0
+          }
+        ]
+      }
+    }
+  ],
+  "compatibility": [
+    {
+      "operator_id": "operator.arden",
+      "artifact_id": "artifact.arden_rifle",
+      "efficiency": 1.2
+    },
+    {
+      "operator_id": "operator.arden",
+      "artifact_id": "artifact.needle_carbine",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.arden",
+      "artifact_id": "artifact.stabilizer",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.arden",
+      "artifact_id": "artifact.charge_lens",
+      "efficiency": 0.85
+    },
+    {
+      "operator_id": "operator.mira",
+      "artifact_id": "artifact.mira_staff",
+      "efficiency": 1.2
+    },
+    {
+      "operator_id": "operator.mira",
+      "artifact_id": "artifact.arc_prism",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.mira",
+      "artifact_id": "artifact.echo_coil",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.mira",
+      "artifact_id": "artifact.mana_conduit",
+      "efficiency": 0.85
+    },
+    {
+      "operator_id": "operator.tessa",
+      "artifact_id": "artifact.tessa_mortar",
+      "efficiency": 1.2
+    },
+    {
+      "operator_id": "operator.tessa",
+      "artifact_id": "artifact.cluster_launcher",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.tessa",
+      "artifact_id": "artifact.shaped_charge",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.tessa",
+      "artifact_id": "artifact.blast_boots",
+      "efficiency": 0.85
+    },
+    {
+      "operator_id": "operator.jae",
+      "artifact_id": "artifact.jae_gauntlets",
+      "efficiency": 1.2
+    },
+    {
+      "operator_id": "operator.jae",
+      "artifact_id": "artifact.chain_blade",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.jae",
+      "artifact_id": "artifact.kinetic_weave",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.jae",
+      "artifact_id": "artifact.counter_servo",
+      "efficiency": 0.85
+    },
+    {
+      "operator_id": "operator.ivo",
+      "artifact_id": "artifact.ivo_hive",
+      "efficiency": 1.2
+    },
+    {
+      "operator_id": "operator.ivo",
+      "artifact_id": "artifact.arc_welder",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.ivo",
+      "artifact_id": "artifact.drone_bay",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.ivo",
+      "artifact_id": "artifact.capacitor_mesh",
+      "efficiency": 0.85
+    },
+    {
+      "operator_id": "operator.rin",
+      "artifact_id": "artifact.rin_carbine",
+      "efficiency": 1.1
+    },
+    {
+      "operator_id": "operator.rin",
+      "artifact_id": "artifact.multi_tool",
+      "efficiency": 1.0
+    },
+    {
+      "operator_id": "operator.rin",
+      "artifact_id": "artifact.adaptive_core",
+      "efficiency": 0.9
+    },
+    {
+      "operator_id": "operator.rin",
+      "artifact_id": "artifact.field_kit",
+      "efficiency": 0.85
+    }
+  ],
+  "level_rewards": {
+    "1": [
+      "artifact.arden_rifle",
+      "artifact.mira_staff",
+      "artifact.tessa_mortar",
+      "artifact.jae_gauntlets",
+      "artifact.ivo_hive",
+      "artifact.rin_carbine"
+    ],
+    "2": [
+      "artifact.needle_carbine",
+      "artifact.arc_prism",
+      "artifact.stabilizer",
+      "artifact.echo_coil"
+    ],
+    "3": [
+      "artifact.cluster_launcher",
+      "artifact.chain_blade",
+      "artifact.shaped_charge",
+      "artifact.kinetic_weave"
+    ],
+    "4": [
+      "artifact.arc_welder",
+      "artifact.multi_tool",
+      "artifact.drone_bay",
+      "artifact.adaptive_core"
+    ],
+    "5": [
+      "artifact.charge_lens",
+      "artifact.mana_conduit",
+      "artifact.blast_boots",
+      "artifact.counter_servo",
+      "artifact.capacitor_mesh",
+      "artifact.field_kit"
+    ]
+  }
+}
