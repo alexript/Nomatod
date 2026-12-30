@@ -3,7 +3,8 @@ use std::error::Error;
 use std::fmt;
 
 use crate::artifacts::{
-    ArtifactError, ArtifactRegistry, ArtifactSlot, CompatibilityFeedback, Loadout, OperatorStats,
+    ArtifactDefinition, ArtifactError, ArtifactEvaluation, ArtifactRegistry, ArtifactSlot,
+    CompatibilityFeedback, Loadout, OperatorStats,
 };
 use crate::combat::{
     DamagePacket, DamageSource, ShotCommand, WeaponConfig, WeaponInput, WeaponRuntime,
@@ -251,6 +252,25 @@ impl BrigadeInventory {
             });
         }
         Ok(shots)
+    }
+
+    pub fn artifact_definition(
+        &self,
+        artifact_id: &Id,
+    ) -> Result<ArtifactDefinition, InventoryError> {
+        Ok(self.registry.definition(artifact_id)?.clone())
+    }
+
+    pub fn evaluate_artifact(
+        &self,
+        operator_id: &Id,
+        artifact_id: &Id,
+    ) -> Result<ArtifactEvaluation, InventoryError> {
+        Ok(self.registry.evaluate(operator_id, artifact_id)?)
+    }
+
+    pub fn stats_for(&self, operator_id: &Id) -> Result<OperatorStats, InventoryError> {
+        Ok(self.registry.operator_stats(self.loadout(operator_id)?)?)
     }
 
     pub fn ui_model(&self, operator_id: &Id) -> Result<InventoryUiModel, InventoryError> {

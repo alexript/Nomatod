@@ -1,3 +1,4 @@
+pub mod arsenal;
 pub mod artifacts;
 pub mod audio_sfx;
 pub mod bombardier;
