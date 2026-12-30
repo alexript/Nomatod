@@ -17,6 +17,7 @@ struct ScheduledSpawn {
 
 #[derive(Debug, Clone)]
 pub struct Biome3Encounter {
+    level: Level,
     catalog: Biome3EnemyCatalog,
     compiled: CompiledLevel,
     combat: CombatWorld,
@@ -56,6 +57,7 @@ impl Biome3Encounter {
         pending.sort_by_key(|spawn| spawn.first_tick);
         let combat = CombatWorld::new(compiled.platform.collision().clone());
         let mut encounter = Self {
+            level: level.clone(),
             catalog,
             compiled,
             combat,
@@ -118,6 +120,19 @@ impl Biome3Encounter {
         target_alive: bool,
         fixed_dt: f32,
     ) -> Result<(), Biome3EnemyError> {
+        let mut combat = self.combat.clone();
+        let result = self.step_level_with_combat(&mut combat, target, target_alive, fixed_dt);
+        self.combat = combat;
+        result
+    }
+
+    pub fn step_level_with_combat(
+        &mut self,
+        combat: &mut CombatWorld,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+    ) -> Result<(), Biome3EnemyError> {
         let events = self
             .compiled
             .interactions
@@ -140,7 +155,12 @@ impl Biome3Encounter {
         if self.evacuated || !target_alive {
             return Ok(());
         }
-        self.step(target, target_alive, fixed_dt)
+        self.step_with_combat(combat, target, target_alive, fixed_dt)
+    }
+
+    pub fn retry(&mut self) -> Result<(), Biome3EnemyError> {
+        *self = Self::from_level(&self.level, self.catalog.clone())?;
+        Ok(())
     }
 
     pub fn draw(&mut self, scene: &mut Scene) {
