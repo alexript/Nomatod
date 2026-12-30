@@ -5,9 +5,10 @@ kind: subtask
 title: Создать модели level/operator select и briefing
 priority: 20
 parent: TSK-01MB1M16SXR8HJ0K00YY14X24G
+result: 'Добавлен `CampaignScreens`: LevelSelect на `MenuList` с прокруткой и disabled locked levels, шесть `OperatorCard` из реальных `Operator`/`BrigadeInventory` с profile HP, возрастом, описанием, цитатой, ролью, специализацией, run/jump и текущим loadout. `CampaignFlow` получил точный `select_operator(index)` и selected index; keyboard/gamepad действия синхронизируют меню и flow. Operator Confirm ведёт в Briefing, отдельный Confirm запускает Playing. `BriefingModel` типизирован только для title/summary/intel + два unknown, поэтому не раскрывает geometry/spawns. Тесты проверяют 32 уровня и scroll, unlocks, шесть профилей/возрасты/HP и redacted briefing. Пройдены fmt, Clippy `-D warnings`, 216 тестов. Коммит: `d819805 feat: add campaign selection screen models`.'
 created_at: 2026-12-30T02:13:42.4995902Z
-updated_at: 2026-12-30T02:13:42.4995902Z
-completed_at: null
+updated_at: 2026-12-30T02:18:39.4603179Z
+completed_at: 2026-12-30T02:18:39.4603179Z
 reopened_at: null
 deleted_at: null
 ---
