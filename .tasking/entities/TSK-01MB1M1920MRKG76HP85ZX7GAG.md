@@ -13,9 +13,10 @@ depends_on:
     - TSK-01MB1KY7M9MP6A16GPFZGSMWPQ
     - TSK-01MB1KY830TYBAGBRZ8PKS2WK8
     - TSK-01MB1KY8EASSFEEEH2P0BEEFMT
+result: 'Построена и автоматически проверяется матрица баланса для пяти уровней и шести операторов. Mandatory threat растёт 274.4 → 380.5 → 584.2 → 637.0 → 869.0, необязательные боссы усиливаются 396.0 → 768.0. Для каждого оператора проверяются совместимые варианты, рост DPS итогового оружия минимум на 10% с учётом реального burst_count=3 и отсутствие доминирующей универсальной сборки: финальные шесть weapon ID различны, у каждого 4 совместимых варианта. По результатам проверки настроены Needle Carbine (automatic/9), Cluster Launcher (burst/11), Arc Welder (burst/12). --campaign-balance-smoke прошёл 24 маршрута операторов уровней 2–5 (4067 ticks), --level1-smoke подтвердил всех шести на уровне 1; inventory/artifact smoke также пройдены. Общие проверки: fmt, clippy -D warnings, cargo test --workspace (297 тестов). Коммит 2b6e709.'
 created_at: 2026-12-29T19:22:03.2003609Z
-updated_at: 2026-12-29T19:26:46.6088528Z
-completed_at: null
+updated_at: 2026-12-30T12:50:06.1824577Z
+completed_at: 2026-12-30T12:50:06.1824577Z
 reopened_at: null
 deleted_at: null
 ---
