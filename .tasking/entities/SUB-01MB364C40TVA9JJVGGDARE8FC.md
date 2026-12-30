@@ -5,9 +5,10 @@ kind: subtask
 title: Реализовать пространственные механики биома 3
 priority: 30
 parent: TSK-01MB1KV7NT50PTAJFGXZHVJVCH
+result: 'Добавлены biome3_enemies.json и Biome3EnemyCatalog/Biome3Enemy. Bulwark снижает Kinetic до 35%, Prism Electric/Energy до 40%, остальные специализации наносят полный урон без неуязвимости. Orbit движется перпендикулярно цели и создаёт 4 радиальные области, Spiker выпускает 4 линейные области с интервалом 6 tick. Каталог валидирует HP<=110/damage<=20, movement и attack family; добавлен validate_biome3_levels. Четыре unit-теста проверяют митигaцию, орбиту, залп и последовательные области. Проверки: fmt/clippy, cargo test --workspace (254 теста), --enemy-smoke. Коммит 4684b5c.'
 created_at: 2026-12-30T09:57:33.4401858Z
-updated_at: 2026-12-30T09:57:33.4401858Z
-completed_at: null
+updated_at: 2026-12-30T10:08:59.5478871Z
+completed_at: 2026-12-30T10:08:59.5478871Z
 reopened_at: null
 deleted_at: null
 ---
