@@ -310,10 +310,29 @@ impl Validator {
                 "music score",
             );
             self.rect(&level.bounds, &format!("{path}.bounds"));
+            self.vec2(&level.player_spawn, &format!("{path}.player_spawn"));
+            if !point_in_rect(level.player_spawn, level.bounds) {
+                self.error(
+                    format!("{path}.player_spawn"),
+                    "player entrance must be inside level bounds",
+                );
+            }
+            for (layer_index, layer) in level.visual_layers.iter().enumerate() {
+                self.appearance(
+                    &layer.appearance,
+                    &format!("{path}.visual_layers[{layer_index}].appearance"),
+                );
+            }
             self.rect(
                 &level.extraction.bounds,
                 &format!("{path}.extraction.bounds"),
             );
+            if !rect_in_rect(level.extraction.bounds, level.bounds) {
+                self.error(
+                    format!("{path}.extraction.bounds"),
+                    "extraction must be inside level bounds",
+                );
+            }
             let mut interactive_ids = BTreeMap::new();
             let mut trigger_targets = Vec::new();
             for (interactive_index, interactive) in level.interactives.iter().enumerate() {
@@ -399,6 +418,12 @@ impl Validator {
                     "enemy",
                 );
                 self.vec2(&spawn.position, &format!("{spawn_path}.position"));
+                if !point_in_rect(spawn.position, level.bounds) {
+                    self.error(
+                        format!("{spawn_path}.position"),
+                        "spawn must be inside level bounds",
+                    );
+                }
                 if spawn.count == 0 {
                     self.error(format!("{spawn_path}.count"), "expected a positive value");
                 }
@@ -874,4 +899,12 @@ impl Validator {
             message: message.into(),
         });
     }
+}
+
+fn point_in_rect(point: Vec2, rect: Rect) -> bool {
+    point.x >= rect.min.x && point.x <= rect.max.x && point.y >= rect.min.y && point.y <= rect.max.y
+}
+
+fn rect_in_rect(inner: Rect, outer: Rect) -> bool {
+    point_in_rect(inner.min, outer) && point_in_rect(inner.max, outer)
 }

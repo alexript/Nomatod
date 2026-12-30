@@ -312,6 +312,8 @@ mod tests {
                 min: Vec2 { x: 0.0, y: 0.0 },
                 max: Vec2 { x: 20.0, y: 10.0 },
             },
+            player_spawn: Vec2 { x: 0.0, y: 0.0 },
+            visual_layers: Vec::new(),
             geometry: Vec::new(),
             spawns: Vec::new(),
             extraction: zone(18.0),

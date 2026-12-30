@@ -469,6 +469,8 @@ mod tests {
                     min: Vec2 { x: 0.0, y: 0.0 },
                     max: Vec2 { x: 10.0, y: 10.0 },
                 },
+                player_spawn: Vec2 { x: 0.0, y: 0.0 },
+                visual_layers: Vec::new(),
                 geometry: Vec::new(),
                 spawns: vec![EnemySpawn {
                     enemy_id: Id("enemy.test".to_owned()),

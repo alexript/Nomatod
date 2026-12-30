@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Id, Rect, TextKey, Vec2};
+use super::{Id, Rect, TextKey, Vec2, VectorAppearance};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,6 +11,10 @@ pub struct Level {
     pub briefing: Briefing,
     pub music_id: Id,
     pub bounds: Rect,
+    #[serde(default = "default_player_spawn")]
+    pub player_spawn: Vec2,
+    #[serde(default)]
+    pub visual_layers: Vec<LevelVisualLayer>,
     pub geometry: Vec<CollisionPolygon>,
     pub spawns: Vec<EnemySpawn>,
     pub extraction: TriggerZone,
@@ -24,6 +28,25 @@ pub struct Level {
 pub struct Briefing {
     pub summary: TextKey,
     pub intel: Vec<TextKey>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelVisualLayer {
+    pub layer: VisualLayer,
+    pub appearance: VectorAppearance,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VisualLayer {
+    Background,
+    World,
+    Vfx,
+}
+
+fn default_player_spawn() -> Vec2 {
+    Vec2 { x: 0.0, y: 0.0 }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

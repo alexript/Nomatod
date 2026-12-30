@@ -10,6 +10,7 @@ pub mod health;
 pub mod interaction_visual;
 pub mod interactions;
 pub mod inventory;
+pub mod level_runtime;
 pub mod localization;
 pub mod movement;
 pub mod ui_navigation;

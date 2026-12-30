@@ -226,6 +226,8 @@ fn test_level() -> Level {
             min: Vec2 { x: -2.0, y: -1.0 },
             max: Vec2 { x: 12.0, y: 10.0 },
         },
+        player_spawn: Vec2 { x: 0.0, y: 0.0 },
+        visual_layers: Vec::new(),
         geometry: Vec::new(),
         spawns: Vec::new(),
         extraction: zone(8.0),
