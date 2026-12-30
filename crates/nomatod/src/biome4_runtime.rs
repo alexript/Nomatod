@@ -29,6 +29,7 @@ pub struct Biome4Encounter {
     boss: Option<ForgeColossus>,
     boss_visual: ForgeColossusVisual,
     boss_rewards: Vec<Id>,
+    collected_artifacts: Vec<Id>,
     evacuated: bool,
     ticks: u64,
     next_entity: u64,
@@ -91,6 +92,7 @@ impl Biome4Encounter {
             boss,
             boss_visual: ForgeColossusVisual::default(),
             boss_rewards: Vec::new(),
+            collected_artifacts: Vec::new(),
             evacuated: false,
             ticks: 0,
             next_entity: 400,
@@ -164,6 +166,9 @@ impl Biome4Encounter {
                     if let Some(boss) = &mut self.boss {
                         boss.engage();
                     }
+                }
+                InteractionEvent::PickedUp { artifact_id, .. } => {
+                    self.collected_artifacts.push(artifact_id);
                 }
                 InteractionEvent::Evacuated(_) => self.evacuated = true,
                 _ => {}
@@ -243,6 +248,10 @@ impl Biome4Encounter {
 
     pub fn boss_rewards(&self) -> &[Id] {
         &self.boss_rewards
+    }
+
+    pub fn collected_artifacts(&self) -> &[Id] {
+        &self.collected_artifacts
     }
 
     pub fn evacuated(&self) -> bool {

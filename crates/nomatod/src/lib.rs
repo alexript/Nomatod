@@ -48,6 +48,7 @@ pub mod level1_runtime;
 pub mod level1_visual;
 pub mod level2_runtime;
 pub mod level3_runtime;
+pub mod level4_runtime;
 pub mod level_runtime;
 pub mod localization;
 pub mod mage;
