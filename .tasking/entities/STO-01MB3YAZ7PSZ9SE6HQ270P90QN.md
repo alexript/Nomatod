@@ -6,8 +6,8 @@ title: 13. Интерактивное приложение Nomatod
 priority: 40
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2026-12-30T17:00:35.4467053Z
-updated_at: 2026-12-30T17:00:35.4467053Z
-completed_at: null
+updated_at: 2026-12-30T20:35:12.8522321Z
+completed_at: 2026-12-30T20:35:12.8522321Z
 reopened_at: null
 deleted_at: null
 ---

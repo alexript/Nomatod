@@ -6,8 +6,8 @@ title: Подключить интерактивный режим на run_game
 priority: 40
 parent: STO-01MB3YAZ7PSZ9SE6HQ270P90QN
 created_at: 2026-12-30T17:00:46.4085269Z
-updated_at: 2026-12-30T17:00:46.4085269Z
-completed_at: null
+updated_at: 2026-12-30T20:35:12.8522321Z
+completed_at: 2026-12-30T20:35:12.8522321Z
 reopened_at: null
 deleted_at: null
 ---
