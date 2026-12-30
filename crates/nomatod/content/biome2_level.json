@@ -37,7 +37,11 @@
       "material": "solid"
     },
     {
-      "points": [{"x": 12.0, "y": 3.8}, {"x": 15.0, "y": 3.8}, {"x": 15.0, "y": 4.0}, {"x": 12.0, "y": 4.0}],
+      "points": [{"x": 12.0, "y": 3.0}, {"x": 15.0, "y": 3.0}, {"x": 15.0, "y": 3.2}, {"x": 12.0, "y": 3.2}],
+      "material": "one_way"
+    },
+    {
+      "points": [{"x": 15.0, "y": 3.0}, {"x": 20.0, "y": 3.0}, {"x": 20.0, "y": 3.2}, {"x": 15.0, "y": 3.2}],
       "material": "one_way"
     },
     {
@@ -95,6 +99,11 @@
       "id": "checkpoint.mid",
       "zone": {"bounds": {"min": {"x": 14.0, "y": 1.0}, "max": {"x": 15.0, "y": 3.0}}},
       "kind": {"kind": "checkpoint", "spawn": {"x": 14.0, "y": 1.0}}
+    },
+    {
+      "id": "boss.relay_warden",
+      "zone": {"bounds": {"min": {"x": 17.0, "y": 1.0}, "max": {"x": 19.0, "y": 3.0}}},
+      "kind": {"kind": "boss_zone", "boss_id": "enemy.boss_relay_warden"}
     }
   ],
   "rewards": ["artifact.stabilizer"]

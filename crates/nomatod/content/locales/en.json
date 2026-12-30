@@ -214,6 +214,8 @@
     "enemy.l2_drifter.attack": "Phase bolt",
     "enemy.l2_minelayer.name": "Mine Layer",
     "enemy.l2_minelayer.attack": "Delayed charge",
+    "enemy.boss_relay_warden.name": "Relay Warden",
+    "enemy.boss_relay_warden.attack": "Relay dash and radial discharge",
     "enemy.l3_bulwark.name": "Kinetic Bulwark",
     "enemy.l3_bulwark.attack": "Shield ram",
     "enemy.l3_prism.name": "Prism Sentinel",
