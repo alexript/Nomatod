@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
     - SUB-01MB42MPHMPMRJCEXCBHWG835Z
+result: Механики разделены на общую смену оружия/улучшений и шесть уникальных operator special systems.
 created_at: 2026-12-30T18:13:58.9452265Z
-updated_at: 2026-12-30T18:16:02.8275454Z
-completed_at: null
+updated_at: 2026-12-30T18:48:07.2327573Z
+completed_at: 2026-12-30T18:48:07.2327573Z
 reopened_at: null
 deleted_at: null
 ---
