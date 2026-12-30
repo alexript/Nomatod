@@ -240,6 +240,19 @@ impl VerticalSliceRoom {
         &self.inventory
     }
 
+    pub fn sync_inventory(&mut self, inventory: BrigadeInventory) {
+        self.inventory = inventory;
+        let maximum = self.inventory.active_stats().maximum_health.round() as u32;
+        let previous = self.session.health.maximum;
+        self.session.health.maximum = maximum;
+        self.session.health.current = self
+            .session
+            .health
+            .current
+            .saturating_add(maximum.saturating_sub(previous))
+            .min(maximum);
+    }
+
     pub fn session(&self) -> &LevelSession {
         &self.session
     }

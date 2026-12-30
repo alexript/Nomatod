@@ -10,23 +10,17 @@ use syringa_p::graphics::text::VectorFont;
 use syringa_p::input::InputSnapshot;
 use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
 
-use crate::bombardier::TessaProfile;
+use crate::campaign_balance::balance_operators;
 use crate::campaign_enemies::embedded_levels;
+use crate::campaign_flow::CampaignState;
 use crate::campaign_screens::CampaignScreens;
-use crate::content::{
-    ArtifactCatalog, ContentBundle, DamageType, Id, Localization, MovementProfile, Operator,
-    OperatorRole, VectorAppearance,
-};
-use crate::fighter::JaeProfile;
-use crate::generalist::RinProfile;
+use crate::content::{ArtifactCatalog, ContentBundle, Localization, Operator};
+use crate::gameplay::GameplaySession;
 use crate::inventory::BrigadeInventory;
 use crate::localization::Localizer;
-use crate::mage::MiraProfile;
-use crate::marksman::ArdenProfile;
-use crate::menu::MenuController;
+use crate::menu::{MenuController, MenuEvent};
 use crate::menu_visual::draw_menu;
 use crate::results::ResultModel;
-use crate::roboticist::IvoProfile;
 use crate::settings::{GameSettings, SettingsMenu};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +38,8 @@ pub struct NomatodApplication {
     menu: MenuController,
     settings: GameSettings,
     inventory: BrigadeInventory,
+    operators: Vec<Operator>,
+    gameplay: Option<GameplaySession>,
     localizer: Localizer,
     font: VectorFont<'static>,
     failure: Rc<RefCell<Option<String>>>,
@@ -57,7 +53,7 @@ impl NomatodApplication {
             serde_json::from_str(include_str!("../content/locales/en.json"))
                 .map_err(|error| ApplicationError(format!("embedded English locale: {error}")))?;
         let levels = embedded_levels();
-        let operators = embedded_operators();
+        let operators = balance_operators();
         let content = ContentBundle {
             schema_version: 1,
             operators: operators.clone(),
@@ -71,7 +67,7 @@ impl NomatodApplication {
         };
         let inventory = BrigadeInventory::from_content(&content)
             .map_err(|error| ApplicationError(format!("initial inventory: {error}")))?;
-        let screens = CampaignScreens::new(levels, operators, 6)
+        let screens = CampaignScreens::new(levels, operators.clone(), 6)
             .map_err(|error| ApplicationError(format!("campaign screens: {error}")))?;
         let clock = FixedClock::new(FixedClockConfig::default())
             .map_err(|error| ApplicationError(format!("application clock: {error}")))?;
@@ -86,6 +82,8 @@ impl NomatodApplication {
             menu,
             settings,
             inventory,
+            operators,
+            gameplay: None,
             localizer,
             font,
             failure: Rc::new(RefCell::new(None)),
@@ -100,6 +98,55 @@ impl NomatodApplication {
             .map_err(|error| ApplicationError(format!("result transition: {error}")))
     }
 
+    fn update_gameplay(
+        &mut self,
+        input: &InputSnapshot,
+        events: &[MenuEvent],
+    ) -> Result<(), ApplicationError> {
+        match self.menu.screens().flow().state() {
+            CampaignState::Playing => {
+                if self.gameplay.is_none() {
+                    let operator = self.operators
+                        [self.menu.screens().flow().selected_operator_index()]
+                    .clone();
+                    self.gameplay = Some(
+                        GameplaySession::new(operator, self.inventory.clone()).map_err(
+                            |error| ApplicationError(format!("gameplay start: {error}")),
+                        )?,
+                    );
+                }
+                if events.contains(&MenuEvent::RestartAttempt) {
+                    let session = self.gameplay.as_mut().unwrap();
+                    session
+                        .restart_attempt()
+                        .map_err(|error| ApplicationError(format!("gameplay retry: {error}")))?;
+                    self.inventory = session.inventory().clone();
+                    return Ok(());
+                }
+                let session = self.gameplay.as_mut().unwrap();
+                let result = session
+                    .tick(&self.settings.controls, input)
+                    .map_err(|error| ApplicationError(format!("gameplay tick: {error}")))?;
+                self.inventory = session.inventory().clone();
+                if let Some(model) = result {
+                    self.show_result(model)?;
+                }
+            }
+            CampaignState::Paused => {
+                if let Some(session) = self.gameplay.as_mut() {
+                    session.sync_inventory(self.inventory.clone());
+                }
+            }
+            CampaignState::MainMenu
+            | CampaignState::LevelSelect
+            | CampaignState::OperatorSelect
+            | CampaignState::Equipment
+            | CampaignState::Briefing => self.gameplay = None,
+            CampaignState::Dead | CampaignState::Results | CampaignState::CampaignComplete => {}
+        }
+        Ok(())
+    }
+
     fn fail(&mut self, context: &str, error: impl fmt::Display) -> WindowAction {
         *self.failure.borrow_mut() = Some(format!("{context}: {error}"));
         WindowAction::Exit
@@ -108,20 +155,24 @@ impl NomatodApplication {
 
 impl Game for NomatodApplication {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
-        if let Err(error) =
-            self.menu
+        let events =
+            match self
+                .menu
                 .handle_input(&self.settings.controls, input, &mut self.inventory)
-        {
-            return self.fail("menu input failed", error);
-        }
+            {
+                Ok(events) => events,
+                Err(error) => return self.fail("menu input failed", error),
+            };
         if let Some(settings_menu) = self.menu.settings_menu() {
             self.settings = settings_menu.settings().clone();
         }
         if self.menu.exit_requested() {
-            WindowAction::Exit
-        } else {
-            WindowAction::Continue
+            return WindowAction::Exit;
         }
+        if let Err(error) = self.update_gameplay(input, &events) {
+            return self.fail("gameplay update failed", error);
+        }
+        WindowAction::Continue
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
@@ -166,92 +217,19 @@ pub fn run() -> Result<(), ApplicationError> {
     }
 }
 
-fn embedded_operators() -> Vec<Operator> {
-    vec![
-        operator(
-            "arden",
-            22,
-            OperatorRole::Marksman,
-            DamageType::Kinetic,
-            ArdenProfile::movement_profile(),
-            "artifact.arden_rifle",
-        ),
-        operator(
-            "mira",
-            20,
-            OperatorRole::Mage,
-            DamageType::Arcane,
-            MiraProfile::movement_profile(),
-            "artifact.mira_staff",
-        ),
-        operator(
-            "tessa",
-            23,
-            OperatorRole::Bombardier,
-            DamageType::Explosive,
-            TessaProfile::movement_profile(),
-            "artifact.tessa_mortar",
-        ),
-        operator(
-            "jae",
-            21,
-            OperatorRole::Fighter,
-            DamageType::Kinetic,
-            JaeProfile::movement_profile(),
-            "artifact.jae_gauntlets",
-        ),
-        operator(
-            "ivo",
-            24,
-            OperatorRole::Roboticist,
-            DamageType::Electric,
-            IvoProfile::movement_profile(),
-            "artifact.ivo_hive",
-        ),
-        operator(
-            "rin",
-            19,
-            OperatorRole::General,
-            DamageType::Energy,
-            RinProfile::movement_profile(),
-            "artifact.rin_carbine",
-        ),
-    ]
-}
-
-fn operator(
-    id: &str,
-    age: u8,
-    role: OperatorRole,
-    specialization: DamageType,
-    movement: MovementProfile,
-    starting_artifact: &str,
-) -> Operator {
-    Operator {
-        id: Id(format!("operator.{id}")),
-        name: format!("operator.{id}.name"),
-        description: format!("operator.{id}.description"),
-        age,
-        role,
-        quotes: vec![format!("operator.{id}.quote.1")],
-        movement,
-        damage_specialization: specialization,
-        starting_artifacts: vec![Id(starting_artifact.to_owned())],
-        appearance: VectorAppearance { shapes: Vec::new() },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use syringa_p::app::WindowSize;
     use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
+    use syringa_p::physics::{Aabb, Vec2 as PhysicsVec2};
 
-    use crate::campaign_flow::CampaignState;
+    use crate::content::Id;
     use crate::controls::Action;
-    use crate::health::DeathCause;
+    use crate::health::{ContactDamage, DeathCause, PlayerLife};
     use crate::inventory::InventoryPhase;
     use crate::menu::MenuView;
     use crate::results::ResultKind;
+    use crate::vertical_slice::VerticalSliceEvent;
 
     use super::*;
 
@@ -477,6 +455,195 @@ mod tests {
             GamepadButton::East,
         );
         assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn gameplay_accepts_movement_jump_fire_pause_and_evacuation_input() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        let initial = application.gameplay.as_ref().unwrap().room().player_body();
+        input.set_key(Key::ArrowRight, true);
+        for _ in 0..30 {
+            assert_eq!(
+                update(&mut application, &mut input, &mut tick),
+                WindowAction::Continue
+            );
+        }
+        input.set_key(Key::ArrowRight, false);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        assert!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .player_body()
+                .min
+                .x
+                > initial.min.x
+        );
+        let ground = application
+            .gameplay
+            .as_ref()
+            .unwrap()
+            .room()
+            .player_body()
+            .min
+            .y;
+        tap_key(&mut application, &mut input, &mut tick, Key::Space);
+        assert!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .player_body()
+                .min
+                .y
+                > ground
+        );
+        input.set_key(Key::J, true);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        assert!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .events()
+                .contains(&VerticalSliceEvent::ShotFired)
+        );
+        input.set_key(Key::J, false);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        let paused = application.gameplay.as_ref().unwrap().room().player_body();
+        input.set_key(Key::ArrowRight, true);
+        for _ in 0..5 {
+            assert_eq!(
+                update(&mut application, &mut input, &mut tick),
+                WindowAction::Continue
+            );
+        }
+        assert_eq!(
+            application.gameplay.as_ref().unwrap().room().player_body(),
+            paused
+        );
+        input.set_key(Key::ArrowRight, false);
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        tap_key(&mut application, &mut input, &mut tick, Key::Escape);
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .session_mut()
+            .movement
+            .character
+            .body = Aabb::new(PhysicsVec2::new(21.1, 1.0), PhysicsVec2::new(21.95, 2.9));
+        tap_key(&mut application, &mut input, &mut tick, Key::E);
+        assert_eq!(state(&application), CampaignState::Results);
+        assert_eq!(
+            application.menu.result().unwrap().model().kind,
+            ResultKind::Evacuation
+        );
+        assert_eq!(application.menu.screens().flow().unlocked_levels(), 2);
+    }
+
+    #[test]
+    fn gameplay_death_and_retry_use_real_session_state() {
+        let mut application = NomatodApplication::new().unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .session_mut()
+            .apply_contact_damage(
+                ContactDamage {
+                    amount: 1_000,
+                    knockback: PhysicsVec2::ZERO,
+                },
+                0.0,
+            );
+        assert_eq!(
+            update(&mut application, &mut input, &mut tick),
+            WindowAction::Continue
+        );
+        assert_eq!(state(&application), CampaignState::Dead);
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(state(&application), CampaignState::Playing);
+        let session = application.gameplay.as_ref().unwrap().room().session();
+        assert_eq!(session.attempts, 2);
+        assert_eq!(session.life, PlayerLife::Alive);
+    }
+
+    #[test]
+    fn gameplay_result_depends_on_updates_not_wall_clock_tick_numbers() {
+        let mut first = NomatodApplication::new().unwrap();
+        let mut second = NomatodApplication::new().unwrap();
+        let mut first_input = Input::new();
+        let mut second_input = Input::new();
+        let mut first_tick = 0;
+        let mut second_tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut first, &mut first_input, &mut first_tick, Key::Enter);
+            tap_key(&mut second, &mut second_input, &mut second_tick, Key::Enter);
+        }
+        first_input.set_key(Key::ArrowRight, true);
+        second_input.set_key(Key::ArrowRight, true);
+        for step in 0..60 {
+            assert_eq!(
+                first.update(Tick(step), &first_input.snapshot()),
+                WindowAction::Continue
+            );
+            assert_eq!(
+                second.update(Tick(10_000 + step * 17), &second_input.snapshot()),
+                WindowAction::Continue
+            );
+        }
+        assert_eq!(
+            first.gameplay.as_ref().unwrap().room().player_body(),
+            second.gameplay.as_ref().unwrap().room().player_body()
+        );
+        assert_eq!(
+            first
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .session()
+                .runtime
+                .tick,
+            second
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .room()
+                .session()
+                .runtime
+                .tick
+        );
     }
 
     #[test]
