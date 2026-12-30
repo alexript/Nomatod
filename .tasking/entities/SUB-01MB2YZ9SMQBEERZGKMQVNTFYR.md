@@ -5,9 +5,10 @@ kind: subtask
 title: Добавить применение и сохранение настроек
 priority: 20
 parent: TSK-01MB1M17QC8NQVDA36HB2Z6DC0
+result: 'Добавлены Preferences/GameSettings/SettingsMenu. SaveData получил serde(default) preferences с громкостью музыки/SFX, качеством и интенсивностью эффектов и тряской; язык и ControlSettings используют существующие поля, старые saves совместимы. Параметры применяются к StereoMixer/AudioOutput, Scene/ScreenEffects, ParticleSystem, GameCamera и Localizer. Реализованы сохранение/загрузка через SaveStore, валидация диапазонов и controls, регулировка настроек и захват keyboard/gamepad привязок с отклонением конфликтов. Добавлены 3 unit-теста реального применения, round-trip и меню. Проверки: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace (224 теста); cargo run -p nomatod -- --save-smoke. Коммит 2458987.'
 created_at: 2026-12-30T07:52:27.1881891Z
-updated_at: 2026-12-30T07:52:27.1881891Z
-completed_at: null
+updated_at: 2026-12-30T08:09:54.7052796Z
+completed_at: 2026-12-30T08:09:54.7052796Z
 reopened_at: null
 deleted_at: null
 ---
