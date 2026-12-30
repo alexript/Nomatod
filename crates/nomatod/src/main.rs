@@ -1,5 +1,6 @@
 mod animation_smoke;
 mod artifact_catalog_smoke;
+mod audio_effects_smoke;
 mod audio_smoke;
 mod bombardier_smoke;
 mod camera_smoke;
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--input-smoke" => input_smoke::run(),
         [flag] if flag == "--vector-smoke" => vector_smoke::run(),
         [flag] if flag == "--audio-smoke" => audio_smoke::run(),
+        [flag] if flag == "--audio-effects-smoke" => audio_effects_smoke::run(),
         [flag] if flag == "--fm-smoke" => fm_smoke::run(),
         [flag] if flag == "--sequencer-smoke" => sequencer_smoke::run(),
         [flag, rest @ ..] if flag == "--diagnostics-smoke" => diagnostics_smoke::run(rest),
@@ -73,7 +75,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--vertical-slice-smoke" => vertical_slice_smoke::run(),
         _ => {
             eprintln!(
-                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
+                "Usage: nomatod [--validate-content <path> | --window-smoke | --game-smoke | --input-smoke | --vector-smoke | --audio-smoke | --audio-effects-smoke | --fm-smoke | --sequencer-smoke | --diagnostics-smoke [flags] | --ui-smoke | --animation-smoke | --enemy-smoke | --effects-smoke | --camera-smoke | --interaction-smoke | --inventory-smoke | --level-loader-smoke | --campaign-flow-smoke | --marksman-smoke | --mage-smoke | --bombardier-smoke | --fighter-smoke | --roboticist-smoke | --generalist-smoke | --save-smoke | --artifact-catalog-smoke | --common-enemies-smoke | --vertical-slice-smoke]"
             );
             ExitCode::from(2)
         }

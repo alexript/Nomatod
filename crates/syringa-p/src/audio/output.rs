@@ -7,7 +7,10 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
-use super::{FmNoteId, FmPreset, FmSynth, StereoMixer, VoiceId, VoiceSpec};
+use super::{
+    AudioBus, AudioEffects, DelayParameters, DistortionParameters, EffectKind, FmNoteId, FmPreset,
+    FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
+};
 
 const SCRATCH_SAMPLES: usize = 8192;
 
@@ -32,6 +35,28 @@ enum AudioCommand {
     MusicVolume(f32),
     SfxVolume(f32),
     Muted(bool),
+    EffectSend {
+        bus: AudioBus,
+        effect: EffectKind,
+        amount: f32,
+    },
+    EffectBypass {
+        bus: AudioBus,
+        effect: EffectKind,
+        bypass: bool,
+    },
+    DelayParameters {
+        bus: AudioBus,
+        parameters: DelayParameters,
+    },
+    ReverbParameters {
+        bus: AudioBus,
+        parameters: ReverbParameters,
+    },
+    DistortionParameters {
+        bus: AudioBus,
+        parameters: DistortionParameters,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,6 +225,56 @@ impl AudioOutput {
         self.send(AudioCommand::Muted(muted))
     }
 
+    pub fn set_effect_send(
+        &mut self,
+        bus: AudioBus,
+        effect: EffectKind,
+        amount: f32,
+    ) -> Result<(), AudioError> {
+        self.send(AudioCommand::EffectSend {
+            bus,
+            effect,
+            amount,
+        })
+    }
+
+    pub fn set_effect_bypass(
+        &mut self,
+        bus: AudioBus,
+        effect: EffectKind,
+        bypass: bool,
+    ) -> Result<(), AudioError> {
+        self.send(AudioCommand::EffectBypass {
+            bus,
+            effect,
+            bypass,
+        })
+    }
+
+    pub fn set_delay_parameters(
+        &mut self,
+        bus: AudioBus,
+        parameters: DelayParameters,
+    ) -> Result<(), AudioError> {
+        self.send(AudioCommand::DelayParameters { bus, parameters })
+    }
+
+    pub fn set_reverb_parameters(
+        &mut self,
+        bus: AudioBus,
+        parameters: ReverbParameters,
+    ) -> Result<(), AudioError> {
+        self.send(AudioCommand::ReverbParameters { bus, parameters })
+    }
+
+    pub fn set_distortion_parameters(
+        &mut self,
+        bus: AudioBus,
+        parameters: DistortionParameters,
+    ) -> Result<(), AudioError> {
+        self.send(AudioCommand::DistortionParameters { bus, parameters })
+    }
+
     pub fn pause(&mut self) -> Result<(), AudioError> {
         self.stream.pause().map_err(AudioError::PauseStream)?;
         self.paused = true;
@@ -247,19 +322,35 @@ where
     let sample_rate = config.sample_rate.0;
     let channels = usize::from(config.channels);
     let mut synth = FmSynth::new(max_voices, sample_rate);
+    let mut effects = AudioEffects::new(sample_rate);
     let mut scratch = vec![0.0_f32; SCRATCH_SAMPLES];
+    let mut music = vec![0.0_f32; SCRATCH_SAMPLES];
+    let mut sfx = vec![0.0_f32; SCRATCH_SAMPLES];
     let stream_errors = errors.clone();
     device
         .build_output_stream(
             config,
             move |output: &mut [T], _| {
-                drain_commands(&mut mixer, &mut synth, &mut consumer);
+                drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
                 for chunk in output.chunks_mut(SCRATCH_SAMPLES) {
                     let length = chunk.len();
-                    mixer.mix(&mut scratch[..length], channels, sample_rate);
-                    synth.mix_into(&mut scratch[..length]);
-                    for (destination, sample) in chunk.iter_mut().zip(scratch[..length].iter()) {
-                        *destination = convert(*sample);
+                    mixer.mix_buses(
+                        &mut music[..length],
+                        &mut sfx[..length],
+                        channels,
+                        sample_rate,
+                    );
+                    synth.mix_into(&mut music[..length]);
+                    effects.process_bus(AudioBus::Music, &mut music[..length], channels);
+                    effects.process_bus(AudioBus::Sfx, &mut sfx[..length], channels);
+                    for (index, destination) in chunk.iter_mut().enumerate() {
+                        let sample = music[index] + sfx[index];
+                        scratch[index] = if sample.is_finite() {
+                            sample.clamp(-1.0, 1.0)
+                        } else {
+                            0.0
+                        };
+                        *destination = convert(scratch[index]);
                     }
                 }
             },
@@ -274,6 +365,7 @@ where
 fn drain_commands(
     mixer: &mut StereoMixer,
     synth: &mut FmSynth,
+    effects: &mut AudioEffects,
     consumer: &mut HeapCons<AudioCommand>,
 ) {
     while let Some(command) = consumer.try_pop() {
@@ -292,6 +384,25 @@ fn drain_commands(
             AudioCommand::MusicVolume(volume) => mixer.set_music_volume(volume),
             AudioCommand::SfxVolume(volume) => mixer.set_sfx_volume(volume),
             AudioCommand::Muted(muted) => mixer.set_muted(muted),
+            AudioCommand::EffectSend {
+                bus,
+                effect,
+                amount,
+            } => effects.set_send(bus, effect, amount),
+            AudioCommand::EffectBypass {
+                bus,
+                effect,
+                bypass,
+            } => effects.set_bypass(bus, effect, bypass),
+            AudioCommand::DelayParameters { bus, parameters } => {
+                effects.set_delay_parameters(bus, parameters);
+            }
+            AudioCommand::ReverbParameters { bus, parameters } => {
+                effects.set_reverb_parameters(bus, parameters);
+            }
+            AudioCommand::DistortionParameters { bus, parameters } => {
+                effects.set_distortion_parameters(bus, parameters);
+            }
         }
     }
 }
@@ -315,6 +426,7 @@ mod tests {
         let (mut producer, mut consumer) = ring.split();
         let mut mixer = StereoMixer::new(2, 2);
         let mut synth = FmSynth::new(2, 48_000);
+        let mut effects = AudioEffects::new(48_000);
         let id = VoiceId(42);
         producer
             .try_push(AudioCommand::Start {
@@ -322,10 +434,20 @@ mod tests {
                 spec: VoiceSpec::new(VoiceKind::Music, 220.0, 0.5, 0.0),
             })
             .unwrap();
-        drain_commands(&mut mixer, &mut synth, &mut consumer);
+        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
         assert_eq!(mixer.phase(id), Some(0.0));
+        producer
+            .try_push(AudioCommand::EffectSend {
+                bus: AudioBus::Music,
+                effect: EffectKind::Delay,
+                amount: 0.75,
+            })
+            .unwrap();
+        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
+        assert_eq!(effects.sends(AudioBus::Music).delay, 0.75);
+        assert_eq!(effects.sends(AudioBus::Sfx).delay, 0.0);
         producer.try_push(AudioCommand::Stop { id }).unwrap();
-        drain_commands(&mut mixer, &mut synth, &mut consumer);
+        drain_commands(&mut mixer, &mut synth, &mut effects, &mut consumer);
         let mut output = [0.0; 32];
         for _ in 0..4 {
             mixer.mix(&mut output, 2, 48_000);

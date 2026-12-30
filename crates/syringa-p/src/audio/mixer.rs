@@ -143,7 +143,36 @@ impl StereoMixer {
     }
 
     pub fn mix(&mut self, output: &mut [f32], channels: usize, sample_rate: u32) {
+        self.mix_internal(output, None, channels, sample_rate);
+    }
+
+    pub fn mix_buses(
+        &mut self,
+        music: &mut [f32],
+        sfx: &mut [f32],
+        channels: usize,
+        sample_rate: u32,
+    ) {
+        if music.len() != sfx.len() {
+            music.fill(0.0);
+            sfx.fill(0.0);
+            self.underruns += 1;
+            return;
+        }
+        self.mix_internal(music, Some(sfx), channels, sample_rate);
+    }
+
+    fn mix_internal(
+        &mut self,
+        output: &mut [f32],
+        mut sfx_output: Option<&mut [f32]>,
+        channels: usize,
+        sample_rate: u32,
+    ) {
         output.fill(0.0);
+        if let Some(sfx) = sfx_output.as_deref_mut() {
+            sfx.fill(0.0);
+        }
         if channels == 0 || sample_rate == 0 {
             self.underruns += 1;
             return;
@@ -154,7 +183,9 @@ impl StereoMixer {
             return;
         }
         let fade_step = 1.0 / self.fade_samples as f32;
-        for frame in output.chunks_exact_mut(channels) {
+        for frame_index in 0..output.len() / channels {
+            let start = frame_index * channels;
+            let end = start + channels;
             for voice in &mut self.voices {
                 if !voice.active {
                     continue;
@@ -167,6 +198,15 @@ impl StereoMixer {
                 let sample = voice.phase.sin() * voice.amplitude * volume * envelope;
                 let left = sample * (1.0 - voice.pan) * 0.5;
                 let right = sample * (1.0 + voice.pan) * 0.5;
+                let frame = if voice.kind == VoiceKind::Sfx {
+                    if let Some(sfx) = sfx_output.as_deref_mut() {
+                        &mut sfx[start..end]
+                    } else {
+                        &mut output[start..end]
+                    }
+                } else {
+                    &mut output[start..end]
+                };
                 frame[0] += left;
                 if channels > 1 {
                     frame[1] += right;
@@ -185,12 +225,9 @@ impl StereoMixer {
                 }
             }
         }
-        for sample in output {
-            *sample = if sample.is_finite() {
-                sample.clamp(-1.0, 1.0)
-            } else {
-                0.0
-            };
+        sanitize_output(output);
+        if let Some(sfx) = sfx_output {
+            sanitize_output(sfx);
         }
     }
 
@@ -228,6 +265,16 @@ impl StereoMixer {
             })
             .map(|(index, _)| index)
             .unwrap_or(0)
+    }
+}
+
+fn sanitize_output(output: &mut [f32]) {
+    for sample in output {
+        *sample = if sample.is_finite() {
+            sample.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
     }
 }
 
@@ -278,6 +325,26 @@ mod tests {
             first_phase < 0.01 || first_phase > TAU - 0.01,
             "unexpected phase after one second: {first_phase}"
         );
+    }
+
+    #[test]
+    fn split_buses_match_combined_mix_and_preserve_pan_routing() {
+        let mut combined = StereoMixer::new(2, 1);
+        combined.start_voice(spec(VoiceKind::Music, -1.0));
+        combined.start_voice(spec(VoiceKind::Sfx, 1.0));
+        let mut split = combined.clone();
+        let mut expected = vec![0.0; 128];
+        let mut music = vec![0.0; 128];
+        let mut sfx = vec![0.0; 128];
+        combined.mix(&mut expected, 2, 48_000);
+        split.mix_buses(&mut music, &mut sfx, 2, 48_000);
+        for index in 0..expected.len() {
+            assert!((expected[index] - (music[index] + sfx[index])).abs() < 0.00001);
+        }
+        assert!(music.chunks_exact(2).any(|frame| frame[0].abs() > 0.0));
+        assert!(music.chunks_exact(2).all(|frame| frame[1] == 0.0));
+        assert!(sfx.chunks_exact(2).any(|frame| frame[1].abs() > 0.0));
+        assert!(sfx.chunks_exact(2).all(|frame| frame[0] == 0.0));
     }
 
     #[test]
