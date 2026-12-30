@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "enemies": [
+    {
+      "id": "enemy.l5_aegis",
+      "name": "enemy.l5_aegis.name",
+      "boss": false,
+      "health": 130.0,
+      "movement": {"kind": "ground", "speed": 2.8, "acceleration": 16.0, "jump_speed": null},
+      "attacks": [{"name": "enemy.l5_aegis.attack", "damage": {"amount": 22.0, "kind": "kinetic"}, "cooldown_ticks": 60, "range": 2.6, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.65, "y": -0.5}, {"x": 0.65, "y": -0.5}, {"x": 0.5, "y": 0.5}, {"x": -0.5, "y": 0.5}], "style": {"fill": [0.4, 0.4, 0.45, 1.0], "stroke": [0.9, 0.92, 0.98, 1.0], "stroke_width": 0.06}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l5_nullifier",
+      "name": "enemy.l5_nullifier.name",
+      "boss": false,
+      "health": 80.0,
+      "movement": {"kind": "flying", "speed": 4.0, "acceleration": 24.0, "jump_speed": null},
+      "attacks": [{
+        "name": "enemy.l5_nullifier.attack",
+        "damage": {"amount": 18.0, "kind": "arcane"},
+        "cooldown_ticks": 46,
+        "range": 8.0,
+        "projectile": {"speed": 12.0, "radius": 0.13, "lifetime_ticks": 75, "piercing": 0, "appearance": {"shapes": [{"kind": "circle", "center": {"x": 0.0, "y": 0.0}, "radius": 0.13, "style": {"fill": [0.55, 0.4, 0.85, 1.0], "stroke": null, "stroke_width": 0.0}}]}}
+      }],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": 0.0, "y": 0.65}, {"x": 0.55, "y": 0.0}, {"x": 0.0, "y": -0.65}, {"x": -0.55, "y": 0.0}], "style": {"fill": [0.35, 0.25, 0.55, 1.0], "stroke": [0.9, 0.85, 0.98, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l5_overlord",
+      "name": "enemy.l5_overlord.name",
+      "boss": false,
+      "health": 120.0,
+      "movement": {"kind": "ground", "speed": 4.2, "acceleration": 24.0, "jump_speed": 8.0},
+      "attacks": [{"name": "enemy.l5_overlord.attack", "damage": {"amount": 24.0, "kind": "explosive"}, "cooldown_ticks": 68, "range": 3.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.65, "y": -0.45}, {"x": 0.65, "y": -0.45}, {"x": 0.45, "y": 0.3}, {"x": 0.0, "y": 0.65}, {"x": -0.45, "y": 0.3}], "style": {"fill": [0.55, 0.3, 0.25, 1.0], "stroke": [0.98, 0.85, 0.75, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l5_harbinger",
+      "name": "enemy.l5_harbinger.name",
+      "boss": false,
+      "health": 90.0,
+      "movement": {"kind": "flying", "speed": 3.8, "acceleration": 22.0, "jump_speed": null},
+      "attacks": [{"name": "enemy.l5_harbinger.attack", "damage": {"amount": 20.0, "kind": "energy"}, "cooldown_ticks": 72, "range": 9.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "circle", "center": {"x": 0.0, "y": 0.0}, "radius": 0.55, "style": {"fill": [0.3, 0.4, 0.55, 1.0], "stroke": [0.88, 0.92, 0.98, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    }
+  ]
+}
