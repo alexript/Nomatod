@@ -11,8 +11,9 @@ depends_on:
     - TSK-01MB1KNE5GD1YX1A7N1JC5MAPZ
     - TSK-01MB1KRAXZ7BHBENKNJV55YYV0
     - TSK-01MB1KRBGZYSJ6YH3QHY2GKTJV
+result: 'Формат и загрузчик уровней завершены. Коммит 6af5090: player_spawn, vector visual layers, bounds/ref validation и универсальный CompiledLevel (PlatformWorld + WorldInteractions + encounter plan) с legacy JSON defaults и диагностикой geometry. Коммит 70aba82: --level-loader-smoke с валидной data-only кампанией 30 уровней, ResourceRegistry, реальным прохождением level.map30 до эвакуации, проверками broken refs/out-of-bounds и старого JSON. Новые карты 6–30+ подключаются без изменения игрового цикла. Все стандартные проверки и 177 тестов прошли.'
 created_at: 2026-12-29T19:20:19.4653944Z
-updated_at: 2026-12-30T00:21:28.0237131Z
+updated_at: 2026-12-30T00:21:38.1045167Z
 completed_at: 2026-12-30T00:21:28.0237131Z
 reopened_at: null
 deleted_at: null
