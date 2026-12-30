@@ -7,9 +7,10 @@ priority: 20
 parent: TSK-01MB1KRCPVYTQWC4E6TFK76VAP
 depends_on:
     - SUB-01MB25GXDT6BGNFBTHKPVY07EH
+result: Добавлены ArdenVisual и --marksman-smoke, коммит a491453. Узкий Precise rig дополнен длинной rifle line, вертикальным scope block и charge contour по DOC-01MB1TTCTZ8JMP3TX20P23GRKE; mesh tessellation и отличие amplitude/recoil от Balanced проверены. Три operator.arden.quote ключи загружаются из en locale. Реальный wgpu smoke проходит комнату до x28, поражает цель на 25 units обычным weak-point и charged special через CombatWorld, подтверждает focus spend/cooldown и vector rendering. Все стандартные проверки и 181 тест прошли.
 created_at: 2026-12-30T00:27:41.3707374Z
-updated_at: 2026-12-30T00:27:41.3707374Z
-completed_at: null
+updated_at: 2026-12-30T00:34:00.80615Z
+completed_at: 2026-12-30T00:34:00.80615Z
 reopened_at: null
 deleted_at: null
 ---
