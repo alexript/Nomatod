@@ -6,9 +6,9 @@ title: Интегрировать FM-аудио и сохранения в пр�
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
-    - SUB-01MB41QP6DVGE7AVAJV8AR0PEZ
+    - SUB-01MB45S7H22XM66J8CK4GWHNZV
 created_at: 2026-12-30T17:01:31.8591115Z
-updated_at: 2026-12-30T18:00:15.7408225Z
+updated_at: 2026-12-30T19:10:52.8328748Z
 completed_at: null
 reopened_at: null
 deleted_at: null
