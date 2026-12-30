@@ -22,4 +22,5 @@ pub mod mage_visual;
 pub mod marksman;
 pub mod marksman_visual;
 pub mod movement;
+pub mod roboticist;
 pub mod ui_navigation;
