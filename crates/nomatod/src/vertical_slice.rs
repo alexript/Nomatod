@@ -41,6 +41,8 @@ pub struct VerticalSliceInput {
     pub fire: bool,
     pub interact_pressed: bool,
     pub retry_pressed: bool,
+    pub weapon_next_pressed: bool,
+    pub weapon_previous_pressed: bool,
 }
 
 impl VerticalSliceInput {
@@ -66,6 +68,8 @@ impl VerticalSliceInput {
             fire: down(Action::Fire),
             interact_pressed: pressed(Action::Interact),
             retry_pressed: pressed(Action::Restart),
+            weapon_next_pressed: pressed(Action::WeaponNext),
+            weapon_previous_pressed: pressed(Action::WeaponPrevious),
         }
     }
 }
@@ -73,6 +77,7 @@ impl VerticalSliceInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerticalSliceEvent {
     ShotFired,
+    WeaponChanged(Id),
     ArtifactPickedUp(Id),
     ArtifactEquipped(Id),
     CheckpointActivated(Id),
@@ -351,6 +356,20 @@ impl VerticalSliceRoom {
                 .push(VerticalSliceEvent::PlayerDied(DeathCause::Fall));
             return Ok(&self.events);
         }
+        if input.weapon_next_pressed {
+            let id = self
+                .inventory
+                .switch_weapon_next()
+                .map_err(|error| VerticalSliceError(error.to_string()))?;
+            self.events.push(VerticalSliceEvent::WeaponChanged(id));
+        }
+        if input.weapon_previous_pressed {
+            let id = self
+                .inventory
+                .switch_weapon_previous()
+                .map_err(|error| VerticalSliceError(error.to_string()))?;
+            self.events.push(VerticalSliceEvent::WeaponChanged(id));
+        }
         self.fire_weapon(input.fire)?;
         self.update_interactions(input.interact_pressed)?;
         if self.evacuated || self.session.life != PlayerLife::Alive {
@@ -380,6 +399,10 @@ impl VerticalSliceRoom {
 
     pub fn inventory(&self) -> &BrigadeInventory {
         &self.inventory
+    }
+
+    pub fn inventory_mut(&mut self) -> &mut BrigadeInventory {
+        &mut self.inventory
     }
 
     pub fn sync_inventory(&mut self, inventory: BrigadeInventory) {

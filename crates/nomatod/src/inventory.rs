@@ -193,17 +193,30 @@ impl BrigadeInventory {
         Ok(())
     }
 
-    pub fn switch_weapon_next(&mut self) -> Result<Id, InventoryError> {
-        let weapons: Vec<Id> = self
-            .arsenal
+    fn available_weapons(&self) -> Vec<Id> {
+        self.arsenal
             .iter()
             .filter(|id| {
                 self.registry
                     .definition(id)
                     .is_ok_and(|definition| definition.slot == ArtifactSlot::Weapon)
+                    && self
+                        .registry
+                        .evaluate(&self.active_operator, id)
+                        .is_ok_and(|evaluation| {
+                            !matches!(
+                                evaluation.feedback,
+                                CompatibilityFeedback::Incompatible
+                                    | CompatibilityFeedback::NoEffect
+                            )
+                        })
             })
             .cloned()
-            .collect();
+            .collect()
+    }
+
+    pub fn switch_weapon_next(&mut self) -> Result<Id, InventoryError> {
+        let weapons = self.available_weapons();
         if weapons.is_empty() {
             return Err(InventoryError::NoWeaponAvailable);
         }
@@ -213,6 +226,24 @@ impl BrigadeInventory {
             .and_then(|id| weapons.iter().position(|candidate| candidate == id));
         let next = current.map_or(0, |index| (index + 1) % weapons.len());
         let artifact_id = weapons[next].clone();
+        let operator_id = self.active_operator.clone();
+        self.equip(&operator_id, &artifact_id)?;
+        Ok(artifact_id)
+    }
+
+    pub fn switch_weapon_previous(&mut self) -> Result<Id, InventoryError> {
+        let weapons = self.available_weapons();
+        if weapons.is_empty() {
+            return Err(InventoryError::NoWeaponAvailable);
+        }
+        let current = self
+            .active_weapon_artifact
+            .as_ref()
+            .and_then(|id| weapons.iter().position(|candidate| candidate == id));
+        let previous = current.map_or(weapons.len() - 1, |index| {
+            (index + weapons.len() - 1) % weapons.len()
+        });
+        let artifact_id = weapons[previous].clone();
         let operator_id = self.active_operator.clone();
         self.equip(&operator_id, &artifact_id)?;
         Ok(artifact_id)

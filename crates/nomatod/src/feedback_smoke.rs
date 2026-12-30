@@ -98,6 +98,7 @@ fn run_room(operator: &Operator, preferences: GameSettings) -> Result<Simulation
                 fire: tick % 12 == 0,
                 interact_pressed: false,
                 retry_pressed: false,
+                ..VerticalSliceInput::default()
             }
         };
         if tick == 40 {

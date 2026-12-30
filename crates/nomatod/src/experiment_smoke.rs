@@ -62,6 +62,7 @@ fn drive_to_evacuation(operator: &Operator) -> Result<VerticalSliceRoom, String>
             fire: tick % 12 == 0,
             interact_pressed: false,
             retry_pressed: false,
+            ..VerticalSliceInput::default()
         })
         .map_err(|error| error.to_string())?;
         if room.evacuated() {

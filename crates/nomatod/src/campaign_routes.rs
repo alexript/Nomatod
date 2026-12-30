@@ -205,6 +205,7 @@ fn run_first_level(operator: &Operator) -> Result<u32, CampaignRouteError> {
             fire: tick % 12 == 0,
             interact_pressed: false,
             retry_pressed: false,
+            ..VerticalSliceInput::default()
         })
         .map_err(|error| CampaignRouteError(error.to_string()))?;
         if room.evacuated() {

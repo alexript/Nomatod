@@ -226,6 +226,8 @@ mod tests {
     use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
     use syringa_p::physics::{Aabb, Vec2 as PhysicsVec2};
 
+    use crate::artifacts::ArtifactSlot;
+    use crate::combat::{DamageSource, EntityId, Team};
     use crate::content::Id;
     use crate::controls::Action;
     use crate::health::{ContactDamage, DeathCause, PlayerLife};
@@ -458,6 +460,120 @@ mod tests {
             GamepadButton::East,
         );
         assert_eq!(state(&application), CampaignState::Playing);
+    }
+
+    #[test]
+    fn weapon_switching_changes_real_shots_with_keyboard_and_gamepad() {
+        let mut application = NomatodApplication::new().unwrap();
+        application
+            .inventory
+            .unlock_artifact(&Id("artifact.needle_carbine".to_owned()))
+            .unwrap();
+        let mut input = Input::new();
+        let mut tick = 0;
+        for _ in 0..4 {
+            tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        }
+        let source = DamageSource {
+            entity: EntityId(1),
+            team: Team::Player,
+        };
+        let initial = application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .inventory_mut()
+            .tick_active(true, source)
+            .unwrap()
+            .remove(0);
+        tap_key(&mut application, &mut input, &mut tick, Key::L);
+        assert_eq!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .inventory()
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots[&ArtifactSlot::Weapon]
+                .0,
+            "artifact.ivo_hive"
+        );
+        let changed = application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .inventory_mut()
+            .tick_active(true, source)
+            .unwrap()
+            .remove(0);
+        assert_ne!(initial.damage, changed.damage);
+        tap_key(&mut application, &mut input, &mut tick, Key::I);
+        assert_eq!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .inventory()
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots[&ArtifactSlot::Weapon]
+                .0,
+            "artifact.arden_rifle"
+        );
+        let restored = application
+            .gameplay
+            .as_mut()
+            .unwrap()
+            .room_mut()
+            .inventory_mut()
+            .tick_active(true, source)
+            .unwrap()
+            .remove(0);
+        assert_eq!(initial.damage, restored.damage);
+
+        let id = GamepadId(41);
+        input.connect_gamepad(id);
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            id,
+            GamepadButton::RightShoulder,
+        );
+        assert_eq!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .inventory()
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots[&ArtifactSlot::Weapon]
+                .0,
+            "artifact.ivo_hive"
+        );
+        tap_button(
+            &mut application,
+            &mut input,
+            &mut tick,
+            id,
+            GamepadButton::LeftShoulder,
+        );
+        assert_eq!(
+            application
+                .gameplay
+                .as_ref()
+                .unwrap()
+                .inventory()
+                .loadout(&Id("operator.arden".to_owned()))
+                .unwrap()
+                .slots[&ArtifactSlot::Weapon]
+                .0,
+            "artifact.arden_rifle"
+        );
     }
 
     #[test]

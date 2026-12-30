@@ -78,7 +78,7 @@ impl GameFeedback {
             VerticalSliceEvent::ArtifactPickedUp(_) => {
                 (GameSound::Pickup, EffectProfile::Hit, ParticleSpace::World)
             }
-            VerticalSliceEvent::ArtifactEquipped(_) => {
+            VerticalSliceEvent::WeaponChanged(_) | VerticalSliceEvent::ArtifactEquipped(_) => {
                 (GameSound::Equip, EffectProfile::Ambient, ParticleSpace::Ui)
             }
             VerticalSliceEvent::CheckpointActivated(_) => (
