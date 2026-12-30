@@ -1,0 +1,101 @@
+{
+  "id": "level.biome5",
+  "order": 5,
+  "title": "level.biome5.title",
+  "briefing": {
+    "summary": "level.biome5.summary",
+    "intel": ["level.biome5.intel"]
+  },
+  "music_id": "music.vertical_slice",
+  "bounds": {
+    "min": {"x": 0.0, "y": 0.0},
+    "max": {"x": 24.0, "y": 10.0}
+  },
+  "player_spawn": {"x": 1.0, "y": 1.0},
+  "visual_layers": [
+    {
+      "layer": "background",
+      "appearance": {
+        "shapes": [
+          {
+            "kind": "rectangle",
+            "center": {"x": 12.0, "y": 5.0},
+            "half_extents": {"x": 12.0, "y": 5.0},
+            "style": {"fill": [0.067, 0.110, 0.157, 1.0], "stroke": null, "stroke_width": 0.0}
+          }
+        ]
+      }
+    }
+  ],
+  "geometry": [
+    {
+      "points": [{"x": 0.0, "y": 0.0}, {"x": 24.0, "y": 0.0}, {"x": 24.0, "y": 1.0}, {"x": 0.0, "y": 1.0}],
+      "material": "solid"
+    },
+    {
+      "points": [{"x": 3.2, "y": 1.0}, {"x": 3.8, "y": 1.0}, {"x": 3.8, "y": 2.3}, {"x": 3.2, "y": 2.3}],
+      "material": "solid"
+    },
+    {
+      "points": [{"x": 12.0, "y": 3.8}, {"x": 15.0, "y": 3.8}, {"x": 15.0, "y": 4.0}, {"x": 12.0, "y": 4.0}],
+      "material": "one_way"
+    },
+    {
+      "points": [{"x": 23.5, "y": 1.0}, {"x": 24.0, "y": 1.0}, {"x": 24.0, "y": 6.0}, {"x": 23.5, "y": 6.0}],
+      "material": "solid"
+    }
+  ],
+  "spawns": [
+    {
+      "enemy_id": "enemy.l5_aegis",
+      "position": {"x": 6.0, "y": 1.56},
+      "count": 1,
+      "first_tick": 0,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l5_nullifier",
+      "position": {"x": 9.0, "y": 4.0},
+      "count": 1,
+      "first_tick": 90,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l5_overlord",
+      "position": {"x": 12.0, "y": 1.56},
+      "count": 1,
+      "first_tick": 180,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l5_harbinger",
+      "position": {"x": 15.0, "y": 4.0},
+      "count": 1,
+      "first_tick": 270,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    }
+  ],
+  "extraction": {
+    "bounds": {
+      "min": {"x": 21.0, "y": 1.0},
+      "max": {"x": 23.0, "y": 3.0}
+    }
+  },
+  "interactives": [
+    {
+      "id": "pickup.field_kit",
+      "zone": {"bounds": {"min": {"x": 9.0, "y": 1.0}, "max": {"x": 10.0, "y": 3.0}}},
+      "kind": {"kind": "pickup", "artifact_id": "artifact.field_kit"}
+    },
+    {
+      "id": "checkpoint.mid",
+      "zone": {"bounds": {"min": {"x": 14.0, "y": 1.0}, "max": {"x": 15.0, "y": 3.0}}},
+      "kind": {"kind": "checkpoint", "spawn": {"x": 14.0, "y": 1.0}}
+    }
+  ],
+  "rewards": ["artifact.field_kit"]
+}
