@@ -5,9 +5,10 @@ kind: subtask
 title: Создать векторные силуэты и анимации биома 1
 priority: 30
 parent: TSK-01MB1KV70HSZ0ZQVZEFVNYK1CA
+result: 'Добавлен Biome1Visual с четырьмя различимыми векторными силуэтами и детерминированными процедурными анимациями. Pouncer меняет ноги в прыжке/телеграфе, Evader машет и складывает крылья при уклонении, ZoneWarden вращает рунные пластины и рисует двойное кольцо области, Guardian двигает ноги/щит и показывает трещины и 8 сегментов контрудара. Состояния Attack/Hurt/Dead поддержаны; телеграфы имеют геометрию независимо от цвета. Три теста проверяют уникальность mesh-сигнатур, тесселляцию Telegraph/Attack в 1920x1080 и 900x600, counter geometry и повторяемость. Проверки: fmt/clippy, cargo test --workspace (238 тестов), --enemy-smoke и --vector-smoke. Коммит 4bb3f87.'
 created_at: 2026-12-30T08:42:57.8252682Z
-updated_at: 2026-12-30T08:42:57.8252682Z
-completed_at: null
+updated_at: 2026-12-30T09:04:38.6155014Z
+completed_at: 2026-12-30T09:04:38.6155014Z
 reopened_at: null
 deleted_at: null
 ---
