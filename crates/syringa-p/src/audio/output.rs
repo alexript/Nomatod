@@ -65,6 +65,7 @@ enum AudioCommand {
         bus: AudioBus,
         parameters: DistortionParameters,
     },
+    ClearPcm,
 }
 
 /// Active native output device configuration.
@@ -341,6 +342,10 @@ impl AudioOutput {
 
     /// Queues interleaved PCM samples for the native stream without callback allocation.
     pub fn queue_samples(&mut self, samples: &[f32]) -> Result<(), AudioError> {
+        if self.pcm_producer.push_slice(samples) == samples.len() {
+            return Ok(());
+        }
+        self.send(AudioCommand::ClearPcm)?;
         let written = self.pcm_producer.push_slice(samples);
         if written == samples.len() {
             Ok(())
@@ -351,6 +356,7 @@ impl AudioOutput {
 
     /// Pauses the native stream without discarding mixer state.
     pub fn pause(&mut self) -> Result<(), AudioError> {
+        self.send(AudioCommand::ClearPcm)?;
         self.stream.pause().map_err(AudioError::PauseStream)?;
         self.paused = true;
         Ok(())
@@ -419,6 +425,7 @@ where
                     &mut sfx_synth,
                     &mut effects,
                     &mut consumer,
+                    &mut pcm_consumer,
                 );
                 for chunk in output.chunks_mut(SCRATCH_SAMPLES) {
                     let length = chunk.len();
@@ -463,6 +470,7 @@ fn drain_commands(
     sfx_synth: &mut FmSynth,
     effects: &mut AudioEffects,
     consumer: &mut HeapCons<AudioCommand>,
+    pcm_consumer: &mut HeapCons<f32>,
 ) {
     while let Some(command) = consumer.try_pop() {
         match command {
@@ -510,6 +518,9 @@ fn drain_commands(
             AudioCommand::DistortionParameters { bus, parameters } => {
                 effects.set_distortion_parameters(bus, parameters);
             }
+            AudioCommand::ClearPcm => {
+                pcm_consumer.clear();
+            }
         }
     }
 }
@@ -535,6 +546,8 @@ mod tests {
         let mut synth = FmSynth::new(2, 48_000);
         let mut sfx_synth = FmSynth::new(2, 48_000);
         let mut effects = AudioEffects::new(48_000);
+        let pcm_ring = HeapRb::new(8);
+        let (_pcm_producer, mut pcm_consumer) = pcm_ring.split();
         let id = VoiceId(42);
         producer
             .try_push(AudioCommand::Start {
@@ -548,6 +561,7 @@ mod tests {
             &mut sfx_synth,
             &mut effects,
             &mut consumer,
+            &mut pcm_consumer,
         );
         assert_eq!(mixer.phase(id), Some(0.0));
         producer
@@ -563,6 +577,7 @@ mod tests {
             &mut sfx_synth,
             &mut effects,
             &mut consumer,
+            &mut pcm_consumer,
         );
         assert_eq!(effects.sends(AudioBus::Music).delay, 0.75);
         assert_eq!(effects.sends(AudioBus::Sfx).delay, 0.0);
@@ -580,6 +595,7 @@ mod tests {
             &mut sfx_synth,
             &mut effects,
             &mut consumer,
+            &mut pcm_consumer,
         );
         assert_eq!(sfx_synth.note_frequency(FmNoteId(42)), Some(440.0));
         assert_eq!(synth.note_frequency(FmNoteId(42)), None);
@@ -590,6 +606,7 @@ mod tests {
             &mut sfx_synth,
             &mut effects,
             &mut consumer,
+            &mut pcm_consumer,
         );
         let mut output = [0.0; 32];
         for _ in 0..4 {
@@ -606,6 +623,32 @@ mod tests {
         let mut output = [0.0; 5];
         drain_pcm(&mut consumer, &mut output);
         assert_eq!(output, [0.1, 0.2, 0.3, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn clear_pcm_discards_stale_audio_before_new_samples() {
+        let ring = HeapRb::new(4);
+        let (mut producer, mut consumer) = ring.split();
+        let mut mixer = StereoMixer::new(2, 2);
+        let mut synth = FmSynth::new(2, 48_000);
+        let mut sfx_synth = FmSynth::new(2, 48_000);
+        let mut effects = AudioEffects::new(48_000);
+        let command_ring = HeapRb::new(1);
+        let (mut commands, mut command_consumer) = command_ring.split();
+        producer.push_slice(&[0.1, 0.2]);
+        commands.try_push(AudioCommand::ClearPcm).unwrap();
+        drain_commands(
+            &mut mixer,
+            &mut synth,
+            &mut sfx_synth,
+            &mut effects,
+            &mut command_consumer,
+            &mut consumer,
+        );
+        producer.push_slice(&[0.3, 0.4]);
+        let mut output = [0.0; 2];
+        drain_pcm(&mut consumer, &mut output);
+        assert_eq!(output, [0.3, 0.4]);
     }
 
     #[test]
