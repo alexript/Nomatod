@@ -6,9 +6,9 @@ title: Подключить векторный gameplay и интерактив�
 priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
-    - SUB-01MB41QP6DVGE7AVAJV6V59NE1
+    - SUB-01MB42HBH1JN8T1J48HQ6H1NS2
 created_at: 2026-12-30T17:59:57.901475Z
-updated_at: 2026-12-30T17:59:57.901475Z
+updated_at: 2026-12-30T18:14:13.2013333Z
 completed_at: null
 reopened_at: null
 deleted_at: null
