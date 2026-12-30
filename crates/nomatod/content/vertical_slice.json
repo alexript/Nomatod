@@ -77,6 +77,38 @@
       "first_tick": 0,
       "interval_ticks": 0,
       "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l1_pouncer",
+      "position": {"x": 8.0, "y": 1.46},
+      "count": 1,
+      "first_tick": 0,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l1_evader",
+      "position": {"x": 11.0, "y": 4.0},
+      "count": 1,
+      "first_tick": 90,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l1_zone_warden",
+      "position": {"x": 14.0, "y": 1.66},
+      "count": 1,
+      "first_tick": 180,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
+    },
+    {
+      "enemy_id": "enemy.l1_guardian",
+      "position": {"x": 17.0, "y": 1.56},
+      "count": 1,
+      "first_tick": 270,
+      "interval_ticks": 0,
+      "trigger": {"kind": "level_start"}
     }
   ],
   "extraction": {

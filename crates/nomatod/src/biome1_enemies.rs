@@ -8,7 +8,7 @@ use syringa_p::platform::PlatformWorld;
 use crate::combat::{
     CombatTarget, CombatWorld, DamagePacket, DamageRejection, DamageSource, EntityId, Team,
 };
-use crate::content::{Enemy, EnemyMovementKind};
+use crate::content::{Enemy, EnemyMovementKind, Id, Level};
 use crate::enemy_actor::{EnemyActor, EnemyBehavior};
 use crate::enemy_ai::{AiEvent, AiParameters, AiState};
 use crate::health::DamageOutcome;
@@ -39,6 +39,10 @@ impl Biome1EnemyKind {
             Self::ZoneWarden => "enemy.l1_zone_warden",
             Self::Guardian => "enemy.l1_guardian",
         }
+    }
+
+    pub fn from_id(id: &Id) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.id() == id.0)
     }
 
     const fn movement(self) -> EnemyMovementKind {
@@ -307,6 +311,52 @@ impl Biome1Enemy {
     pub fn counter_ticks_remaining(&self) -> Option<u16> {
         self.counter_remaining
     }
+}
+
+pub fn validate_biome1_levels(levels: &[Level]) -> Result<(), Biome1EnemyError> {
+    let mut first_levels = 0;
+    for (index, level) in levels.iter().enumerate() {
+        let biome_spawns: Vec<_> = level
+            .spawns
+            .iter()
+            .filter(|spawn| Biome1EnemyKind::from_id(&spawn.enemy_id).is_some())
+            .collect();
+        if level.order != 1 {
+            if let Some(spawn) = biome_spawns.first() {
+                return Err(Biome1EnemyError(format!(
+                    "levels[{index}].spawns: {} is exclusive to level 1",
+                    spawn.enemy_id.0
+                )));
+            }
+            continue;
+        }
+        first_levels += 1;
+        let sequence: Vec<_> = biome_spawns
+            .iter()
+            .map(|spawn| Biome1EnemyKind::from_id(&spawn.enemy_id).unwrap())
+            .collect();
+        if sequence != Biome1EnemyKind::ALL {
+            return Err(Biome1EnemyError(format!(
+                "levels[{index}].spawns: expected Pouncer, Evader, ZoneWarden, Guardian in tutorial order"
+            )));
+        }
+        if biome_spawns.windows(2).any(|pair| {
+            pair[0].first_tick > pair[1].first_tick
+                || pair[0].position.x > pair[1].position.x
+                || pair[0].count != 1
+                || pair[1].count != 1
+        }) {
+            return Err(Biome1EnemyError(format!(
+                "levels[{index}].spawns: invalid biome 1 tutorial timing, positions or counts"
+            )));
+        }
+    }
+    if first_levels != 1 {
+        return Err(Biome1EnemyError(format!(
+            "expected exactly one level 1 with four biome 1 enemies, got {first_levels}"
+        )));
+    }
+    Ok(())
 }
 
 fn center(body: Aabb) -> Vec2 {

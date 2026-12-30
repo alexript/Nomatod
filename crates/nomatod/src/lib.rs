@@ -3,6 +3,7 @@ pub mod arsenal_visual;
 pub mod artifacts;
 pub mod audio_sfx;
 pub mod biome1_enemies;
+pub mod biome1_runtime;
 pub mod biome1_visual;
 pub mod bombardier;
 pub mod bombardier_visual;
