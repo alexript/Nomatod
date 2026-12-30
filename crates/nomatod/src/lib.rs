@@ -1,5 +1,6 @@
 pub mod artifacts;
 pub mod bombardier;
+pub mod bombardier_visual;
 pub mod campaign_flow;
 pub mod character_animation;
 pub mod combat;
