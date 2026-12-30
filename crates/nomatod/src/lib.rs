@@ -8,6 +8,7 @@ pub mod biome1_visual;
 pub mod biome2_enemies;
 pub mod biome2_runtime;
 pub mod biome2_visual;
+pub mod biome3_enemies;
 pub mod bombardier;
 pub mod bombardier_visual;
 pub mod campaign_flow;
