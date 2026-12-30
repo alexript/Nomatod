@@ -1,6 +1,6 @@
 use syringa_p::input::InputSnapshot;
 
-use crate::content::Operator;
+use crate::content::{Id, Operator};
 use crate::controls::ControlSettings;
 use crate::inventory::BrigadeInventory;
 use crate::results::ResultModel;
@@ -14,11 +14,21 @@ pub struct GameplaySession {
 
 impl GameplaySession {
     pub fn new(
+        level_id: &Id,
         operator: Operator,
         mut inventory: BrigadeInventory,
     ) -> Result<Self, VerticalSliceError> {
         inventory.start_level();
-        let mut room = VerticalSliceRoom::load_level1_with_operator(operator)?;
+        let mut room = match level_id.0.as_str() {
+            "level.vertical_slice" => VerticalSliceRoom::load_level1_with_operator(operator)?,
+            "level.biome2" => VerticalSliceRoom::load_level2_with_operator(operator)?,
+            _ => {
+                return Err(VerticalSliceError(format!(
+                    "unsupported gameplay level `{}`",
+                    level_id.0
+                )));
+            }
+        };
         room.sync_inventory(inventory.clone());
         Ok(Self {
             room,

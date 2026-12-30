@@ -144,6 +144,19 @@ impl Biome2Encounter {
         target_alive: bool,
         fixed_dt: f32,
     ) -> Result<(), Biome2EnemyError> {
+        let mut combat = self.combat.clone();
+        let result = self.step_level_with_combat(&mut combat, target, target_alive, fixed_dt);
+        self.combat = combat;
+        result
+    }
+
+    pub fn step_level_with_combat(
+        &mut self,
+        combat: &mut CombatWorld,
+        target: CombatTarget,
+        target_alive: bool,
+        fixed_dt: f32,
+    ) -> Result<(), Biome2EnemyError> {
         let events = self
             .compiled
             .interactions
@@ -172,23 +185,23 @@ impl Biome2Encounter {
         }
         if let Some(boss) = &self.boss {
             if boss.active() && !boss.defeated() {
-                self.combat.insert_target(CombatTarget {
+                combat.insert_target(CombatTarget {
                     damage: DamageTarget::new(boss.actor().ai().id(), Team::Enemy),
                     body: boss.actor().body(),
                 });
             }
         }
-        self.step(target, target_alive, fixed_dt)?;
+        self.step_with_combat(combat, target, target_alive, fixed_dt)?;
         if let Some(boss) = &mut self.boss {
             boss.step(
                 &self.compiled.platform,
-                &mut self.combat,
+                combat,
                 target,
                 target_alive,
                 fixed_dt,
             );
             if boss.defeated() {
-                self.combat.remove_target(boss.actor().ai().id());
+                combat.remove_target(boss.actor().ai().id());
             }
             if let Some(reward) = boss.take_reward() {
                 self.boss_rewards.push(reward);
