@@ -1,0 +1,17 @@
+---
+schema: 1
+id: SUB-01MB3K9CX7MG7NCDDPZ6R5MF40
+kind: subtask
+title: Устранить повторные аллокации кадра
+priority: 30
+parent: TSK-01MB1M1AV9W1FC47803GDS24HN
+created_at: 2026-12-30T13:47:29.57523Z
+updated_at: 2026-12-30T13:47:29.57523Z
+completed_at: null
+reopened_at: null
+deleted_at: null
+---
+
+Устранить повторные аллокации: LayeredScene без layer ID vectors и с reserve mesh/draw_order, общие lyon tessellators, ParticleSystem pending emissions с постоянной capacity.
+
+<!-- tasking-decompose:fingerprint=5b139c5c1fb49576d7c4ac50f72ec41f5564a3d0d9e93b208072304f75cb4da7:index=0 -->
