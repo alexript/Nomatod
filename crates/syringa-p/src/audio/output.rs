@@ -122,6 +122,7 @@ impl Error for AudioError {
 pub struct AudioOutput {
     stream: cpal::Stream,
     producer: HeapProd<AudioCommand>,
+    pcm_producer: HeapProd<f32>,
     info: AudioStreamInfo,
     errors: Arc<AtomicU64>,
     next_voice_id: u16,
@@ -148,6 +149,8 @@ impl AudioOutput {
         let channels = config.channels;
         let ring = HeapRb::new(queue_capacity.max(2));
         let (producer, consumer) = ring.split();
+        let pcm_ring = HeapRb::new(65_536);
+        let (pcm_producer, pcm_consumer) = pcm_ring.split();
         let errors = Arc::new(AtomicU64::new(0));
         let mixer = StereoMixer::new(max_voices, 64);
         let stream = match sample_format {
@@ -155,6 +158,7 @@ impl AudioOutput {
                 &device,
                 &config,
                 consumer,
+                pcm_consumer,
                 mixer,
                 max_voices,
                 errors.clone(),
@@ -164,6 +168,7 @@ impl AudioOutput {
                 &device,
                 &config,
                 consumer,
+                pcm_consumer,
                 mixer,
                 max_voices,
                 errors.clone(),
@@ -173,6 +178,7 @@ impl AudioOutput {
                 &device,
                 &config,
                 consumer,
+                pcm_consumer,
                 mixer,
                 max_voices,
                 errors.clone(),
@@ -184,6 +190,7 @@ impl AudioOutput {
         Ok(Self {
             stream,
             producer,
+            pcm_producer,
             info: AudioStreamInfo {
                 device_name,
                 sample_rate,
@@ -332,6 +339,16 @@ impl AudioOutput {
         self.send(AudioCommand::DistortionParameters { bus, parameters })
     }
 
+    /// Queues interleaved PCM samples for the native stream without callback allocation.
+    pub fn queue_samples(&mut self, samples: &[f32]) -> Result<(), AudioError> {
+        let written = self.pcm_producer.push_slice(samples);
+        if written == samples.len() {
+            Ok(())
+        } else {
+            Err(AudioError::QueueFull)
+        }
+    }
+
     /// Pauses the native stream without discarding mixer state.
     pub fn pause(&mut self) -> Result<(), AudioError> {
         self.stream.pause().map_err(AudioError::PauseStream)?;
@@ -368,10 +385,12 @@ impl AudioOutput {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_stream<T, F>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
     mut consumer: HeapCons<AudioCommand>,
+    mut pcm_consumer: HeapCons<f32>,
     mut mixer: StereoMixer,
     max_voices: usize,
     errors: Arc<AtomicU64>,
@@ -409,6 +428,7 @@ where
                         channels,
                         sample_rate,
                     );
+                    drain_pcm(&mut pcm_consumer, &mut music[..length]);
                     synth.mix_into(&mut music[..length]);
                     sfx_synth.mix_into(&mut sfx[..length]);
                     effects.process_bus(AudioBus::Music, &mut music[..length], channels);
@@ -430,6 +450,11 @@ where
             None,
         )
         .map_err(AudioError::BuildStream)
+}
+
+fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) {
+    let read = consumer.pop_slice(output);
+    output[read..].fill(0.0);
 }
 
 fn drain_commands(
@@ -571,6 +596,16 @@ mod tests {
             mixer.mix(&mut output, 2, 48_000);
         }
         assert_eq!(mixer.active_voices(), 0);
+    }
+
+    #[test]
+    fn pcm_samples_preserve_order_and_silence_underrun() {
+        let ring = HeapRb::new(8);
+        let (mut producer, mut consumer) = ring.split();
+        assert_eq!(producer.push_slice(&[0.1, 0.2, 0.3]), 3);
+        let mut output = [0.0; 5];
+        drain_pcm(&mut consumer, &mut output);
+        assert_eq!(output, [0.1, 0.2, 0.3, 0.0, 0.0]);
     }
 
     #[test]

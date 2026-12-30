@@ -170,6 +170,17 @@ impl GameFeedback {
         }
     }
 
+    pub fn render_audio_buses(&mut self, music: &mut [f32], sfx: &mut [f32]) {
+        self.music.render(music);
+        self.synth.mix_into(sfx);
+        for sample in music {
+            *sample = sample.clamp(-1.0, 1.0);
+        }
+        for sample in sfx {
+            *sample = sample.clamp(-1.0, 1.0);
+        }
+    }
+
     pub fn render(
         &mut self,
         scene: &mut Scene,
@@ -216,6 +227,10 @@ impl GameFeedback {
 
     pub fn music_id(&self) -> &crate::content::Id {
         self.music.music_id()
+    }
+
+    pub fn music_total_samples(&self) -> u64 {
+        self.music.total_samples()
     }
 
     pub fn music_sample_for_tick(&self, tick: u32) -> u64 {

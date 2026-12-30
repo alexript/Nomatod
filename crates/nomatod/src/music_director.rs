@@ -86,6 +86,10 @@ impl MusicDirector {
         &self.music_id
     }
 
+    pub fn total_samples(&self) -> u64 {
+        self.sequencer.total_samples()
+    }
+
     pub fn sample_for_tick(&self, tick: u32) -> u64 {
         self.sequencer.sample_for_tick(tick)
     }

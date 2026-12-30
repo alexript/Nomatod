@@ -19,6 +19,8 @@ pub struct ApplicationAudio {
     feedback: GameFeedback,
     backend: AudioBackend,
     settings: GameSettings,
+    sample_rate: u32,
+    sample_fraction: f64,
 }
 
 impl ApplicationAudio {
@@ -43,6 +45,8 @@ impl ApplicationAudio {
             feedback,
             backend,
             settings: GameSettings::default(),
+            sample_rate,
+            sample_fraction: 0.0,
         };
         audio.apply_settings(settings);
         Ok(audio)
@@ -119,10 +123,35 @@ impl ApplicationAudio {
 
     pub fn step(&mut self, speed: f32, grounded: bool) {
         self.feedback.step(speed, grounded, 1.0 / 60.0);
+        self.stream_audio();
+    }
+
+    fn stream_audio(&mut self) {
+        let exact_samples = f64::from(self.sample_rate) / 60.0;
+        let count = (self.sample_fraction + exact_samples).round() as usize;
+        self.sample_fraction += exact_samples - count as f64;
+        let mut music = [0.0_f32; 2_048];
+        let mut sfx = [0.0_f32; 2_048];
+        self.feedback
+            .render_audio_buses(&mut music[..count], &mut sfx[..count]);
+        let music_volume = self.settings.preferences.music_volume;
+        let sfx_volume = self.settings.preferences.sfx_volume;
+        for index in 0..count {
+            music[index] = music[index] * music_volume + sfx[index] * sfx_volume;
+        }
+        if let AudioBackend::Native(output) = &mut self.backend {
+            if let Err(error) = output.queue_samples(&music[..count]) {
+                eprintln!("Music streaming failed: {error}");
+            }
+        }
     }
 
     pub fn render_audio(&mut self, output: &mut [f32]) {
         self.feedback.render_audio(output);
+    }
+
+    pub fn music_total_samples(&self) -> u64 {
+        self.feedback.music_total_samples()
     }
 
     pub fn music_cue(&self) -> MusicCue {
@@ -187,5 +216,26 @@ fn event_sound(event: &VerticalSliceEvent) -> Option<GameSound> {
         VerticalSliceEvent::PlayerDied(_) => Some(GameSound::Death),
         VerticalSliceEvent::AttemptRestarted(_) => Some(GameSound::UiCancel),
         VerticalSliceEvent::Evacuated => Some(GameSound::Evacuation),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::campaign_balance::balance_operators;
+
+    use super::*;
+
+    #[test]
+    fn streaming_advances_music_at_native_sample_rate() {
+        let mut audio =
+            ApplicationAudio::new(&balance_operators()[0], 0, GameSettings::default()).unwrap();
+        for _ in 0..60 {
+            audio.step(0.0, true);
+        }
+        assert_eq!(audio.music_total_samples(), u64::from(audio.sample_rate));
+        let mut samples = [0.0_f32; 960];
+        audio.render_audio(&mut samples);
+        assert!(samples.iter().all(|sample| sample.is_finite()));
+        assert!(samples.iter().any(|sample| sample.abs() > 0.0001));
     }
 }
