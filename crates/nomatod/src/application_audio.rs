@@ -65,6 +65,11 @@ impl ApplicationAudio {
             if let Err(error) = output.set_sfx_volume(settings.preferences.sfx_volume) {
                 eprintln!("SFX volume update failed: {error}");
             }
+            if let Err(error) =
+                output.set_effect_bypass(AudioBus::Sfx, EffectKind::Distortion, true)
+            {
+                eprintln!("SFX distortion update failed: {error}");
+            }
             for (bus, effect) in [
                 (AudioBus::Music, EffectKind::Reverb),
                 (AudioBus::Sfx, EffectKind::Delay),

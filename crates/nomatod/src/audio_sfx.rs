@@ -67,9 +67,9 @@ impl GameSound {
                 Self::Death => (FmPatch::bass(), 82.0, 0.68, 72, 30, 3, 0.3, 0.04),
                 Self::Boss => (FmPatch::bell(), 68.0, 0.75, 84, 30, 3, 0.4, 0.05),
                 Self::Evacuation => (FmPatch::bell(), 880.0, 0.6, 78, 30, 3, 0.2, 0.03),
-                Self::UiMove => (FmPatch::bell(), 940.0, 0.22, 4, 2, 2, 0.0, 0.0),
-                Self::UiConfirm => (FmPatch::bell(), 660.0, 0.36, 12, 3, 2, 0.0, 0.0),
-                Self::UiCancel => (FmPatch::lead(), 220.0, 0.32, 11, 3, 2, 0.0, 0.0),
+                Self::UiMove => (FmPatch::simple(), 330.0, 0.10, 3, 2, 2, 0.0, 0.0),
+                Self::UiConfirm => (FmPatch::simple(), 440.0, 0.12, 4, 3, 2, 0.0, 0.0),
+                Self::UiCancel => (FmPatch::simple(), 220.0, 0.10, 4, 3, 2, 0.0, 0.0),
             };
         let envelope = match self {
             Self::Footstep => (0.001, 0.035, 0.0, 0.025),
@@ -404,8 +404,8 @@ mod tests {
         assert_eq!(two.start.frequency, same_two.start.frequency);
         let ui_one = first.trigger(GameSound::UiMove).unwrap();
         let ui_two = reference.trigger(GameSound::UiMove).unwrap();
-        assert_eq!(ui_one.start.frequency, 940.0);
-        assert_eq!(ui_two.start.frequency, 940.0);
+        assert_eq!(ui_one.start.frequency, 330.0);
+        assert_eq!(ui_two.start.frequency, 330.0);
     }
 
     #[test]
@@ -423,6 +423,16 @@ mod tests {
         assert_eq!(director.active_voices(), 3);
         assert!(director.stats().suppressed >= 1);
         assert!(director.stats().stolen >= 1);
+    }
+
+    #[test]
+    fn menu_sounds_are_quiet_and_short() {
+        for sound in [GameSound::UiMove, GameSound::UiConfirm, GameSound::UiCancel] {
+            let definition = sound.definition();
+            assert!(definition.velocity <= 0.12);
+            assert!(definition.frequency <= 440.0);
+            assert!(definition.duration_ticks <= 4);
+        }
     }
 
     #[test]
