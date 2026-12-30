@@ -249,8 +249,8 @@
         "amount": 22.0,
         "kind": "kinetic"
       },
-      "fire_mode": "charge",
-      "cooldown_ticks": 12,
+      "fire_mode": "automatic",
+      "cooldown_ticks": 9,
       "energy_per_shot": 2.0,
       "projectile": {
         "speed": 22.0,
@@ -329,8 +329,8 @@
         "amount": 22.0,
         "kind": "explosive"
       },
-      "fire_mode": "automatic",
-      "cooldown_ticks": 12,
+      "fire_mode": "burst",
+      "cooldown_ticks": 11,
       "energy_per_shot": 2.0,
       "projectile": {
         "speed": 22.0,
@@ -409,7 +409,7 @@
         "amount": 22.0,
         "kind": "electric"
       },
-      "fire_mode": "automatic",
+      "fire_mode": "burst",
       "cooldown_ticks": 12,
       "energy_per_shot": 2.0,
       "projectile": {
