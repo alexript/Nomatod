@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "enemies": [
+    {
+      "id": "enemy.l2_charger",
+      "name": "enemy.l2_charger.name",
+      "boss": false,
+      "health": 65.0,
+      "movement": {"kind": "ground", "speed": 4.5, "acceleration": 24.0, "jump_speed": 8.0},
+      "attacks": [{"name": "enemy.l2_charger.attack", "damage": {"amount": 14.0, "kind": "kinetic"}, "cooldown_ticks": 58, "range": 2.4, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.7, "y": -0.4}, {"x": 0.3, "y": -0.4}, {"x": 0.75, "y": 0.0}, {"x": 0.3, "y": 0.4}, {"x": -0.7, "y": 0.2}], "style": {"fill": [0.5, 0.32, 0.22, 1.0], "stroke": [0.98, 0.88, 0.72, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l2_mortar",
+      "name": "enemy.l2_mortar.name",
+      "boss": false,
+      "health": 50.0,
+      "movement": {"kind": "flying", "speed": 2.8, "acceleration": 16.0, "jump_speed": null},
+      "attacks": [{"name": "enemy.l2_mortar.attack", "damage": {"amount": 12.0, "kind": "explosive"}, "cooldown_ticks": 76, "range": 10.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "rectangle", "center": {"x": 0.0, "y": 0.0}, "half_extents": {"x": 0.65, "y": 0.35}, "style": {"fill": [0.4, 0.3, 0.5, 1.0], "stroke": [0.92, 0.86, 0.98, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l2_drifter",
+      "name": "enemy.l2_drifter.name",
+      "boss": false,
+      "health": 45.0,
+      "movement": {"kind": "flying", "speed": 4.0, "acceleration": 24.0, "jump_speed": null},
+      "attacks": [{
+        "name": "enemy.l2_drifter.attack",
+        "damage": {"amount": 10.0, "kind": "arcane"},
+        "cooldown_ticks": 48,
+        "range": 8.0,
+        "projectile": {"speed": 11.0, "radius": 0.12, "lifetime_ticks": 80, "piercing": 0, "appearance": {"shapes": [{"kind": "circle", "center": {"x": 0.0, "y": 0.0}, "radius": 0.12, "style": {"fill": [0.7, 0.55, 0.95, 1.0], "stroke": null, "stroke_width": 0.0}}]}}
+      }],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": 0.0, "y": 0.65}, {"x": 0.5, "y": 0.0}, {"x": 0.0, "y": -0.65}, {"x": -0.5, "y": 0.0}], "style": {"fill": [0.35, 0.25, 0.55, 1.0], "stroke": [0.9, 0.85, 0.98, 1.0], "stroke_width": 0.04}}]},
+      "drops": []
+    },
+    {
+      "id": "enemy.l2_minelayer",
+      "name": "enemy.l2_minelayer.name",
+      "boss": false,
+      "health": 70.0,
+      "movement": {"kind": "ground", "speed": 3.0, "acceleration": 18.0, "jump_speed": null},
+      "attacks": [{"name": "enemy.l2_minelayer.attack", "damage": {"amount": 15.0, "kind": "explosive"}, "cooldown_ticks": 70, "range": 6.0, "projectile": null}],
+      "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.6, "y": -0.5}, {"x": 0.6, "y": -0.5}, {"x": 0.45, "y": 0.25}, {"x": 0.0, "y": 0.55}, {"x": -0.45, "y": 0.25}], "style": {"fill": [0.5, 0.45, 0.25, 1.0], "stroke": [0.98, 0.92, 0.75, 1.0], "stroke_width": 0.05}}]},
+      "drops": []
+    }
+  ]
+}
