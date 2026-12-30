@@ -9,8 +9,9 @@ depends_on:
     - TSK-01MB1KRB73ZAP6J2TM02QEB79P
     - TSK-01MB1KRBGZYSJ6YH3QHY2GKTJV
     - TSK-01MB1KV3AFVXR05DJJP2QGF4EG
+result: 'Инвентарь и смена экипировки завершены. Коммит 3bfa68d: общий арсенал и шесть Loadout, BetweenLevels/InLevel permissions, запрет смены оператора в попытке, активное оружие/upgrades в любой момент, экипировка остальных только между уровнями, WeaponRuntime/OperatorStats rebuild с energy fraction и ActiveShot. Коммит c4c6c2c: UI enabled/disabled модель с локализованными причинами и --inventory-smoke. Реальный Fire/WeaponNext input подтвердил смену DamageType/Projectile и ресурсов; UI и логика запрещают одинаковые операции. Все стандартные проверки и 175 тестов прошли.'
 created_at: 2026-12-29T19:18:42.8590431Z
-updated_at: 2026-12-30T00:12:47.5756043Z
+updated_at: 2026-12-30T00:12:57.1711356Z
 completed_at: 2026-12-30T00:12:47.5756043Z
 reopened_at: null
 deleted_at: null
