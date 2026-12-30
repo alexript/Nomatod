@@ -8,8 +8,9 @@ parent: STO-01MB1KJW99M4BN5A4440KBDW3D
 depends_on:
     - TSK-01MB1KNECBR8KAZD4EY85B1S6P
     - TSK-01MB1KV6C9P48JWCBHPP4131X1
+result: 'Четыре уникальных врага финального биома реализованы через три подзадачи. Aegis/Nullifier имеют уязвимости специализаций, Overlord меняет атаки по фазам здоровья, Harbinger открывает уязвимое окно после радиального залпа. Векторные силуэты и телеграфы различимы, сложность согласована с финальной экипировкой. Data-driven спавны эксклюзивны уровню 5. --biome5-enemies-smoke проверяет все уязвимости и vector scenes; biome4, level-loader, enemy и vector smoke зелёные. fmt/clippy и 273 workspace-теста пройдены. Коммиты: 81fc13c, fbc61df, 87382f5.'
 created_at: 2026-12-29T19:18:45.9109879Z
-updated_at: 2026-12-30T11:13:49.669131Z
+updated_at: 2026-12-30T11:14:14.5021407Z
 completed_at: 2026-12-30T11:13:49.669131Z
 reopened_at: null
 deleted_at: null
