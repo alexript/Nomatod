@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB3YB9Y80D0R2VBNZ03Y1M6P
 depends_on:
     - SUB-01MB3ZFCJ5PP16FBS5AQVATGSX
+result: Playable-задача разделена на базовую gameplay-сессию первого уровня, расширение на все уровни и механики операторов, затем векторный rendering и интерактивную приёмку.
 created_at: 2026-12-30T17:01:31.4805026Z
-updated_at: 2026-12-30T17:20:45.2110249Z
-completed_at: null
+updated_at: 2026-12-30T17:59:57.9318492Z
+completed_at: 2026-12-30T17:59:57.9318492Z
 reopened_at: null
 deleted_at: null
 ---
