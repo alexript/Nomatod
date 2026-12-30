@@ -13,9 +13,10 @@ depends_on:
     - TSK-01MB1KY7M9MP6A16GPFZGSMWPQ
     - TSK-01MB1KY830TYBAGBRZ8PKS2WK8
     - TSK-01MB1KY8EASSFEEEH2P0BEEFMT
+result: 'Добавлен общий валидатор проходимости и наполнения кампании. Он проверяет старт и supporting geometry, чекпоинты, соответствие наград pickups, границы, extraction, spawn counts и ссылки encounter/boss, а также вызывает специализированные валидаторы уровней 1–5 и общий enemy validator. --campaign-routes-smoke выполняет 30 воспроизводимых fixed-tick прохождений: шесть операторов на каждом из пяти уровней (925/996/996/1079/996 ticks по уровням), и negative structural check. Unit-тесты отдельно подтверждают диагностику отсутствующего checkpoint, unknown enemy и заблокированной геометрии. Проверка добавлена в CI на трёх ОС. Проверки: fmt, clippy -D warnings, cargo test --workspace (299 тестов), campaign-routes/campaign-enemies smoke. Коммит da271aa.'
 created_at: 2026-12-29T19:20:24.6841944Z
-updated_at: 2026-12-29T19:26:45.6499164Z
-completed_at: null
+updated_at: 2026-12-30T12:55:39.3984815Z
+completed_at: 2026-12-30T12:55:39.3984815Z
 reopened_at: null
 deleted_at: null
 ---
