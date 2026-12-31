@@ -17,6 +17,9 @@ use crate::graphics::text::{TextRun, TextStyle, VectorFont};
 use crate::graphics::ui::UiRect;
 use crate::graphics::vector::{Fill, Paint, Scene, Stroke, Transform2, VectorPath, VectorPoint};
 
+mod instrument_panels;
+pub use instrument_panels::*;
+
 pub const VIZ_CYAN: Color = Color::rgba(0.32, 0.86, 0.92, 1.0);
 pub const VIZ_AMBER: Color = Color::rgba(0.98, 0.72, 0.24, 1.0);
 pub const VIZ_GREEN: Color = Color::rgba(0.38, 0.9, 0.52, 1.0);
