@@ -10,9 +10,10 @@ depends_on:
     - TSK-01MB1KYA4D0JZCETCQG5AAKS0V
 related_to:
     - TSK-01MB5QY19X2RJPQJRSE1DKHE25
+    - TSK-01MB5QZBF6M23VYY7EVNZWJS0J
 result: 'FM-звуки интерфейса и игровых событий реализованы коммитами `594de93` и `48c69b2`. Каталог содержит 19 generator-defined сигналов, включая шесть различимых атак, движение, попадания, взрывы, экипировку, смерть, босса, эвакуацию и UI. SfxDirector обеспечивает deterministic variation, cooldown, приоритеты и фиксированную полифонию. AudioOutput передаёт произвольные patch/ID и использует отдельную Sfx FM-шину. `--audio-sfx-smoke` подтверждает bounded chunk-invariant звук, отсутствие роста голосов, release и реальное воспроизведение всех сигналов; прежние audio/effects/FM smoke прошли. Все критерии выполнены: fmt, Clippy `-D warnings`, 214 тестов.'
 created_at: 2026-12-29T19:20:27.7916154Z
-updated_at: 2026-12-31T09:48:59.2683764Z
+updated_at: 2026-12-31T09:49:00.3621278Z
 completed_at: 2026-12-30T02:12:09.5310278Z
 reopened_at: null
 deleted_at: null
