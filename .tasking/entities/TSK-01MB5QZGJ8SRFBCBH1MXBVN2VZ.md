@@ -5,8 +5,11 @@ kind: task
 title: Спроектировать и собрать каркас standalone-редактора музыки syringa-p
 priority: 30
 parent: STO-01MB5QWP3NXC5H9YN6PFQ5VN0Z
+depends_on:
+    - TSK-01MB5QZC6ZBYD2CXS30DZVX4YH
+    - TSK-01MB5QZD6F39E2YQS9WTZEY4PA
 created_at: 2026-12-31T09:47:57.3847228Z
-updated_at: 2026-12-31T09:47:57.3847228Z
+updated_at: 2026-12-31T09:48:33.9170029Z
 completed_at: null
 reopened_at: null
 deleted_at: null
