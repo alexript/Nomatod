@@ -13,9 +13,14 @@ use syringa_p::graphics::vector::{
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
+pub mod patch_lab;
 pub mod project;
 pub mod score_view;
 
+use std::path::{Path, PathBuf};
+use syringa_p::audio::resources::{PatchResource, preset_resource_id};
+
+pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
 use project::semitone_shift as shift_semitones;
 pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
@@ -383,6 +388,18 @@ pub enum EditorAction {
     VelocityDown,
     Undo,
     Redo,
+    NextPatchScope,
+    PrevPatchScope,
+    NextOperator,
+    NextLibraryEntry,
+    PrevLibraryEntry,
+    LoadLibraryEntry,
+    SaveToLibrary,
+    AssignToTrack,
+    ExportPatchJson,
+    ImportPatchJson,
+    ValidatePatchRoundtrip,
+    ToggleLiveAudition,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -430,6 +447,9 @@ pub struct EditorState {
     pub cursor_pitch_hz: f32,
     pub selected_note: Option<usize>,
     pub playhead_tick: u32,
+    pub inspector: PatchInspector,
+    pub patch_library: PatchLibrary,
+    pub last_patch_json_path: Option<PathBuf>,
 }
 
 impl Default for EditorState {
@@ -437,7 +457,7 @@ impl Default for EditorState {
         let project = EditorProject::default_project();
         let tempo_bpm = project.tempo_bpm;
         let track_count = project.active_track_count;
-        Self {
+        let mut state = Self {
             panel: EditorPanel::Overview,
             selected_row: 0,
             patch_index: 1,
@@ -465,7 +485,12 @@ impl Default for EditorState {
             cursor_pitch_hz: 261.63,
             selected_note: Some(0),
             playhead_tick: 0,
-        }
+            inspector: PatchInspector::new(),
+            patch_library: PatchLibrary::new(),
+            last_patch_json_path: None,
+        };
+        state.sync_fields_from_inspector();
+        state
     }
 }
 
@@ -475,7 +500,7 @@ impl EditorState {
     pub fn row_count(&self) -> usize {
         match self.panel {
             EditorPanel::Overview => 3,
-            EditorPanel::Patches => 5,
+            EditorPanel::Patches => self.inspector.param_rows().len(),
             EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
             EditorPanel::EffectsMixer => 6,
             EditorPanel::SfxVoices => 4,
@@ -485,6 +510,9 @@ impl EditorState {
 
     /// Builds the current patch with expressive parameters and effect sends.
     pub fn current_patch(&self) -> FmPatch {
+        if self.panel == EditorPanel::Patches {
+            return self.inspector.patch;
+        }
         let mut patch = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()].patch();
         patch.pan = self.pan.clamp(-1.0, 1.0);
         patch.sends.delay = self.delay_send.clamp(0.0, 1.0);
@@ -602,6 +630,26 @@ impl EditorState {
                     EditorAction::VelocityUp
                 };
                 return self.handle_action(action);
+            }
+        }
+
+        if self.panel == EditorPanel::Patches {
+            let patch_key_actions = [
+                (Key::Q, EditorAction::PrevPatchScope),
+                (Key::E, EditorAction::NextPatchScope),
+                (Key::F, EditorAction::NextOperator),
+                (Key::L, EditorAction::LoadLibraryEntry),
+                (Key::O, EditorAction::SaveToLibrary),
+                (Key::B, EditorAction::AssignToTrack),
+                (Key::J, EditorAction::ExportPatchJson),
+                (Key::N, EditorAction::ImportPatchJson),
+                (Key::Y, EditorAction::ValidatePatchRoundtrip),
+                (Key::V, EditorAction::ToggleLiveAudition),
+            ];
+            for (key, action) in patch_key_actions {
+                if input.key(key) == ButtonState::JustPressed {
+                    return self.handle_action(action);
+                }
             }
         }
 
@@ -782,9 +830,76 @@ impl EditorState {
                 }
                 self.sync_after_project_change();
             }
+            EditorAction::NextPatchScope | EditorAction::PrevPatchScope => {
+                let step = if action == EditorAction::NextPatchScope {
+                    1
+                } else {
+                    -1
+                };
+                self.inspector.scope = self.inspector.scope.step(step);
+            }
+            EditorAction::NextOperator => {
+                let next = (self.inspector.operator_index + 1) % 4;
+                self.inspector.set_operator_index(next);
+            }
+            EditorAction::NextLibraryEntry | EditorAction::PrevLibraryEntry => {
+                let len = self.patch_library.len();
+                if len > 0 {
+                    let step = if action == EditorAction::NextLibraryEntry {
+                        1_i64
+                    } else {
+                        -1_i64
+                    };
+                    self.inspector.library_index = (self.inspector.library_index as i64 + step)
+                        .rem_euclid(len as i64)
+                        as usize;
+                }
+            }
+            EditorAction::LoadLibraryEntry => {
+                let _ = self.load_selected_library_entry();
+            }
+            EditorAction::SaveToLibrary => {
+                let _ = self.save_inspector_to_library();
+            }
+            EditorAction::AssignToTrack => {
+                let track = self
+                    .cursor_track
+                    .min(self.project.tracks.len().saturating_sub(1));
+                if let Err(error) = self.assign_inspector_patch_to_track(track) {
+                    self.status = format!("Assign failed: {error}");
+                }
+            }
+            EditorAction::ExportPatchJson => {
+                let path = self.inspector.default_patch_json_path();
+                match self.save_patch_json_to(&path) {
+                    Ok(saved) => {
+                        self.last_patch_json_path = Some(saved.clone());
+                        self.status = format!("Saved patch JSON to {}", saved.display());
+                    }
+                    Err(error) => self.status = format!("JSON export failed: {error}"),
+                }
+            }
+            EditorAction::ImportPatchJson => {
+                let path = self
+                    .last_patch_json_path
+                    .clone()
+                    .unwrap_or_else(|| self.inspector.default_patch_json_path());
+                if let Err(error) = self.load_patch_json_from(&path) {
+                    self.status = format!("JSON import failed: {error}");
+                }
+            }
+            EditorAction::ValidatePatchRoundtrip => {
+                let _ = self.validate_and_roundtrip_current_patch();
+            }
+            EditorAction::ToggleLiveAudition => {
+                self.inspector.live_audition = !self.inspector.live_audition;
+            }
         }
         self.tempo_bpm = self.project.tempo_bpm;
         self.track_count = self.project.active_track_count;
+        if self.panel == EditorPanel::Patches {
+            self.selected_row = self.selected_row.min(self.row_count().saturating_sub(1));
+        }
         EditorCommand::None
     }
 
@@ -834,6 +949,185 @@ impl EditorState {
             .find_note_at(self.cursor_track, self.cursor_tick);
     }
 
+    pub fn sync_fields_from_inspector(&mut self) {
+        self.frequency_hz = self.inspector.frequency_hz;
+        self.velocity = self.inspector.velocity;
+        self.pan = self.inspector.patch.pan;
+        self.delay_send = self.inspector.patch.sends.delay;
+        self.reverb_send = self.inspector.patch.sends.reverb;
+        self.distortion_send = self.inspector.patch.sends.distortion;
+        if let Some(pos) = FmPreset::ALL
+            .iter()
+            .position(|preset| preset.patch() == self.inspector.patch)
+        {
+            self.patch_index = pos;
+        }
+        if self.panel == EditorPanel::Patches {
+            self.selected_row = self.selected_row.min(self.row_count().saturating_sub(1));
+        }
+    }
+
+    pub fn apply_patch_param(&mut self, param: PatchParam, direction: f32) -> bool {
+        let dir_i = if direction >= 0.0 { 1_i64 } else { -1_i64 };
+        let changed = match param {
+            PatchParam::LibraryIndex => {
+                let len = self.patch_library.len();
+                if len == 0 {
+                    false
+                } else {
+                    let before = self.inspector.library_index;
+                    self.inspector.library_index =
+                        (before as i64 + dir_i).rem_euclid(len as i64) as usize;
+                    self.inspector.library_index != before
+                }
+            }
+            PatchParam::LoadLibraryEntry => self.load_selected_library_entry().unwrap_or(false),
+            PatchParam::SaveToLibrary => self.save_inspector_to_library().is_ok(),
+            PatchParam::LiveAudition => {
+                self.inspector.live_audition = !self.inspector.live_audition;
+                true
+            }
+            _ => self.inspector.apply_patch_param(param, direction),
+        };
+        if changed {
+            self.sync_fields_from_inspector();
+        }
+        changed
+    }
+
+    pub fn load_library_entry(&mut self, index: usize) -> Result<bool, String> {
+        let (patch, id) = match self.patch_library.entry(index) {
+            Some(entry) => (entry.patch, entry.id.clone()),
+            None => return Err(format!("library index {index} out of bounds")),
+        };
+        self.inspector.patch = patch;
+        self.inspector.current_patch_id = id;
+        self.inspector.library_index = index;
+        self.inspector.refresh_curves();
+        self.sync_fields_from_inspector();
+        self.status = format!("Loaded library patch {}", self.inspector.current_patch_id);
+        Ok(true)
+    }
+
+    pub fn load_selected_library_entry(&mut self) -> Result<bool, String> {
+        self.load_library_entry(self.inspector.library_index)
+    }
+
+    pub fn save_current_to_library(&mut self, id: &str) -> Result<usize, String> {
+        let index = self.patch_library.save_custom(id, self.inspector.patch)?;
+        self.inspector.current_patch_id = id.to_owned();
+        self.inspector.library_index = index;
+        self.status = format!("Saved library patch {id}");
+        Ok(index)
+    }
+
+    pub fn save_inspector_to_library(&mut self) -> Result<usize, String> {
+        let current_id = self.inspector.current_patch_id.clone();
+        let valid_current = PatchResource::new(&current_id, self.inspector.patch)
+            .validate()
+            .is_ok();
+        let result = if valid_current && !self.patch_library.is_builtin_id(&current_id) {
+            self.patch_library
+                .save_custom(&current_id, self.inspector.patch)
+        } else {
+            self.patch_library
+                .save_patch_as(self.inspector.patch, "editor.user_patch")
+        };
+        match result {
+            Ok(index) => {
+                if let Some(entry) = self.patch_library.entry(index) {
+                    self.inspector.current_patch_id = entry.id.clone();
+                    self.status = format!("Saved library patch {}", entry.id);
+                }
+                self.inspector.library_index = index;
+                Ok(index)
+            }
+            Err(error) => {
+                self.status = format!("Library save failed: {error}");
+                Err(error)
+            }
+        }
+    }
+
+    pub fn assign_inspector_patch_to_track(&mut self, track_index: usize) -> Result<bool, String> {
+        self.inspector.patch.validate().map_err(|errs| {
+            let text = errs
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ");
+            self.status = format!("Patch invalid: {text}");
+            text
+        })?;
+        if track_index >= self.project.tracks.len() {
+            return Err(format!("track index {track_index} out of bounds"));
+        }
+        let changed = self
+            .project
+            .set_track_patch(track_index, self.inspector.patch);
+        self.status = format!("Assigned inspector patch to track {}", track_index + 1);
+        Ok(changed)
+    }
+
+    pub fn patch_json(&self) -> Result<String, String> {
+        self.inspector.patch_json()
+    }
+
+    pub fn load_patch_from_json(&mut self, text: &str) -> Result<(), String> {
+        self.inspector.load_patch_from_json(text)?;
+        self.sync_fields_from_inspector();
+        self.status = format!("Loaded patch JSON {}", self.inspector.current_patch_id);
+        Ok(())
+    }
+
+    pub fn save_patch_json_to(&self, path: impl AsRef<Path>) -> Result<PathBuf, String> {
+        self.inspector.save_patch_json_to(path)
+    }
+
+    pub fn load_patch_json_from(&mut self, path: impl AsRef<Path>) -> Result<(), String> {
+        self.inspector.load_patch_json_from(path.as_ref())?;
+        self.last_patch_json_path = Some(path.as_ref().to_path_buf());
+        self.sync_fields_from_inspector();
+        self.status = format!("Loaded patch JSON from {}", path.as_ref().display());
+        Ok(())
+    }
+
+    pub fn validate_and_roundtrip_current_patch(&mut self) -> Result<(), String> {
+        let result = (|| -> Result<(), String> {
+            self.inspector.patch.validate().map_err(|errs| {
+                errs.into_iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })?;
+            let json = self.patch_json()?;
+            let parsed = PatchResource::from_json(&json).map_err(|errs| {
+                errs.into_iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })?;
+            if parsed.patch != self.inspector.patch {
+                return Err("roundtrip patch differs after JSON deserialization".to_owned());
+            }
+            Ok(())
+        })();
+        match result {
+            Ok(()) => {
+                self.status = "Patch valid; JSON roundtrip OK".to_owned();
+                Ok(())
+            }
+            Err(error) => {
+                self.status = format!("Patch validation/roundtrip failed: {error}");
+                Err(error)
+            }
+        }
+    }
+
+    pub fn patch_validation_errors(&self) -> Vec<String> {
+        self.inspector.patch_validation_errors()
+    }
+
     fn panel_index(&self) -> usize {
         EditorPanel::ALL
             .iter()
@@ -843,21 +1137,10 @@ impl EditorState {
 
     pub fn adjust(&mut self, direction: f32) {
         match (self.panel, self.selected_row) {
-            (EditorPanel::Patches, 0) => {
-                self.patch_index = wrap_index(self.patch_index, direction, FmPreset::ALL.len());
-            }
-            (EditorPanel::Patches, 1) => {
-                self.frequency_hz = (self.frequency_hz + direction * 20.0).clamp(40.0, 4_000.0);
-            }
-            (EditorPanel::Patches, 2) => {
-                self.velocity = (self.velocity + direction * 0.05).clamp(0.05, 1.0);
-            }
-            (EditorPanel::Patches, 3) => {
-                self.pan = (self.pan + direction * 0.1).clamp(-1.0, 1.0);
-            }
-            (EditorPanel::Patches, 4) => {
-                self.lfo_vibrato_cents =
-                    (self.lfo_vibrato_cents + direction * 10.0).clamp(0.0, 200.0);
+            (EditorPanel::Patches, row) => {
+                if let Some(param) = self.inspector.param_rows().get(row).copied() {
+                    self.apply_patch_param(param, direction);
+                }
             }
             (EditorPanel::Sequencer, row) => {
                 self.adjust_sequencer_row(row, direction);
@@ -866,12 +1149,18 @@ impl EditorState {
             (EditorPanel::Overview, 2) => {}
             (EditorPanel::EffectsMixer, 0) => {
                 self.delay_send = (self.delay_send + direction * 0.05).clamp(0.0, 1.0);
+                self.inspector.patch.sends.delay = self.delay_send;
+                self.inspector.refresh_curves();
             }
             (EditorPanel::EffectsMixer, 1) => {
                 self.reverb_send = (self.reverb_send + direction * 0.05).clamp(0.0, 1.0);
+                self.inspector.patch.sends.reverb = self.reverb_send;
+                self.inspector.refresh_curves();
             }
             (EditorPanel::EffectsMixer, 2) => {
                 self.distortion_send = (self.distortion_send + direction * 0.05).clamp(0.0, 1.0);
+                self.inspector.patch.sends.distortion = self.distortion_send;
+                self.inspector.refresh_curves();
             }
             (EditorPanel::EffectsMixer, 3) => {
                 self.music_volume = (self.music_volume + direction * 0.05).clamp(0.0, 1.0);
@@ -895,9 +1184,16 @@ impl EditorState {
             }
             (EditorPanel::Overview, 0) => {
                 self.patch_index = wrap_index(self.patch_index, direction, FmPreset::ALL.len());
+                let preset = FmPreset::ALL[self.patch_index];
+                self.inspector.patch = preset.patch();
+                self.inspector.current_patch_id = preset_resource_id(preset).to_owned();
+                self.inspector.refresh_curves();
+                self.sync_fields_from_inspector();
             }
             (EditorPanel::Overview, 1) => {
                 self.frequency_hz = (self.frequency_hz + direction * 20.0).clamp(40.0, 4_000.0);
+                self.inspector.frequency_hz = self.frequency_hz;
+                self.inspector.refresh_curves();
             }
             _ => {}
         }
@@ -991,13 +1287,40 @@ impl EditorState {
     }
 
     pub fn row_label_value(&self, row: usize) -> (String, String, bool) {
+        if self.panel == EditorPanel::Patches {
+            let rows = self.inspector.param_rows();
+            let Some(param) = rows.get(row).copied() else {
+                return (String::new(), String::new(), false);
+            };
+            if param == PatchParam::LibraryIndex {
+                let idx = self
+                    .inspector
+                    .library_index
+                    .min(self.patch_library.len().saturating_sub(1));
+                let id = self
+                    .patch_library
+                    .entry(idx)
+                    .map(|entry| entry.id.as_str())
+                    .unwrap_or("none");
+                return (
+                    format!(
+                        "Library [{}/{}]",
+                        self.inspector.library_index + 1,
+                        self.patch_library.len()
+                    ),
+                    id.to_owned(),
+                    false,
+                );
+            }
+            return self.inspector.param_label_value(param);
+        }
         let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
         let sfx_preset = FmPreset::ALL[self.sfx_patch_index % FmPreset::ALL.len()];
         match (self.panel, row) {
-            (EditorPanel::Overview, 0) | (EditorPanel::Patches, 0) => {
+            (EditorPanel::Overview, 0) => {
                 ("Instrument preset".into(), format!("{preset:?}"), false)
             }
-            (EditorPanel::Overview, 1) | (EditorPanel::Patches, 1) => (
+            (EditorPanel::Overview, 1) => (
                 "Test note Hz".into(),
                 format!("{:.1}", self.frequency_hz),
                 false,
@@ -1005,15 +1328,6 @@ impl EditorState {
             (EditorPanel::Overview, 2) => {
                 ("Test note".into(), "Space/Enter/South to play".into(), true)
             }
-            (EditorPanel::Patches, 2) => {
-                ("Velocity".into(), format!("{:.2}", self.velocity), false)
-            }
-            (EditorPanel::Patches, 3) => ("Pan".into(), format!("{:.1}", self.pan), false),
-            (EditorPanel::Patches, 4) => (
-                "LFO vibrato cents".into(),
-                format!("{:.0}", self.lfo_vibrato_cents),
-                false,
-            ),
             (EditorPanel::Sequencer, 0) => {
                 ("Tempo BPM".into(), format!("{:.0}", self.tempo_bpm), false)
             }
@@ -1241,7 +1555,6 @@ impl EditorApp {
 
     /// Renders the selected test patch offline and returns peak amplitude.
     pub fn render_offline_preview(&self, samples: usize) -> Result<Vec<f32>, String> {
-        let mut synth = FmSynth::new(self.state.polyphony, 48_000);
         let patch = self.state.current_patch();
         let role = if self.state.panel == EditorPanel::SfxVoices {
             VoiceKind::Sfx
@@ -1253,10 +1566,14 @@ impl EditorApp {
         } else {
             patch
         };
-        synth.note_on_role(patch, self.state.frequency_hz, self.state.velocity, role);
-        let mut samples = vec![0.0_f32; samples.max(64)];
-        synth.render(&mut samples);
-        synth.note_off(FmNoteId(1));
+        let mut synth = Box::new(FmSynth::new(self.state.polyphony, 48_000));
+        let id = synth.note_on_role(patch, self.state.frequency_hz, self.state.velocity, role);
+        let total = samples.max(64);
+        let mut samples = vec![0.0_f32; total];
+        let gate = (total * 7 / 10).clamp(1, total - 1);
+        synth.render(&mut samples[..gate]);
+        synth.note_off(id);
+        synth.render(&mut samples[gate..]);
         Ok(samples)
     }
 
@@ -1294,12 +1611,24 @@ impl EditorApp {
     }
 
     pub fn handle_action(&mut self, action: EditorAction) -> Result<bool, String> {
+        let before_patch = self.state.inspector.patch;
+        let before_freq = self.state.frequency_hz;
+        let before_vel = self.state.velocity;
         match self.state.handle_action(action) {
             EditorCommand::None => {
                 if action == EditorAction::ToggleMute
                     && let Some(audio) = &mut self.audio
                 {
                     let _ = audio.set_muted(self.state.muted);
+                }
+                let patch_changed = self.state.inspector.patch != before_patch
+                    || self.state.frequency_hz != before_freq
+                    || self.state.velocity != before_vel;
+                if self.state.panel == EditorPanel::Patches
+                    && self.state.inspector.live_audition
+                    && patch_changed
+                {
+                    self.audition_inspector_patch();
                 }
                 Ok(false)
             }
@@ -1311,8 +1640,48 @@ impl EditorApp {
         }
     }
 
+    fn audition_inspector_patch(&mut self) {
+        match self.render_offline_preview(4_096) {
+            Ok(preview) => {
+                let peak = preview.iter().fold(0.0_f32, |acc, s| acc.max(s.abs()));
+                if peak.is_finite() {
+                    self.last_peak = peak;
+                }
+                self.state.inspector.auto_audition_count =
+                    self.state.inspector.auto_audition_count.saturating_add(1);
+                self.state.status = format!("Live preview peak {peak:.3}");
+                if let Some(audio) = &mut self.audio {
+                    let _ = audio.set_music_volume(self.state.music_volume);
+                    let _ = audio.set_sfx_volume(self.state.sfx_volume);
+                    let _ = audio.set_muted(self.state.muted);
+                    if peak > 0.001
+                        && let Ok(id) = audio.start_fm_patch(
+                            self.state.inspector.patch,
+                            self.state.frequency_hz,
+                            self.state.velocity,
+                        )
+                    {
+                        self.last_note = Some(id);
+                    }
+                }
+            }
+            Err(error) => self.state.status = format!("Live preview unavailable: {error}"),
+        }
+    }
+
+    pub fn patch_validation_errors(&self) -> Vec<String> {
+        self.state.patch_validation_errors()
+    }
+
+    pub fn assign_inspector_patch_to_track(&mut self, track_index: usize) -> Result<bool, String> {
+        self.state.assign_inspector_patch_to_track(track_index)
+    }
+
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
         let was_muted = self.state.muted;
+        let before_patch = self.state.inspector.patch;
+        let before_freq = self.state.frequency_hz;
+        let before_vel = self.state.velocity;
         let command = self.state.handle_input(input);
         if self.state.muted != was_muted
             && let Some(audio) = &mut self.audio
@@ -1320,7 +1689,18 @@ impl EditorApp {
             let _ = audio.set_muted(self.state.muted);
         }
         match command {
-            EditorCommand::None => Ok(false),
+            EditorCommand::None => {
+                let changed = self.state.inspector.patch != before_patch
+                    || self.state.frequency_hz != before_freq
+                    || self.state.velocity != before_vel;
+                if self.state.panel == EditorPanel::Patches
+                    && self.state.inspector.live_audition
+                    && changed
+                {
+                    self.audition_inspector_patch();
+                }
+                Ok(false)
+            }
             EditorCommand::Audition => {
                 self.play_test_note()?;
                 Ok(false)
@@ -1413,6 +1793,25 @@ impl EditorApp {
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
                 footer,
+            );
+            return;
+        }
+
+        if self.state.panel == EditorPanel::Patches {
+            patch_lab::draw_patch_panel(
+                font,
+                scene,
+                &self.state,
+                (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
+            );
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
+                0.2,
+                right - left - 0.2,
+                Color::rgba(0.72, 0.8, 0.88, 1.0),
+                "Q/E scope  F operator  Arrows/WASD rows  Space audition  L load  O save  B track  J/N JSON  Y check  V live",
             );
             return;
         }
