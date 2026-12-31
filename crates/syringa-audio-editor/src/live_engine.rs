@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use syringa_p::audio::resources::{PatchResource, SfxResource};
 use syringa_p::audio::{
-    Adsr, AudioBus, AudioEffects, EngineTelemetry, FmNoteId, FmPatch, FmSynth, Score, Sequencer,
-    Track, VoiceKind, VoiceSnapshot,
+    Adsr, AudioBus, AudioEffects, EngineTelemetry, FmNoteId, FmPatch, FmSynth, NoteEventConsumer,
+    Score, Sequencer, SequencerNoteEvent, Track, VoiceKind, VoiceSnapshot, note_event_ring,
 };
 
 use crate::mixer_fx::MixerFxSettings;
@@ -65,6 +65,7 @@ pub struct LiveRenderChunk {
     pub mono: Vec<f32>,
     pub music_bus_mono: Vec<f32>,
     pub sfx_bus_mono: Vec<f32>,
+    pub music_dry_mono: Vec<f32>,
 }
 
 impl LiveRenderChunk {
@@ -76,6 +77,7 @@ impl LiveRenderChunk {
             right: vec![0.0; frames],
             mono: vec![0.0; frames],
             music_bus_mono: vec![0.0; frames],
+            music_dry_mono: vec![0.0; frames],
             sfx_bus_mono: vec![0.0; frames],
         }
     }
@@ -101,6 +103,7 @@ pub struct LiveAudioCore {
     pub telemetry: Arc<EngineTelemetry>,
     pub metronome_enabled: bool,
     pub metronome_clicks: u64,
+    pub note_events: Vec<SequencerNoteEvent>,
     project_snapshot: EditorProject,
     loop_fragment: Option<(u32, u32)>,
     playing_sample_clock: u64,
@@ -109,6 +112,7 @@ pub struct LiveAudioCore {
     sfx_offs: Vec<(FmNoteId, u64)>,
     last_sfx_trigger_time: Option<f64>,
     sfx_variation_counter: u32,
+    note_event_consumer: NoteEventConsumer,
 }
 
 impl LiveAudioCore {
@@ -124,12 +128,14 @@ impl LiveAudioCore {
         let telemetry = Arc::new(EngineTelemetry::new(8_192));
         effects.set_telemetry(Some(telemetry.clone()));
 
-        let sequencer = build_form_sequencer(
+        let mut sequencer = build_form_sequencer(
             project,
             fx_settings.polyphony_limit,
             sample_rate,
             Some(&telemetry),
         )?;
+        let (note_producer, note_consumer) = note_event_ring(4_096);
+        sequencer.set_note_event_tap(note_producer);
         let mut sfx_synth = Box::new(FmSynth::new(8, sample_rate));
         sfx_synth.set_polyphony_limit(fx_settings.polyphony_limit.clamp(4, 8));
         sfx_synth.set_telemetry(VoiceKind::Sfx, Some(telemetry.clone()));
@@ -145,6 +151,7 @@ impl LiveAudioCore {
             telemetry,
             metronome_enabled: false,
             metronome_clicks: 0,
+            note_events: Vec::new(),
             project_snapshot: project.clone(),
             loop_fragment: None,
             playing_sample_clock: 0,
@@ -153,6 +160,7 @@ impl LiveAudioCore {
             sfx_offs: Vec::new(),
             last_sfx_trigger_time: None,
             sfx_variation_counter: 0,
+            note_event_consumer: note_consumer,
         };
         Ok(core)
     }
@@ -218,6 +226,13 @@ impl LiveAudioCore {
         Ok(())
     }
 
+    fn attach_note_tap(&mut self) {
+        let (producer, consumer) = note_event_ring(4_096);
+        self.sequencer.set_note_event_tap(producer);
+        self.note_event_consumer = consumer;
+        self.note_events.clear();
+    }
+
     fn rebuild_sequencer(&mut self) -> Result<(), String> {
         let seq = build_sequencer_with_options(
             &self.project_snapshot,
@@ -227,6 +242,7 @@ impl LiveAudioCore {
             Some(&self.telemetry),
         )?;
         self.sequencer = seq;
+        self.attach_note_tap();
         Ok(())
     }
 
@@ -342,6 +358,7 @@ impl LiveAudioCore {
             .apply_transition_to_sequencer(&mut self.sequencer, target_section)
             .map_err(|error| error.to_string())?;
         self.sequencer.set_telemetry(Some(self.telemetry.clone()));
+        self.attach_note_tap();
         Ok(())
     }
 
@@ -558,6 +575,7 @@ impl LiveAudioCore {
             }
         }
 
+        let music_dry_mono = music_mono;
         let mut sfx_stereo = vec![0.0_f32; n * 2];
         for i in 0..n {
             sfx_stereo[2 * i] = sfx_l[i];
@@ -569,6 +587,11 @@ impl LiveAudioCore {
         self.effects.process_bus(AudioBus::Sfx, &mut sfx_stereo, 2);
 
         self.playing_sample_clock = end_clock;
+        self.note_event_consumer.drain(&mut self.note_events);
+        if self.note_events.len() > 4_096 {
+            let excess = self.note_events.len() - 4_096;
+            self.note_events.drain(0..excess);
+        }
 
         let music_snap = self.music_voice_snapshot();
         let sfx_snap = self.sfx_voice_snapshot();
@@ -582,6 +605,7 @@ impl LiveAudioCore {
             mono: vec![0.0; n],
             music_bus_mono: vec![0.0; n],
             sfx_bus_mono: vec![0.0; n],
+            music_dry_mono,
         };
         for i in 0..n {
             chunk.music_bus_mono[i] = 0.5 * (music_stereo[2 * i] + music_stereo[2 * i + 1]);

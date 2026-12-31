@@ -5,7 +5,12 @@
 //! renderer, text outlines through `VectorFont::roboto()`/`TextRun`, and full
 //! keyboard and gamepad navigation via `InputSnapshot` (mouse optional).
 
-use syringa_p::audio::viz::{VoiceHistorySample, VoicePanelOptions, draw_voice_polyphony_panel};
+use syringa_p::audio::spectrogram::{Spectrogram, SpectrogramAnalyzer, SpectrogramConfig};
+use syringa_p::audio::telemetry::{EffectsSnapshot, OutputMetricsSnapshot};
+use syringa_p::audio::viz::{
+    AudioGraphWindow, BusLevels, EffectReturnLevels, LiveAudioBuffer, VoiceHistorySample,
+    VoicePanelOptions, draw_voice_polyphony_panel, note_spans_from_events,
+};
 use syringa_p::audio::{AudioOutput, FmNoteId, FmPatch, FmPreset, FmSynth, VoiceKind};
 use syringa_p::graphics::Color;
 use syringa_p::graphics::text::{TextAlign, TextRun, TextStyle, VectorFont};
@@ -15,18 +20,21 @@ use syringa_p::graphics::vector::{
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
+pub mod export;
 pub mod live_engine;
 pub mod mixer_fx;
 pub mod patch_lab;
 pub mod project;
 pub mod score_view;
 pub mod sfx_lab;
+pub mod visualization;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use syringa_p::audio::resources::{PatchResource, preset_resource_id};
 
+pub use export::{EditorExportOptions, EditorExportPaths, ExportRenderResult};
 pub use live_engine::{BarPosition, LiveAudioCore, LiveRenderChunk, TransportStatus};
 pub use mixer_fx::{BusFxParams, FxMixerParam, MixerFxSettings};
 pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
@@ -36,6 +44,7 @@ pub use project::{
     semitone_shift,
 };
 pub use sfx_lab::{SfxAuditionRender, SfxEditorModel, SfxLayeredPreview, SfxParam};
+pub use visualization::{GraphViewState, OverviewGraphPage};
 
 /// Group of engine capabilities tracked by the editor coverage checklist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -420,6 +429,9 @@ pub enum EditorAction {
     TransportPause,
     ToggleLoopFragment,
     ToggleMetronome,
+    ExportWavAndGraphs,
+    ToggleGraphMode,
+    NextGraphPage,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -476,6 +488,7 @@ pub struct EditorState {
     pub transport: TransportStatus,
     pub loop_fragment_range: Option<(u32, u32)>,
     pub metronome_enabled: bool,
+    pub graph_view: GraphViewState,
 }
 
 impl Default for EditorState {
@@ -520,6 +533,7 @@ impl Default for EditorState {
             transport: TransportStatus::Stopped,
             loop_fragment_range: None,
             metronome_enabled: false,
+            graph_view: GraphViewState::new(),
         };
         state.sync_fields_from_inspector();
         state
@@ -527,7 +541,7 @@ impl Default for EditorState {
 }
 
 pub const SEQUENCER_PARAM_ROWS: usize = 16;
-pub const OVERVIEW_ROW_COUNT: usize = 9;
+pub const OVERVIEW_ROW_COUNT: usize = 13;
 
 impl EditorState {
     pub fn row_count(&self) -> usize {
@@ -593,6 +607,9 @@ impl EditorState {
         }
         if input.key(Key::C) == ButtonState::JustPressed {
             return self.handle_action(EditorAction::ToggleMetronome);
+        }
+        if input.key(Key::F4) == ButtonState::JustPressed {
+            return self.handle_action(EditorAction::ToggleGraphMode);
         }
         if input.key(Key::G) == ButtonState::JustPressed && self.panel == EditorPanel::Sequencer {
             return self.handle_action(EditorAction::ToggleGridFocus);
@@ -1036,6 +1053,15 @@ impl EditorState {
             EditorAction::ToggleMetronome => {
                 self.metronome_enabled = !self.metronome_enabled;
             }
+            EditorAction::ToggleGraphMode => {
+                self.graph_view.toggle_mode();
+            }
+            EditorAction::NextGraphPage => {
+                self.graph_view.next_page();
+            }
+            EditorAction::ExportWavAndGraphs => {
+                self.status = "Export runs in EditorApp".to_owned();
+            }
         }
         self.tempo_bpm = self.project.tempo_bpm;
         self.track_count = self.project.active_track_count;
@@ -1394,6 +1420,17 @@ impl EditorState {
                 self.project
                     .step_pattern(if direction >= 0.0 { 1 } else { -1 });
             }
+            9 => {
+                self.graph_view.page =
+                    self.graph_view
+                        .page
+                        .step(if direction >= 0.0 { 1 } else { -1 });
+            }
+            10 => self.graph_view.toggle_mode(),
+            11 => self.graph_view.pan_recording(direction * 0.1),
+            12 => self
+                .graph_view
+                .zoom_recording(if direction >= 0.0 { 1.25 } else { 0.8 }),
             _ => {}
         }
     }
@@ -1580,6 +1617,26 @@ impl EditorState {
                         self.project.current_pattern,
                         self.project.current_pattern_ref().id
                     ),
+                    false,
+                ),
+                9 => (
+                    "Viz page".into(),
+                    self.graph_view.page.title().to_owned(),
+                    true,
+                ),
+                10 => (
+                    "Graph view".into(),
+                    self.graph_view.mode_title().to_owned(),
+                    true,
+                ),
+                11 => (
+                    "Rec seek s".into(),
+                    format!("{:.2}", self.graph_view.cursor.start_seconds),
+                    false,
+                ),
+                12 => (
+                    "Rec zoom s".into(),
+                    format!("{:.2}", self.graph_view.cursor.window_seconds),
                     false,
                 ),
                 _ => ("Test note".into(), "Space/South plays".into(), true),
@@ -1827,6 +1884,17 @@ pub struct EditorApp {
     last_tick_instant: Option<Instant>,
     native_pcm_pending: VecDeque<f32>,
     voice_history_accum_frames: usize,
+    pub graph_buffer: LiveAudioBuffer,
+    pub live_spectrogram: Option<Spectrogram>,
+    pub last_music_dry_mono: Vec<f32>,
+    pub last_music_wet_mono: Vec<f32>,
+    pub last_render_block_ns: u64,
+    pub render_ratio_history: Vec<(f32, f32)>,
+    pub queue_history: Vec<(f32, f32)>,
+    pub export_dir: PathBuf,
+    pub last_export: Option<EditorExportPaths>,
+    spectrogram_analyzer: SpectrogramAnalyzer,
+    last_spectrogram_pushed: u64,
 }
 
 impl EditorApp {
@@ -1865,8 +1933,32 @@ impl EditorApp {
             last_tick_instant: None,
             native_pcm_pending: VecDeque::new(),
             voice_history_accum_frames: 0,
+            graph_buffer: LiveAudioBuffer::new(
+                sample_rate,
+                visualization::RECORDING_CAPACITY_SECONDS,
+            ),
+            live_spectrogram: None,
+            last_music_dry_mono: Vec::new(),
+            last_music_wet_mono: Vec::new(),
+            last_render_block_ns: 0,
+            render_ratio_history: Vec::new(),
+            queue_history: Vec::new(),
+            export_dir: PathBuf::from("target/audio-diagnostics/editor/default-export"),
+            last_export: None,
+            spectrogram_analyzer: SpectrogramAnalyzer::new(),
+            last_spectrogram_pushed: 0,
         };
         app.play_test_note()?;
+        if let Ok(initial_pcm) = app.render_offline_preview(16_384) {
+            let config = SpectrogramConfig {
+                sample_rate,
+                fft_size: 1024,
+                hop_size: 512,
+                ..Default::default()
+            };
+            app.live_spectrogram =
+                Some(app.spectrogram_analyzer.from_samples(&initial_pcm, &config));
+        }
         Ok(app)
     }
 
@@ -1925,6 +2017,18 @@ impl EditorApp {
     }
 
     pub fn handle_action(&mut self, action: EditorAction) -> Result<bool, String> {
+        if action == EditorAction::ExportWavAndGraphs {
+            let dir = self.export_dir.clone();
+            match self.export_current_audio_and_graphs(&dir) {
+                Ok(paths) => {
+                    self.state.status = format!("Exported WAV/SVG/PNG to {}", dir.display());
+                    self.last_export = Some(paths);
+                }
+                Err(error) => self.state.status = format!("Export failed: {error}"),
+            }
+            return Ok(false);
+        }
+        let graph_view_before = self.state.graph_view;
         let before_patch = self.state.inspector.patch;
         let before_freq = self.state.frequency_hz;
         let before_vel = self.state.velocity;
@@ -1946,6 +2050,9 @@ impl EditorApp {
                 }
                 if let Err(error) = self.sync_live_from_state() {
                     self.state.status = format!("Live sync failed: {error}");
+                }
+                if self.state.graph_view != graph_view_before {
+                    self.refresh_visualizations();
                 }
                 Ok(false)
             }
@@ -2123,7 +2230,30 @@ impl EditorApp {
         let mut rendered = 0;
         while rendered < total_frames {
             let block = (total_frames - rendered).min(live_engine::LIVE_BLOCK_FRAMES);
+            let started = Instant::now();
             let chunk = self.live.advance_frames(block);
+            self.last_render_block_ns = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+            let budget_ns = (live_engine::LIVE_BLOCK_FRAMES as f32 * 1e9 / sr as f32).max(1.0);
+            let ratio = self.last_render_block_ns as f32 / budget_ns;
+            let queue_ratio = self
+                .audio
+                .as_ref()
+                .map(|a| a.queue_fill_ratio())
+                .unwrap_or(0.0);
+            let t = self.live.audio_clock_seconds() as f32;
+            self.render_ratio_history.push((t, ratio));
+            self.queue_history.push((t, queue_ratio));
+            if self.render_ratio_history.len() > 240 {
+                self.render_ratio_history.remove(0);
+            }
+            if self.queue_history.len() > 240 {
+                self.queue_history.remove(0);
+            }
+            if self.live.transport.is_playing() {
+                self.graph_buffer.push_stereo(&chunk.left, &chunk.right);
+            }
+            self.last_music_dry_mono = chunk.music_dry_mono.clone();
+            self.last_music_wet_mono = chunk.music_bus_mono.clone();
             self.live_pcm_stereo
                 .extend_from_slice(&chunk.interleaved_stereo);
             self.live_music_bus_mono
@@ -2172,6 +2302,18 @@ impl EditorApp {
             rendered += block;
         }
         self.state.playhead_tick = self.live.position_ticks();
+        self.state.graph_view.recording_duration_seconds =
+            self.graph_buffer.total_duration_seconds();
+        let min_gap_frames = (0.15 * sr as f32) as u64;
+        if self.live_spectrogram.is_none()
+            || self
+                .graph_buffer
+                .total_pushed_samples()
+                .saturating_sub(self.last_spectrogram_pushed)
+                >= min_gap_frames
+        {
+            self.refresh_visualizations();
+        }
     }
 
     pub fn tick_live(&mut self) {
@@ -2284,7 +2426,62 @@ impl EditorApp {
         self.state.assign_inspector_patch_to_track(track_index)
     }
 
+    pub fn current_graph_window(&self) -> AudioGraphWindow<'_> {
+        self.graph_buffer
+            .window(self.state.graph_view.effective_mode())
+    }
+
+    pub fn refresh_visualizations(&mut self) {
+        self.state.graph_view.recording_duration_seconds =
+            self.graph_buffer.total_duration_seconds();
+        let window = self
+            .graph_buffer
+            .window(self.state.graph_view.effective_mode());
+        if window.left.is_empty() {
+            return;
+        }
+        let config = SpectrogramConfig {
+            sample_rate: self.graph_buffer.sample_rate(),
+            fft_size: 1024,
+            hop_size: 512,
+            ..Default::default()
+        };
+        let spec = self.spectrogram_analyzer.from_samples(window.left, &config);
+        self.live_spectrogram = Some(spec);
+        self.last_spectrogram_pushed = self.graph_buffer.total_pushed_samples();
+    }
+
+    pub fn output_load_snapshot(&self) -> (OutputMetricsSnapshot, f32) {
+        let budget_ns = (live_engine::LIVE_BLOCK_FRAMES as u64 * 1_000_000_000)
+            / u64::from(self.live.sample_rate.max(1));
+        if let Some(audio) = &self.audio {
+            let mut metrics = audio.metrics_snapshot();
+            if metrics.budget_ns == 0 {
+                metrics.budget_ns = budget_ns;
+            }
+            if metrics.render_block_ns == 0 {
+                metrics.render_block_ns = self.last_render_block_ns;
+            }
+            (metrics, audio.queue_fill_ratio())
+        } else {
+            (
+                OutputMetricsSnapshot {
+                    underrun_count: 0,
+                    stream_errors: 0,
+                    render_block_ns: self.last_render_block_ns,
+                    budget_ns,
+                    budget_overruns: 0,
+                },
+                0.0,
+            )
+        }
+    }
+
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
+        if input.key(Key::X) == ButtonState::JustPressed {
+            return self.handle_action(EditorAction::ExportWavAndGraphs);
+        }
+        let graph_view_before = self.state.graph_view;
         let was_muted = self.state.muted;
         let before_patch = self.state.inspector.patch;
         let before_freq = self.state.frequency_hz;
@@ -2309,6 +2506,9 @@ impl EditorApp {
                 if let Err(error) = self.sync_live_from_state() {
                     self.state.status = format!("Live sync failed: {error}");
                 }
+                if self.state.graph_view != graph_view_before {
+                    self.refresh_visualizations();
+                }
                 Ok(false)
             }
             EditorCommand::Audition => {
@@ -2317,6 +2517,205 @@ impl EditorApp {
             }
             EditorCommand::Exit => Ok(true),
         }
+    }
+
+    fn draw_overview_with_engine_graphs(
+        &self,
+        font: &VectorFont<'_>,
+        scene: &mut Scene,
+        rect: (f32, f32, f32, f32),
+    ) {
+        let (x0, y0, x1, y1) = rect;
+        let left_w = (x1 - x0) * 0.31;
+        let px1 = x0 + left_w;
+        score_view::fill_rect(scene, x0, y0, px1, y1, Color::rgba(0.065, 0.09, 0.14, 1.0));
+        score_view::stroke_rect(
+            scene,
+            x0,
+            y0,
+            px1,
+            y1,
+            Color::rgba(0.22, 0.32, 0.44, 1.0),
+            0.02,
+        );
+
+        let rows = self.state.row_count();
+        let selected = self.state.selected_row.min(rows.saturating_sub(1));
+        let start_row = score_view::param_scroll_start(selected, rows, 11);
+        let end_row = (start_row + 11).min(rows);
+        score_view::draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(x0 + 0.18, y1 - 0.42),
+            0.23,
+            left_w - 0.32,
+            Color::rgba(0.45, 0.92, 0.85, 1.0),
+            &format!(
+                "Overview  Row {}/{} ({}-{})",
+                selected + 1,
+                rows,
+                start_row + 1,
+                end_row
+            ),
+        );
+
+        let label_x = x0 + 0.18;
+        let value_x = x0 + 2.95;
+        let mut row_y = y1 - 1.05;
+        for row in start_row..end_row {
+            let (label, value, _) = self.state.row_label_value(row);
+            if row == selected {
+                score_view::fill_rect(
+                    scene,
+                    x0 + 0.08,
+                    row_y - 0.12,
+                    px1 - 0.08,
+                    row_y + 0.34,
+                    Color::rgba(0.16, 0.24, 0.34, 1.0),
+                );
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(label_x, row_y + 0.07),
+                0.2,
+                value_x - label_x - 0.2,
+                if row == selected {
+                    Color::rgba(0.45, 0.92, 0.85, 1.0)
+                } else {
+                    Color::rgba(0.85, 0.88, 0.92, 1.0)
+                },
+                &label,
+            );
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(value_x, row_y + 0.07),
+                0.2,
+                (px1 - 0.14 - value_x).max(0.5),
+                Color::rgba(0.95, 0.82, 0.52, 1.0),
+                &value,
+            );
+            row_y -= 0.48;
+        }
+
+        let pos = self.live.position();
+        let info_lines = [
+            format!(
+                "Transport: {}  Peak {:.3}",
+                self.live.transport.title(),
+                self.last_peak
+            ),
+            format!(
+                "Bar {} Beat {} Tick {} (t={})",
+                pos.bar, pos.beat, pos.tick, pos.total_ticks
+            ),
+            format!(
+                "View: {}  Page: {}",
+                self.state.graph_view.mode_title(),
+                self.state.graph_view.page.title()
+            ),
+            "F4 Live/Rec  X export WAV+SVG/PNG".to_owned(),
+            "P play/pause  H stop  C metronome  Space play".to_owned(),
+        ];
+        let mut info_y = row_y - 0.22;
+        for line in info_lines {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(x0 + 0.18, info_y),
+                0.18,
+                left_w - 0.32,
+                Color::rgba(0.78, 0.86, 0.94, 1.0),
+                &line,
+            );
+            info_y -= 0.38;
+        }
+
+        let Some(spectrogram) = self.live_spectrogram.as_ref() else {
+            return;
+        };
+        let gx0 = px1 + 0.24;
+        let rects = visualization::grid_2x2((gx0, y0, x1, y1));
+        let window = self.current_graph_window();
+        let sr = self.live.sample_rate;
+
+        let events = &self.live.note_events;
+        let seq_total_s = self.live.sequencer.total_samples() as f32 / sr.max(1) as f32;
+        let range_end = seq_total_s.max(2.0);
+        let range_start = (range_end - 4.0).max(0.0);
+        let spans = note_spans_from_events(events, range_end, sr);
+        let timeline = syringa_p::audio::note_events_to_timeline(events, 16, sr);
+        let seq_snapshot = self.live.sequencer.snapshot();
+
+        let effects_snapshot = EffectsSnapshot::capture(self.live.effects());
+        let music_levels = BusLevels::from_pcm(&self.live_music_bus_mono);
+        let sfx_levels = BusLevels::from_pcm(&self.live_sfx_bus_mono);
+        let sends = effects_snapshot.music_sends;
+        let returns = EffectReturnLevels {
+            delay: (music_levels.rms * sends.delay * effects_snapshot.delay.mix).min(1.0),
+            reverb: (music_levels.rms * sends.reverb * effects_snapshot.reverb.mix).min(1.0),
+            distortion: (music_levels.rms * sends.distortion * effects_snapshot.distortion.mix)
+                .min(1.0),
+        };
+        let (metrics, queue_ratio) = self.output_load_snapshot();
+        let dry_ref: &[f32] = if self.last_music_dry_mono.is_empty() {
+            &self.live_music_bus_mono
+        } else {
+            &self.last_music_dry_mono
+        };
+        let wet_ref: &[f32] = if self.last_music_wet_mono.is_empty() {
+            &self.live_music_bus_mono
+        } else {
+            &self.last_music_wet_mono
+        };
+
+        let inputs = visualization::EnginePanelInputs {
+            sample_rate: sr,
+            window,
+            spectrogram,
+            music_voices: self.live.music_voice_snapshot(),
+            sfx_voices: self.live.sfx_voice_snapshot(),
+            voice_history: &self.voice_history,
+            timeline: &timeline,
+            spans: &spans,
+            sequencer: Some(&seq_snapshot),
+            timeline_range_seconds: (range_start, range_end),
+            effects_snapshot: &effects_snapshot,
+            music_bus_levels: music_levels,
+            sfx_bus_levels: sfx_levels,
+            returns,
+            dry: dry_ref,
+            wet: wet_ref,
+            music_muted: self.live.fx_settings.muted,
+            sfx_muted: self.live.fx_settings.muted,
+            output_metrics: &metrics,
+            queue_fill_ratio: queue_ratio,
+            render_ratio_history: &self.render_ratio_history,
+            queue_history: &self.queue_history,
+        };
+
+        match self.state.graph_view.page {
+            OverviewGraphPage::Signal => {
+                visualization::draw_signal_overview_page(font, scene, &rects, &inputs)
+            }
+            OverviewGraphPage::TracksEffects => {
+                visualization::draw_tracks_effects_page(font, scene, &rects, &inputs)
+            }
+        }
+        let page_hint = match self.state.graph_view.page {
+            OverviewGraphPage::Signal => "Waveform | FFT | Spectrogram | Voices",
+            OverviewGraphPage::TracksEffects => "Note timeline | FX mixer | Output load | Envelope",
+        };
+        score_view::draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(x0 + 0.1, -scene.camera.world_height * 0.5 + 0.42),
+            0.2,
+            (x1 - x0) - 0.2,
+            Color::rgba(0.72, 0.8, 0.88, 1.0),
+            &format!("{page_hint}   |   Rows 9-12: page, Live/Rec, Rec seek, Rec zoom"),
+        );
     }
 
     pub fn draw(&self, font: &VectorFont<'_>, scene: &mut Scene) {
@@ -2603,6 +3002,15 @@ impl EditorApp {
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
                 "FX bus row switches Music/SFX params  P play/pause  H stop  C metronome  Space audition  M mute",
+            );
+            return;
+        }
+
+        if self.state.panel == EditorPanel::Overview {
+            self.draw_overview_with_engine_graphs(
+                font,
+                scene,
+                (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
             );
             return;
         }
@@ -3328,5 +3736,282 @@ mod live_ui_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod graph_ui_tests {
+    use super::*;
+    use syringa_p::audio::viz::GraphViewMode;
+    use syringa_p::audio::{FmPatch, RecordedAudio};
+    use syringa_p::input::{Input, Key};
+
+    #[test]
+    fn live_and_recording_share_engine_draw_path_and_seek_zoom_bounds() {
+        let mut app = EditorApp::new(false).unwrap();
+        app.transport_play_pause();
+        app.advance_live(0.2);
+        // Simulate chunks totaling ~1.5 s of recording history (advance_live caps at 0.2 s per call).
+        for _ in 0..7 {
+            app.advance_live(0.2);
+        }
+        let rec_dur = app.graph_buffer.total_duration_seconds();
+        assert!(rec_dur >= 1.4, "rec_dur={rec_dur}");
+        assert_eq!(app.state.graph_view.recording_duration_seconds, rec_dur);
+
+        // Live window ignores cursor position and follows tail.
+        app.state.graph_view.cursor.start_seconds = 0.0;
+        let live_w1_start = {
+            let live_w1 = app.current_graph_window();
+            assert!(!live_w1.left.is_empty());
+            assert!(live_w1.duration_seconds > 0.0);
+            live_w1.start_seconds
+        };
+        app.advance_live(0.1);
+        let live_w2 = app.current_graph_window();
+        assert_ne!(live_w1_start, live_w2.start_seconds);
+
+        // F4 via Input switches to Recording.
+        let mut input = Input::new();
+        input.set_key(Key::F4, true);
+        let snap = input.snapshot();
+        assert!(!app.handle_input(&snap).unwrap());
+        input.set_key(Key::F4, false);
+        input.snapshot();
+        assert!(app.state.graph_view.is_recording());
+        assert!(matches!(
+            app.state.graph_view.mode,
+            GraphViewMode::Recording { .. }
+        ));
+
+        // Row 11 Rec seek Decrease moves start_seconds backward within recording.
+        app.handle_action(EditorAction::SelectPanel(0)).unwrap();
+        app.state.selected_row = 11;
+        let seek_start = app.current_graph_window().start_seconds;
+        app.handle_action(EditorAction::Decrease).unwrap();
+        let seek_back = app.current_graph_window().start_seconds;
+        assert!(
+            seek_back < seek_start,
+            "seek_back={seek_back} seek_start={seek_start}"
+        );
+        assert!(seek_back >= 0.0);
+        app.handle_action(EditorAction::Increase).unwrap();
+        let seek_forward = app.current_graph_window().start_seconds;
+        assert!(seek_forward > seek_back);
+
+        // Row 12 Rec zoom changes window duration.
+        app.state.selected_row = 12;
+        let dur0 = app.current_graph_window().duration_seconds;
+        app.handle_action(EditorAction::Increase).unwrap();
+        let dur1 = app.current_graph_window().duration_seconds;
+        assert!((dur0 - dur1).abs() > 0.005, "dur0={dur0} dur1={dur1}");
+
+        // Shared draw path: draw Signal page in Live and Recording (2 tessellations).
+        let font = VectorFont::roboto().unwrap();
+        app.state.graph_view.page = OverviewGraphPage::Signal;
+        for recording in [false, true] {
+            if recording {
+                app.state.graph_view.set_mode(GraphViewMode::Recording {
+                    cursor: app.state.graph_view.cursor,
+                });
+            } else {
+                app.state.graph_view.set_mode(GraphViewMode::Live {
+                    window_seconds: 0.5,
+                });
+            }
+            app.refresh_visualizations();
+            let mut scene = Scene::new(
+                Color::rgba(0.0, 0.0, 0.0, 1.0),
+                syringa_p::graphics::vector::Camera2 {
+                    center: VectorPoint::default(),
+                    viewport: VectorPoint::new(1280.0, 720.0),
+                    world_height: 12.0,
+                },
+            );
+            app.draw(&font, &mut scene);
+            let mesh = scene.tessellate().unwrap();
+            assert!(mesh.vertices.len() > 2_000);
+            assert!(
+                mesh.vertices
+                    .iter()
+                    .all(|v| v.position.iter().all(|c| c.is_finite()))
+            );
+        }
+
+        // Page 2 (no heatmap) draws note timeline, FX mixer, output load, envelope.
+        app.state.graph_view.next_page();
+        assert_eq!(app.state.graph_view.page, OverviewGraphPage::TracksEffects);
+        let mut scene = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            syringa_p::graphics::vector::Camera2 {
+                center: VectorPoint::default(),
+                viewport: VectorPoint::new(1280.0, 720.0),
+                world_height: 12.0,
+            },
+        );
+        app.draw(&font, &mut scene);
+        let mesh = scene.tessellate().unwrap();
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|v| v.position.iter().all(|c| c.is_finite()))
+        );
+        assert!(
+            app.live
+                .note_events
+                .iter()
+                .any(|e| matches!(e.kind, syringa_p::audio::NoteEventKind::NoteOn))
+        );
+    }
+
+    fn single_tone_project(freq: f32) -> EditorProject {
+        let mut project = EditorProject::default_project();
+        for notes in &mut project.patterns[0].notes_by_track {
+            notes.clear();
+        }
+        let mut sine = FmPatch::simple();
+        sine.master_level = 1.0;
+        project.set_track_patch(0, sine);
+        assert!(project.add_note(0, 0, 700, freq, 0.9));
+        project.set_tempo_bpm(120.0);
+        project
+    }
+
+    #[test]
+    fn cached_live_spectrogram_tracks_low_and_high_tone_energy() {
+        let mut app = EditorApp::new(false).unwrap();
+        app.state.fx_settings.music_fx.sends = Default::default();
+        app.state.fx_settings.music_fx.sends.delay = 0.0;
+        app.state.fx_settings.music_fx.sends.reverb = 0.0;
+        app.state.fx_settings.music_fx.sends.distortion = 0.0;
+        app.state.sfx_volume = 0.0;
+        app.state.fx_settings.sfx_volume = 0.0;
+
+        let low_project = single_tone_project(110.0);
+        app.state.project = low_project;
+        app.sync_live_from_state().unwrap();
+        app.transport_play_pause();
+        for _ in 0..5 {
+            app.advance_live(0.2);
+        }
+        app.refresh_visualizations();
+        let low_spec = app.live_spectrogram.clone().unwrap();
+        let bins = low_spec.matrix.time_bins;
+        assert!(bins > 4);
+        let mid_bin = bins / 2;
+        let low_110 = low_spec.level_db_at(mid_bin, 110.0);
+        let low_880 = low_spec.level_db_at(mid_bin, 880.0);
+        assert!(
+            low_110 > low_880 + 12.0,
+            "low spec 110Hz={low_110} 880Hz={low_880}"
+        );
+
+        let high_project = single_tone_project(880.0);
+        app.state.project = high_project;
+        app.sync_live_from_state().unwrap();
+        for _ in 0..5 {
+            app.advance_live(0.2);
+        }
+        app.refresh_visualizations();
+        let high_spec = app.live_spectrogram.clone().unwrap();
+        let high_880 = high_spec.level_db_at(mid_bin, 880.0);
+        let high_110 = high_spec.level_db_at(mid_bin, 110.0);
+        assert!(
+            high_880 > high_110 + 12.0,
+            "high spec 880Hz={high_880} 110Hz={high_110}"
+        );
+        assert_ne!(low_spec, high_spec);
+    }
+
+    #[test]
+    fn cpu_wav_and_svg_export_balanced_and_nonmutating() {
+        let app_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/audio-diagnostics/editor/unit-svg")
+            .join(format!("p{}", std::process::id()));
+        let mut app = EditorApp::new(false).unwrap();
+        app.transport_play_pause();
+        app.advance_live(0.1);
+        let transport_before = app.live.transport;
+        let pos_before = app.live.position_ticks();
+        let total_samples_before = app.live.sequencer.total_samples();
+
+        let opts = EditorExportOptions::default();
+        let wav_a = app.render_export_audio(&opts).unwrap();
+        assert_eq!(wav_a.channels, 2);
+        assert_eq!(wav_a.sample_rate, opts.sample_rate);
+        assert!(!wav_a.is_silent() && wav_a.peak() > 0.05);
+        let expected_sec = 768.0 * 60.0 / (140.0 * 96.0);
+        assert!(
+            (wav_a.duration_seconds() - expected_sec).abs() < 0.01,
+            "dur={}",
+            wav_a.duration_seconds()
+        );
+        assert_eq!(app.live.transport, transport_before);
+        assert_eq!(app.live.position_ticks(), pos_before);
+        assert_eq!(app.live.sequencer.total_samples(), total_samples_before);
+
+        // SFX overlay changes exported audio.
+        let mut opts_sfx = opts.clone();
+        opts_sfx.include_sfx_overlay = true;
+        let wav_sfx = app.render_export_audio(&opts_sfx).unwrap();
+        let diff: f32 = wav_a
+            .samples
+            .iter()
+            .zip(wav_sfx.samples.iter())
+            .map(|(a, b)| (a - b).abs())
+            .sum();
+        assert!(diff > 1.0, "sfx overlay did not alter export audio");
+
+        // Patch change on track 0 changes exported PCM.
+        let mut app_patch = EditorApp::new(false).unwrap();
+        app_patch.state.project.set_track_preset(0, FmPreset::Reed);
+        let wav_patch = app_patch.render_export_audio(&opts).unwrap();
+        assert_ne!(wav_a.samples, wav_patch.samples);
+
+        // Fragment export shorter than full loop export.
+        let mut app_frag = EditorApp::new(false).unwrap();
+        let frag = (0_u32, 192_u32);
+        app_frag
+            .live
+            .set_loop_fragment(&app_frag.state.project, Some(frag))
+            .unwrap();
+        app_frag.state.loop_fragment_range = Some(frag);
+        let wav_frag = app_frag.render_export_audio(&opts).unwrap();
+        assert!(wav_frag.frames() < wav_a.frames());
+        assert!(!wav_frag.is_silent());
+
+        // WAV + 2 SVG files written by CPU exporter, round-trip readable, balanced XML.
+        let out_dir = app_dir.join("a");
+        let paths = app.export_svg_files(&out_dir).unwrap();
+        assert!(
+            paths.wav.exists() && paths.dashboard_svg.exists() && paths.spectrogram_svg.exists()
+        );
+        let disk_wav = RecordedAudio::read_wav(&paths.wav).unwrap().unwrap();
+        assert_eq!(disk_wav.frames(), wav_a.frames());
+        assert!(!disk_wav.is_silent());
+        for svg_path in [&paths.dashboard_svg, &paths.spectrogram_svg] {
+            let text = std::fs::read_to_string(svg_path).unwrap();
+            assert!(text.contains("<svg") && text.contains("</svg>"));
+            assert!(
+                export::svg_tag_balance_ok(&text),
+                "unbalanced XML in {}",
+                svg_path.display()
+            );
+            let elements = text.matches("<path").count() + text.matches("<rect").count();
+            assert!(
+                elements > 500,
+                "only {elements} elements in {}",
+                svg_path.display()
+            );
+        }
+        assert!(export::svg_tag_balance_ok("<svg><g><rect/></g></svg>"));
+        assert!(!export::svg_tag_balance_ok("<svg><g></svg>"));
+
+        // ExportWavAndGraphs action returns Ok(false) on GPU-capable path tested in tests/export_smoke.rs;
+        // here verify state action arm is non-fatal.
+        assert_eq!(
+            app.state.handle_action(EditorAction::ExportWavAndGraphs),
+            EditorCommand::None
+        );
     }
 }

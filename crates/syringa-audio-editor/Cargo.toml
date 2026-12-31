@@ -14,6 +14,9 @@ serde_json.workspace = true
 name = "syringa_audio_editor"
 path = "src/lib.rs"
 
+[dev-dependencies]
+png.workspace = true
+
 [[bin]]
 name = "syringa-audio-editor"
 path = "src/main.rs"
