@@ -4,11 +4,14 @@ use std::error::Error;
 use std::fmt;
 
 use super::{
-    FmNoteId, FmPreset, FmSynth, FormSection, MAX_TRACK_LANES, MusicInstruction, Score, ScoreError,
-    SongForm,
+    FmNoteId, FmPatch, FmPreset, FmSynth, FormSection, MAX_TRACK_LANES, MusicInstruction, Score,
+    ScoreError, SongForm,
 };
 
 const MAX_TRACKS: usize = 32;
+
+/// Maximum custom patch slots addressable by [`MusicInstruction::ProgramSlot`].
+pub const MAX_PATCH_SLOTS: usize = 64;
 
 /// Score or form rejected by sequencer construction or a pending transition.
 #[derive(Debug, Clone)]
@@ -19,6 +22,10 @@ pub enum SequencerError {
     TooManyTracks(usize),
     /// Requested section index is outside the current form.
     InvalidSection(usize),
+    /// More patch slots than [`MAX_PATCH_SLOTS`] were supplied.
+    TooManyPatchSlots(usize),
+    /// A `ProgramSlot` instruction references a slot with no patch loaded.
+    MissingPatchSlot(u8),
 }
 
 impl fmt::Display for SequencerError {
@@ -39,11 +46,26 @@ impl fmt::Display for SequencerError {
             Self::InvalidSection(index) => {
                 write!(formatter, "section index {index} is out of bounds")
             }
+            Self::TooManyPatchSlots(count) => {
+                write!(
+                    formatter,
+                    "sequencer supports {MAX_PATCH_SLOTS} patch slots, found {count}"
+                )
+            }
+            Self::MissingPatchSlot(slot) => {
+                write!(formatter, "patch slot {slot} has no patch loaded")
+            }
         }
     }
 }
 
 impl Error for SequencerError {}
+
+#[derive(Debug, Clone, Copy)]
+enum InstrumentSelect {
+    Preset(FmPreset),
+    Slot(u8),
+}
 
 /// FM player with sample-exact integer timing, polyphonic lanes, and song forms.
 #[derive(Debug, Clone)]
@@ -65,7 +87,8 @@ pub struct Sequencer {
     section_pass: u32,
     pending_section_jump: Option<usize>,
     active_notes: [[Option<FmNoteId>; MAX_TRACK_LANES]; 256],
-    instruments: [FmPreset; 256],
+    instruments: [InstrumentSelect; 256],
+    patch_slots: [Option<FmPatch>; MAX_PATCH_SLOTS],
     notes_started: u64,
     playing: bool,
     last_marker: Option<u16>,
@@ -83,9 +106,26 @@ impl Sequencer {
         max_voices: usize,
         sample_rate: u32,
     ) -> Result<Self, SequencerError> {
+        Self::from_form_with_patches(form, &[], max_voices, sample_rate)
+    }
+
+    /// Builds a sequencer with custom patch slots (at most [`MAX_PATCH_SLOTS`]).
+    pub fn from_form_with_patches(
+        form: SongForm,
+        patches: &[FmPatch],
+        max_voices: usize,
+        sample_rate: u32,
+    ) -> Result<Self, SequencerError> {
         validate_form(&form)?;
+        if patches.len() > MAX_PATCH_SLOTS {
+            return Err(SequencerError::TooManyPatchSlots(patches.len()));
+        }
+        let mut patch_slots = [None; MAX_PATCH_SLOTS];
+        for (index, patch) in patches.iter().enumerate() {
+            patch_slots[index] = Some(*patch);
+        }
         let second = form.clone();
-        Ok(Self {
+        let sequencer = Self {
             forms: [form, second],
             active_form: 0,
             pending_switch: false,
@@ -103,11 +143,26 @@ impl Sequencer {
             section_pass: 0,
             pending_section_jump: None,
             active_notes: [[None; MAX_TRACK_LANES]; 256],
-            instruments: [FmPreset::Lead; 256],
+            instruments: [InstrumentSelect::Preset(FmPreset::Lead); 256],
+            patch_slots,
             notes_started: 0,
             playing: true,
             last_marker: None,
-        })
+        };
+        sequencer.validate_patch_references(&sequencer.forms[0])?;
+        Ok(sequencer)
+    }
+
+    /// Replaces the custom patch-slot table used by `ProgramSlot` instructions.
+    pub fn set_patch_slots(&mut self, patches: &[FmPatch]) -> Result<(), SequencerError> {
+        if patches.len() > MAX_PATCH_SLOTS {
+            return Err(SequencerError::TooManyPatchSlots(patches.len()));
+        }
+        self.patch_slots = [None; MAX_PATCH_SLOTS];
+        for (index, patch) in patches.iter().enumerate() {
+            self.patch_slots[index] = Some(*patch);
+        }
+        Ok(())
     }
 
     /// Queues a validated score to replace the current form at the next loop boundary.
@@ -118,6 +173,7 @@ impl Sequencer {
     /// Queues a validated form to start at the next pattern loop boundary.
     pub fn switch_form_at_loop(&mut self, form: SongForm) -> Result<(), SequencerError> {
         validate_form(&form)?;
+        self.validate_patch_references(&form)?;
         let next = 1 - self.active_form;
         self.forms[next] = form;
         self.pending_switch = true;
@@ -344,7 +400,10 @@ impl Sequencer {
     fn apply_instruction(&mut self, instruction: MusicInstruction) {
         match instruction {
             MusicInstruction::ProgramChange { channel, preset } => {
-                self.instruments[usize::from(channel)] = preset;
+                self.instruments[usize::from(channel)] = InstrumentSelect::Preset(preset);
+            }
+            MusicInstruction::ProgramSlot { channel, slot } => {
+                self.instruments[usize::from(channel)] = InstrumentSelect::Slot(slot);
             }
             MusicInstruction::NoteOn {
                 channel,
@@ -364,6 +423,26 @@ impl Sequencer {
         }
     }
 
+    fn validate_patch_references(&self, form: &SongForm) -> Result<(), SequencerError> {
+        for pattern in &form.patterns {
+            for track in &pattern.tracks {
+                for timed in &track.instructions {
+                    if let MusicInstruction::ProgramSlot { slot, .. } = timed.instruction
+                        && self
+                            .patch_slots
+                            .get(usize::from(slot))
+                            .copied()
+                            .flatten()
+                            .is_none()
+                    {
+                        return Err(SequencerError::MissingPatchSlot(slot));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn start_lane(&mut self, channel: u8, lane: u8, frequency: f32, velocity: f32) {
         let channel_index = usize::from(channel);
         let lane_index = usize::from(lane);
@@ -373,7 +452,12 @@ impl Sequencer {
         if let Some(previous) = self.active_notes[channel_index][lane_index].take() {
             self.synth.note_off(previous);
         }
-        let patch = self.instruments[channel_index].patch();
+        let patch = match self.instruments[channel_index] {
+            InstrumentSelect::Preset(preset) => preset.patch(),
+            InstrumentSelect::Slot(slot) => {
+                self.patch_slots[usize::from(slot)].unwrap_or_else(FmPatch::simple)
+            }
+        };
         let id = self.synth.note_on(patch, frequency, velocity);
         self.active_notes[channel_index][lane_index] = Some(id);
         self.notes_started += 1;

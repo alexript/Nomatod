@@ -36,6 +36,10 @@ pub enum MusicInstruction {
         channel: u8,
         preset: FmPreset,
     },
+    ProgramSlot {
+        channel: u8,
+        slot: u8,
+    },
     NoteOn {
         channel: u8,
         frequency: f32,
@@ -59,9 +63,9 @@ pub enum MusicInstruction {
 }
 
 impl MusicInstruction {
-    fn order(self) -> u8 {
+    pub(crate) fn order(self) -> u8 {
         match self {
-            Self::ProgramChange { .. } => 0,
+            Self::ProgramChange { .. } | Self::ProgramSlot { .. } => 0,
             Self::NoteOff { .. } | Self::NoteOffLane { .. } => 1,
             Self::NoteOn { .. } | Self::NoteOnLane { .. } => 2,
             Self::Marker(_) => 3,
@@ -72,6 +76,7 @@ impl MusicInstruction {
     fn channel(self) -> Option<u8> {
         match self {
             Self::ProgramChange { channel, .. }
+            | Self::ProgramSlot { channel, .. }
             | Self::NoteOn { channel, .. }
             | Self::NoteOff { channel }
             | Self::NoteOnLane { channel, .. }
@@ -143,6 +148,35 @@ impl Track {
         notes: &[Note],
         lanes: u8,
     ) -> Result<Self, ScoreError> {
+        Self::from_polyphonic_program(
+            channel,
+            MusicInstruction::ProgramChange { channel, preset },
+            notes,
+            lanes,
+        )
+    }
+
+    /// Compiles notes using a patch from the sequencer's patch-slot table.
+    pub fn from_patch_slot(
+        channel: u8,
+        slot: u8,
+        notes: &[Note],
+        lanes: u8,
+    ) -> Result<Self, ScoreError> {
+        Self::from_polyphonic_program(
+            channel,
+            MusicInstruction::ProgramSlot { channel, slot },
+            notes,
+            lanes,
+        )
+    }
+
+    fn from_polyphonic_program(
+        channel: u8,
+        program: MusicInstruction,
+        notes: &[Note],
+        lanes: u8,
+    ) -> Result<Self, ScoreError> {
         let lane_count = usize::from(lanes).min(MAX_TRACK_LANES);
         if lane_count == 0 {
             return Err(ScoreError::new("lanes", "expected 1..=8 lanes"));
@@ -172,7 +206,7 @@ impl Track {
         assignments.sort_by_key(|(original, _, _)| *original);
         let mut instructions = vec![TimedInstruction {
             tick: 0,
-            instruction: MusicInstruction::ProgramChange { channel, preset },
+            instruction: program,
         }];
         for (_, lane, note) in assignments {
             instructions.push(TimedInstruction {
@@ -335,7 +369,9 @@ impl Score {
                         }
                     }
                     MusicInstruction::End => ended = true,
-                    MusicInstruction::ProgramChange { .. } | MusicInstruction::Marker(_) => {}
+                    MusicInstruction::ProgramChange { .. }
+                    | MusicInstruction::ProgramSlot { .. }
+                    | MusicInstruction::Marker(_) => {}
                 }
             }
             if active_lanes.iter().any(|active| *active) {

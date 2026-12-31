@@ -1,4 +1,5 @@
 mod artifact_catalog;
+pub mod audio_resources;
 mod common;
 mod enemies;
 mod equipment;

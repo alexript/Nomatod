@@ -19,6 +19,7 @@ mod effects;
 mod fm;
 mod mixer;
 mod output;
+pub mod resources;
 mod score;
 mod sequencer;
 mod synth;

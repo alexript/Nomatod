@@ -230,6 +230,9 @@ pub struct FmPatch {
     /// Note-on pitch envelope for percussion sweeps and glissando.
     #[serde(default)]
     pub pitch_envelope: PitchEnvelope,
+    /// Velocity response exponent: `0` ignores velocity, `1` is linear, `2` is quadratic.
+    #[serde(default = "default_velocity_sensitivity")]
+    pub velocity_sensitivity: f32,
 }
 
 /// Patch validation diagnostic with a stable field path.
@@ -280,6 +283,7 @@ impl FmPatch {
             sends: EffectSends::default(),
             lfo: LfoSettings::default(),
             pitch_envelope: PitchEnvelope::default(),
+            velocity_sensitivity: default_velocity_sensitivity(),
         }
     }
 
@@ -287,6 +291,13 @@ impl FmPatch {
     pub fn validate(&self) -> Result<(), Vec<FmPatchError>> {
         let mut errors = Vec::new();
         check_range(&mut errors, "master_level", self.master_level, 0.0, 1.0);
+        check_range(
+            &mut errors,
+            "velocity_sensitivity",
+            self.velocity_sensitivity,
+            0.0,
+            8.0,
+        );
         check_range(&mut errors, "pan", self.pan, -1.0, 1.0);
         check_range(&mut errors, "sends.delay", self.sends.delay, 0.0, 1.0);
         check_range(&mut errors, "sends.reverb", self.sends.reverb, 0.0, 1.0);
@@ -506,6 +517,7 @@ pub struct FmVoice {
     carrier_sum: f32,
     phase_increments: [f32; 4],
     master_level: f32,
+    velocity_gain: f32,
     pan: f32,
     left_gain: f32,
     right_gain: f32,
@@ -550,6 +562,13 @@ impl FmVoice {
         };
         let pan = finite_or(patch.pan, 0.0).clamp(-1.0, 1.0);
         let (left_gain, right_gain) = pan_gains(pan);
+        let velocity = unit(velocity);
+        let sensitivity = finite_or(patch.velocity_sensitivity, 2.0).clamp(0.0, 16.0);
+        let velocity_gain = if sensitivity == 2.0 {
+            velocity * velocity
+        } else {
+            velocity.powf(sensitivity)
+        };
         Self {
             operators: patch.operators.map(|operator| OperatorState {
                 phase: 0.0,
@@ -560,13 +579,14 @@ impl FmVoice {
             }),
             patch,
             frequency,
-            velocity: unit(velocity),
+            velocity,
             sample_rate,
             modulation,
             carriers,
             carrier_sum,
             phase_increments,
             master_level: unit(patch.master_level),
+            velocity_gain,
             pan,
             left_gain,
             right_gain,
@@ -656,7 +676,7 @@ impl FmVoice {
         {
             self.active = false;
         }
-        let output = mixed * self.master_level * self.velocity * self.velocity * tremolo;
+        let output = mixed * self.master_level * self.velocity_gain * tremolo;
         if output.is_finite() {
             output.clamp(-1.0, 1.0)
         } else {
@@ -730,6 +750,10 @@ impl FmVoice {
             self.pitch_envelope.start_cents * (1.0 - elapsed / self.pitch_envelope.decay_seconds)
         }
     }
+}
+
+fn default_velocity_sensitivity() -> f32 {
+    2.0
 }
 
 fn pan_gains(pan: f32) -> (f32, f32) {
@@ -915,7 +939,13 @@ mod tests {
 
         let mut value = serde_json::to_value(FmPatch::simple()).unwrap();
         let object = value.as_object_mut().unwrap();
-        for key in ["pan", "sends", "lfo", "pitch_envelope"] {
+        for key in [
+            "pan",
+            "sends",
+            "lfo",
+            "pitch_envelope",
+            "velocity_sensitivity",
+        ] {
             object.remove(key);
         }
         for operator in object["operators"].as_array_mut().unwrap() {

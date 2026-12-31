@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "id": "patch.bass",
+  "patch": {
+    "operators": [
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.9,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.08,
+          "sustain": 0.65,
+          "release": 0.08
+        }
+      },
+      {
+        "ratio": 0.5,
+        "detune_cents": 0.0,
+        "level": 0.7,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.001,
+          "decay": 0.05,
+          "sustain": 0.5,
+          "release": 0.06
+        }
+      },
+      {
+        "ratio": 2.0,
+        "detune_cents": 0.0,
+        "level": 0.25,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.003,
+          "decay": 0.12,
+          "sustain": 0.3,
+          "release": 0.08
+        }
+      },
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.3,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.001,
+          "decay": 0.08,
+          "sustain": 0.2,
+          "release": 0.06
+        }
+      }
+    ],
+    "algorithm": "split",
+    "modulation": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "carriers": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "master_level": 0.75,
+    "pan": 0.0,
+    "sends": {
+      "delay": 0.0,
+      "reverb": 0.0,
+      "distortion": 0.0
+    },
+    "lfo": {
+      "rate_hz": 0.0,
+      "vibrato_cents": 0.0,
+      "tremolo_depth": 0.0,
+      "delay_seconds": 0.0
+    },
+    "pitch_envelope": {
+      "start_cents": 0.0,
+      "decay_seconds": 0.0
+    },
+    "velocity_sensitivity": 2.0
+  }
+}
