@@ -7,9 +7,29 @@ priority: 40
 parent: TSK-01MB5R93PBXS8E8AY6QE2W6MA7
 depends_on:
     - SUB-01MB65GQMWA2VC1V27VYZM8JNN
-result: Выполнена подзадача 3/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит — получу и допишу ниже? НЕТ (плейсхолдер не допускается — исправить перед отправкой).
+result: |-
+    Выполнена подзадача 3/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит `667848d`.
+
+    Реализовано в модуле `syringa_p::audio::viz` (подмодули `effects_load_panels.rs` и `overlay_panel.rs`, подключены через `mod`/`pub use` в `audio/viz.rs` и реэкспортированы в `audio`):
+
+    1) Представление (8) `draw_effects_mixer_panel` + чистые публичные модели эффектов:
+       - Уровни шин Music и SFX (`BusLevels::from_pcm` — RMS и peak) и возвратов эффектов (`EffectReturnLevels { delay, reverb, distortion }`): столбики уровней с янтарными метками величины send (`EffectsSnapshot.music_sends`), приглушённые столбики при bypass и бейджи `Music D/R/V bypass` и `MUTE` (флаги `music_muted`/`sfx_muted`/`muted`). В `AudioDebugOverlay` уровни снимаются из реальных PCM tap `MusicBus`, `SfxBus`, `DelayReturn`, `ReverbReturn`, `DistortionReturn` через `SignalTapHub::drain` с переиспользуемым буфером.
+       - Delay: сетка эхо-повторов (столбики `t = k*T` высоты `feedback^k` + огибающая затухания), помощник `delay_echo_peaks`.
+       - Reverb: кривая затухания хвоста в dB от 0 до -60 и ниже (`-60 * t / RT60`), красная линия -60 dB, подпись `RT60 ~ X.XX s (-60dB red)`; эвристика `estimate_reverb_rt60` из `room_size`/`damping` (`ReverbParameters` поля room_size/damping/mix, RT60 положительна и растёт с room_size).
+       - Distortion: передаточная кривая `y = f(x)` `distortion_transfer_curve` точно по формуле движка из `effects.rs` (`wet = (x*drive).tanh()/tanh(drive)`, `y = x + (wet-x)*send*mix`); проверена в тесте на прохождение через (0,0) и строгую монотонность на положительной половине.
+       - Сравнение dry/wet: две полилинии (dry янтарная, wet cyan) на синхронной нормализованной временной оси — входы из PCM tap `EffectsInput` (dry_buffer) и `EffectOutput` (wet_buffer), в режимах Live и Recording используют одинаковое окно `view_mode`.
+
+    2) Представление (9) `draw_output_load_panel`: полилиния истории `render_block_ns/budget_ns` во времени (`render_ratio_history`), линия бюджета 1.0, полилиния заполнения очереди/буфера во времени (`queue_history`) и боковые столбики текущего `render_ratio` и `queue_fill_ratio`, строка метрик `block Xms / Yms (Z%) over N underrun N err N q %` с красным цветом предупреждения при перегрузке; публичные флаги `budget_exceeded`, `has_errors_or_underruns`, `overloaded()`. В `AudioOutput` добавлены read-only методы `queued_samples()`, `queue_capacity_samples()`, `queue_fill_ratio()` (API не сломан, callback не тронут — GlobalAlloc тесты зелёные).
+
+    3) `AudioDiagnosticsSnapshot` (все снимки из `EngineTelemetry` `.read()` сторов `music_voices`, `sfx_voices`, `sequencer`, `sfx`, `effects`, `metrics` + `bus_levels`/`return_levels`/`queue_fill_ratio`, `from_telemetry`).
+
+    4) Многосекционный компоновщик `AudioDiagnosticsPanel` (`draw_into` в существующий `Scene` в заданном `UiRect` и `to_scene` с камерой): пресеты `AudioPanelPreset::{Full, SignalOnly, Compact}` (Full — все 9 представлений в сетке 3x3; SignalOnly — 4 сигнальных в 2x2; Compact — waveform/спектр/голоса/нагрузка в 2x2), заголовок панели со временем окна и пиком dBFS. Для точной посадки подписей добавлен общий `draw_fitted_text` (измеряет `font.layout().width` и уменьшает размер шрифта под `max_width`), применён к длинным заголовкам, легенде (с проверкой ширины элемента перед отрисовкой), тикам и статусным строкам.
+
+    5) `AudioDebugOverlay` в `audio::viz`: `enabled` (методы `is_enabled`/`set_enabled`/`toggle`), `mode: OverlayMode::{Live, Recording}` (`set_mode`/`toggle_mode`), `cursor: RecordingCursor` (`seek_seconds`/`pan_seconds` переключают в Recording и клампят курсор, `zoom` масштабирует окно активного режима), пресеты (`set_preset`), `set_queue_fill_ratio`, явная загрузка записи `record_pcm_stereo`/`record_pcm_mono` (работает и до включения оверлея — для просмотра записи), `update_from_telemetry` (только при `enabled`, накапливает PCM в кольцевой `LiveAudioBuffer` и историю голосов/нагрузки/очереди во времени, генерирует `SfxEventRecord` по приращениям счётчиков rate-limited/suppressed/dropped/active SFX), `push_note_events` (накопление `SequencerNoteEvent` -> `note_spans_from_events` для таймлайна нот). `draw_overlay` при `enabled=false` возвращает пустую сводку и не добавляет команд в `Scene`; при `enabled=true` строит `frame_rect` от видимой области `scene.camera` (работает при ненулевом `center` камеры) и вызывает ту же `AudioDiagnosticsPanel::draw_into` для Live и Recording. `to_scene` — standalone сцена текущего состояния.
+
+    Проверки: 10 unit-тестов `viz` зелёные (9 секций из реального `EngineTelemetry` с `FmSynth` Music/SFX, `Sequencer`, `AudioEffects` в обоих режимах; геометрия ограничена `<40k` команд и все вершины mesh в clip `[-1,1]` на камере с центром `(40,-15)`; disabled не рисует; флаги перегрузки/underrun из `OutputMetricsStore`; чистые модели delay/reverb/distortion). Добавленный `draw_fitted_text` не сломал тесты `viz` подзадач 1–2. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` успешны.
 created_at: 2026-12-31T13:44:33.1806121Z
-updated_at: 2026-12-31T14:26:20.746255Z
+updated_at: 2026-12-31T14:26:35.8151753Z
 completed_at: 2026-12-31T14:26:20.746255Z
 reopened_at: null
 deleted_at: null
