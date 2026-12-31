@@ -68,6 +68,7 @@ struct ProjectData {
     current_pattern: usize,
     current_section: usize,
     sample_rate: u32,
+    pattern_patch_ids: Vec<Vec<String>>,
 }
 
 impl ProjectData {
@@ -86,6 +87,7 @@ impl ProjectData {
             current_pattern: project.current_pattern,
             current_section: project.current_section,
             sample_rate: project.sample_rate,
+            pattern_patch_ids: project.pattern_patch_ids.clone(),
         }
     }
 
@@ -103,6 +105,7 @@ impl ProjectData {
         project.current_pattern = self.current_pattern;
         project.current_section = self.current_section;
         project.sample_rate = self.sample_rate;
+        project.pattern_patch_ids = self.pattern_patch_ids;
     }
 }
 
@@ -123,6 +126,8 @@ pub struct EditorProject {
     pub current_pattern: usize,
     pub current_section: usize,
     pub sample_rate: u32,
+    #[serde(default)]
+    pub pattern_patch_ids: Vec<Vec<String>>,
     #[serde(skip)]
     undo_stack: Vec<ProjectData>,
     #[serde(skip)]
@@ -351,6 +356,7 @@ impl EditorProject {
             current_pattern: 0,
             current_section: 0,
             sample_rate: DEFAULT_SAMPLE_RATE,
+            pattern_patch_ids: vec![vec![String::new(); 8]; 2],
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -680,6 +686,12 @@ impl EditorProject {
         target.preset_index = FmPreset::ALL.iter().position(|p| *p == preset);
         target.patch_label = format!("{preset:?}");
         target.patch_id = preset_slug(preset);
+        let new_id = target.patch_id.clone();
+        for row in &mut self.pattern_patch_ids {
+            if track < row.len() {
+                row[track] = new_id.clone();
+            }
+        }
         self.commit(before)
     }
 
@@ -703,6 +715,12 @@ impl EditorProject {
         target.preset_index = matched;
         target.patch_label = label;
         target.patch_id = slug;
+        let new_id = target.patch_id.clone();
+        for row in &mut self.pattern_patch_ids {
+            if track < row.len() {
+                row[track] = new_id.clone();
+            }
+        }
         self.commit(before)
     }
 
@@ -812,6 +830,7 @@ impl EditorProject {
             loop_ticks,
             notes_by_track: vec![Vec::new(); tracks_len],
         });
+        self.pattern_patch_ids.push(vec![String::new(); tracks_len]);
         self.current_pattern = self.patterns.len() - 1;
         let index = self.current_pattern;
         self.commit(before);
@@ -825,6 +844,19 @@ impl EditorProject {
         cloned.id = self.unique_pattern_id(&format!("{}-copy", cloned.id));
         cloned.name = format!("{} copy", cloned.name);
         self.patterns.push(cloned);
+        let tracks_len = self.tracks.len();
+        let row = self
+            .pattern_patch_ids
+            .get(source)
+            .cloned()
+            .unwrap_or_else(|| vec![String::new(); tracks_len]);
+        let mut padded = vec![String::new(); tracks_len];
+        for (i, slot) in padded.iter_mut().enumerate() {
+            if let Some(v) = row.get(i) {
+                *slot = v.clone();
+            }
+        }
+        self.pattern_patch_ids.push(padded);
         self.current_pattern = self.patterns.len() - 1;
         let index = self.current_pattern;
         self.commit(before);
@@ -841,6 +873,9 @@ impl EditorProject {
         }
         let before = self.data();
         self.patterns.remove(pattern_index);
+        if pattern_index < self.pattern_patch_ids.len() {
+            self.pattern_patch_ids.remove(pattern_index);
+        }
         let last = self.patterns.len() - 1;
         for section in &mut self.sections {
             if section.pattern_index == pattern_index {

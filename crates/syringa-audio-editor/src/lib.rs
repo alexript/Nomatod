@@ -27,6 +27,7 @@ pub mod live_engine;
 pub mod mixer_fx;
 pub mod patch_lab;
 pub mod project;
+pub mod resource_store;
 pub mod score_view;
 pub mod sfx_lab;
 pub mod visualization;
@@ -51,6 +52,7 @@ pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
     semitone_shift,
 };
+pub use resource_store::{ResourceDocument, ResourceKind, ResourceValue, ResourceWorkspace};
 pub use sfx_lab::{SfxAuditionRender, SfxEditorModel, SfxLayeredPreview, SfxParam};
 pub use visualization::{GraphViewState, OverviewGraphPage};
 
