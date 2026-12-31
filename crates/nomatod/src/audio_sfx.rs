@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use syringa_p::audio::{Adsr, AudioError, AudioOutput, FmNoteId, FmPatch, FmSynth};
+use syringa_p::audio::resources::SfxResource;
+use syringa_p::audio::{AudioError, AudioOutput, FmNoteId, FmPatch, FmSynth};
+
+use crate::content::audio_resources::{embedded_builtin_patches, embedded_sfx_resources};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GameSound {
@@ -48,54 +51,31 @@ impl GameSound {
         Self::UiCancel,
     ];
 
+    pub fn resource(self) -> &'static SfxResource {
+        let index = GameSound::ALL
+            .iter()
+            .position(|candidate| *candidate == self)
+            .unwrap_or(0);
+        &embedded_sfx_resources()[index]
+    }
+
+    pub fn resource_id(self) -> &'static str {
+        self.resource().id.as_str()
+    }
+
     pub fn definition(self) -> SoundDefinition {
-        let (patch, frequency, velocity, duration, cooldown, priority, pitch, velocity_variation) =
-            match self {
-                Self::Footstep => (FmPatch::bass(), 95.0, 0.2, 4, 9, 0, 1.5, 0.18),
-                Self::Land => (FmPatch::bass(), 70.0, 0.42, 8, 5, 1, 0.8, 0.12),
-                Self::Jump => (FmPatch::lead(), 310.0, 0.4, 13, 5, 1, 0.7, 0.08),
-                Self::MarksmanAttack => (FmPatch::lead(), 920.0, 0.58, 7, 3, 1, 0.35, 0.06),
-                Self::MageAttack => (FmPatch::bell(), 520.0, 0.55, 30, 8, 1, 0.5, 0.05),
-                Self::BombardierAttack => (FmPatch::bass(), 110.0, 0.68, 18, 7, 1, 0.6, 0.08),
-                Self::FighterAttack => (FmPatch::simple(), 185.0, 0.72, 6, 3, 1, 0.9, 0.1),
-                Self::RoboticistAttack => (FmPatch::bell(), 760.0, 0.48, 9, 4, 1, 0.45, 0.05),
-                Self::GeneralistAttack => (FmPatch::lead(), 480.0, 0.5, 11, 4, 1, 0.5, 0.07),
-                Self::Hit => (FmPatch::simple(), 125.0, 0.38, 5, 2, 1, 1.0, 0.12),
-                Self::Explosion => (FmPatch::bass(), 52.0, 0.8, 36, 10, 2, 0.8, 0.1),
-                Self::Pickup => (FmPatch::bell(), 680.0, 0.48, 26, 6, 2, 0.25, 0.04),
-                Self::Equip => (FmPatch::lead(), 340.0, 0.38, 15, 5, 2, 0.2, 0.03),
-                Self::Death => (FmPatch::bass(), 82.0, 0.68, 72, 30, 3, 0.3, 0.04),
-                Self::Boss => (FmPatch::bell(), 68.0, 0.75, 84, 30, 3, 0.4, 0.05),
-                Self::Evacuation => (FmPatch::bell(), 880.0, 0.6, 78, 30, 3, 0.2, 0.03),
-                Self::UiMove => (FmPatch::simple(), 330.0, 0.10, 3, 2, 2, 0.0, 0.0),
-                Self::UiConfirm => (FmPatch::simple(), 440.0, 0.12, 4, 3, 2, 0.0, 0.0),
-                Self::UiCancel => (FmPatch::simple(), 220.0, 0.10, 4, 3, 2, 0.0, 0.0),
-            };
-        let envelope = match self {
-            Self::Footstep => (0.001, 0.035, 0.0, 0.025),
-            Self::Land | Self::Hit | Self::FighterAttack => (0.001, 0.055, 0.0, 0.035),
-            Self::Explosion | Self::Death | Self::Boss => (0.003, 0.45, 0.12, 0.35),
-            Self::Evacuation => (0.008, 0.55, 0.25, 0.45),
-            Self::MageAttack | Self::Pickup => (0.002, 0.24, 0.08, 0.18),
-            _ => (0.002, 0.09, 0.05, 0.07),
-        };
+        let resource = self.resource();
         SoundDefinition {
-            patch: one_shot(
-                patch,
-                Adsr {
-                    attack: envelope.0,
-                    decay: envelope.1,
-                    sustain: envelope.2,
-                    release: envelope.3,
-                },
-            ),
-            frequency,
-            velocity,
-            duration_ticks: duration,
-            cooldown_ticks: cooldown,
-            priority,
-            pitch_variation_semitones: pitch,
-            velocity_variation,
+            patch: resource
+                .effective_patch(embedded_builtin_patches())
+                .expect("embedded SFX patch is valid"),
+            frequency: resource.frequency,
+            velocity: resource.velocity,
+            duration_ticks: resource.duration_ticks,
+            cooldown_ticks: resource.cooldown_ticks,
+            priority: resource.priority,
+            pitch_variation_semitones: resource.pitch_variation_semitones,
+            velocity_variation: resource.velocity_variation,
         }
     }
 }
@@ -328,13 +308,6 @@ pub fn apply_to_output(output: &mut AudioOutput, command: &SoundCommand) -> Resu
         command.start.frequency,
         command.start.velocity,
     )
-}
-
-fn one_shot(mut patch: FmPatch, envelope: Adsr) -> FmPatch {
-    for operator in &mut patch.operators {
-        operator.envelope = envelope;
-    }
-    patch
 }
 
 #[cfg(test)]

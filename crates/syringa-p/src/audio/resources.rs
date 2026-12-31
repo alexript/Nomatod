@@ -215,6 +215,14 @@ const PRESET_RESOURCES: [(FmPreset, &str); 14] = [
     (FmPreset::Tom, "patch.tom"),
 ];
 
+/// Resolves a built-in preset resource ID (`patch.*`) back to its `FmPreset`.
+pub fn preset_from_resource_id(id: &str) -> Option<FmPreset> {
+    PRESET_RESOURCES
+        .iter()
+        .find(|(_, candidate)| *candidate == id)
+        .map(|(preset, _)| *preset)
+}
+
 /// Returns the stable resource ID of a built-in preset (`patch.*`).
 pub fn preset_resource_id(preset: FmPreset) -> &'static str {
     PRESET_RESOURCES
@@ -786,6 +794,58 @@ impl MusicResource {
             effects: self.effects,
             transitions: self.transitions,
         })
+    }
+
+    /// Converts a validated single-pattern preset-based resource into a standalone `Score`.
+    ///
+    /// Every track `patch_id` must be a built-in `patch.*` preset ID so the resulting
+    /// score carries `ProgramChange` instructions and needs no patch-slot table.
+    pub fn to_score(&self, catalog: &[PatchResource]) -> Result<Score, Vec<ResourceError>> {
+        self.validate(catalog)?;
+        if self.patterns.len() != 1 {
+            return Err(vec![ResourceError::new(
+                "patterns",
+                "to_score expects exactly one pattern; use compile() for multi-section forms",
+            )]);
+        }
+        let pattern = &self.patterns[0];
+        let mut tracks = Vec::with_capacity(pattern.tracks.len());
+        for (index, track) in pattern.tracks.iter().enumerate() {
+            let preset = preset_from_resource_id(&track.patch_id).ok_or_else(|| {
+                vec![ResourceError::new(
+                    format!("patterns[0].tracks[{index}].patch_id"),
+                    "to_score requires a built-in preset patch_id; use compile() for custom patches",
+                )]
+            })?;
+            tracks.push(Track::from_notes(track.channel, preset, &track.notes));
+        }
+        if !pattern.markers.is_empty() {
+            let first = &mut tracks[0].instructions;
+            for marker in &pattern.markers {
+                first.push(TimedInstruction {
+                    tick: marker.tick,
+                    instruction: MusicInstruction::Marker(marker.value),
+                });
+            }
+            first.sort_by(|left, right| {
+                left.tick
+                    .cmp(&right.tick)
+                    .then_with(|| left.instruction.order().cmp(&right.instruction.order()))
+            });
+        }
+        let score = Score {
+            tempo_bpm: self.tempo_bpm,
+            ticks_per_beat: self.ticks_per_beat,
+            loop_ticks: pattern.loop_ticks,
+            tracks,
+        };
+        score.validate().map_err(|errors| {
+            errors
+                .into_iter()
+                .map(|error| ResourceError::new(error.path, error.message))
+                .collect::<Vec<_>>()
+        })?;
+        Ok(score)
     }
 
     fn find_patch<'a>(

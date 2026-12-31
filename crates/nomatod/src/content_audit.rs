@@ -288,7 +288,7 @@ mod tests {
         let report = audit_campaign(root).unwrap();
         assert_eq!(report.biome_count, 5);
         assert_eq!(report.motif_count, 15);
-        assert_eq!(report.resource_file_count, 17);
+        assert_eq!(report.resource_file_count, 44);
         assert_eq!(report.audio.len(), 8);
     }
 

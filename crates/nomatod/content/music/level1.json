@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "music.biome1",
+  "tempo_bpm": 112.0,
+  "ticks_per_beat": 4,
+  "polyphony": 4,
+  "patterns": [
+    {
+      "id": "main",
+      "loop_ticks": 32,
+      "tracks": [
+        {
+          "channel": 0,
+          "patch_id": "patch.bass",
+          "notes": [
+            {
+              "start_tick": 0,
+              "duration_ticks": 8,
+              "frequency": 110.0,
+              "velocity": 0.5
+            },
+            {
+              "start_tick": 8,
+              "duration_ticks": 8,
+              "frequency": 146.83,
+              "velocity": 0.5
+            },
+            {
+              "start_tick": 16,
+              "duration_ticks": 8,
+              "frequency": 130.81,
+              "velocity": 0.5
+            },
+            {
+              "start_tick": 24,
+              "duration_ticks": 8,
+              "frequency": 196.0,
+              "velocity": 0.5
+            }
+          ]
+        },
+        {
+          "channel": 1,
+          "patch_id": "patch.bell",
+          "notes": [
+            {
+              "start_tick": 0,
+              "duration_ticks": 8,
+              "frequency": 523.25,
+              "velocity": 0.3
+            },
+            {
+              "start_tick": 8,
+              "duration_ticks": 8,
+              "frequency": 659.25,
+              "velocity": 0.3
+            },
+            {
+              "start_tick": 16,
+              "duration_ticks": 8,
+              "frequency": 587.33,
+              "velocity": 0.3
+            },
+            {
+              "start_tick": 24,
+              "duration_ticks": 8,
+              "frequency": 783.99,
+              "velocity": 0.3
+            }
+          ]
+        },
+        {
+          "channel": 2,
+          "patch_id": "patch.lead",
+          "notes": [
+            {
+              "start_tick": 0,
+              "duration_ticks": 4,
+              "frequency": 329.63,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 4,
+              "duration_ticks": 4,
+              "frequency": 392.0,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 8,
+              "duration_ticks": 4,
+              "frequency": 440.0,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 12,
+              "duration_ticks": 4,
+              "frequency": 587.33,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 16,
+              "duration_ticks": 4,
+              "frequency": 523.25,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 20,
+              "duration_ticks": 4,
+              "frequency": 440.0,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 24,
+              "duration_ticks": 4,
+              "frequency": 392.0,
+              "velocity": 0.42
+            },
+            {
+              "start_tick": 28,
+              "duration_ticks": 4,
+              "frequency": 329.63,
+              "velocity": 0.42
+            }
+          ]
+        }
+      ],
+      "markers": []
+    }
+  ],
+  "sections": [
+    {
+      "name": "main",
+      "pattern_id": "main",
+      "repeats": 1,
+      "variation_pattern_id": null
+    }
+  ],
+  "loop_form": true,
+  "transitions": {
+    "boundary": "loop_boundary",
+    "crossfade_seconds": 0.0,
+    "preserve_timing": true
+  },
+  "effects": {
+    "sends": {
+      "delay": 0.0,
+      "reverb": 0.0,
+      "distortion": 0.0
+    },
+    "delay": {
+      "time_seconds": 0.25,
+      "feedback": 0.3,
+      "mix": 0.5
+    },
+    "reverb": {
+      "room_size": 0.5,
+      "damping": 0.3,
+      "mix": 0.4
+    },
+    "distortion": {
+      "drive": 4.0,
+      "mix": 0.5
+    },
+    "delay_bypass": false,
+    "reverb_bypass": false,
+    "distortion_bypass": false
+  },
+  "patches": []
+}

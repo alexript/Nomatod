@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "sfx.ui_move",
+  "patch_id": null,
+  "patch": {
+    "operators": [
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 1.0,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.0,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.0,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.0,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      }
+    ],
+    "algorithm": "cascade",
+    "modulation": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "carriers": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "master_level": 0.8,
+    "pan": 0.0,
+    "sends": {
+      "delay": 0.0,
+      "reverb": 0.0,
+      "distortion": 0.0
+    },
+    "lfo": {
+      "rate_hz": 0.0,
+      "vibrato_cents": 0.0,
+      "tremolo_depth": 0.0,
+      "delay_seconds": 0.0
+    },
+    "pitch_envelope": {
+      "start_cents": 0.0,
+      "decay_seconds": 0.0
+    },
+    "velocity_sensitivity": 2.0
+  },
+  "envelope": null,
+  "frequency": 330.0,
+  "volume": 1.0,
+  "velocity": 0.1,
+  "duration_ticks": 3,
+  "cooldown_ticks": 2,
+  "tick_rate_hz": 60,
+  "priority": 2,
+  "category": "ui",
+  "pitch_variation_semitones": 0.0,
+  "velocity_variation": 0.0
+}

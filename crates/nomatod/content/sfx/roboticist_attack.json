@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "sfx.roboticist_attack",
+  "patch_id": null,
+  "patch": {
+    "operators": [
+      {
+        "ratio": 1.0,
+        "detune_cents": 0.0,
+        "level": 0.8,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 2.01,
+        "detune_cents": 0.0,
+        "level": 0.55,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 3.99,
+        "detune_cents": 0.0,
+        "level": 0.35,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      },
+      {
+        "ratio": 7.0,
+        "detune_cents": 0.0,
+        "level": 0.2,
+        "feedback": 0.0,
+        "noise_level": 0.0,
+        "envelope": {
+          "attack": 0.002,
+          "decay": 0.09,
+          "sustain": 0.05,
+          "release": 0.07
+        }
+      }
+    ],
+    "algorithm": "cascade",
+    "modulation": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "carriers": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "master_level": 0.6,
+    "pan": 0.0,
+    "sends": {
+      "delay": 0.0,
+      "reverb": 0.0,
+      "distortion": 0.0
+    },
+    "lfo": {
+      "rate_hz": 0.0,
+      "vibrato_cents": 0.0,
+      "tremolo_depth": 0.0,
+      "delay_seconds": 0.0
+    },
+    "pitch_envelope": {
+      "start_cents": 0.0,
+      "decay_seconds": 0.0
+    },
+    "velocity_sensitivity": 2.0
+  },
+  "envelope": null,
+  "frequency": 760.0,
+  "volume": 1.0,
+  "velocity": 0.48,
+  "duration_ticks": 9,
+  "cooldown_ticks": 4,
+  "tick_rate_hz": 60,
+  "priority": 1,
+  "category": "combat",
+  "pitch_variation_semitones": 0.45,
+  "velocity_variation": 0.05
+}
