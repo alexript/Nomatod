@@ -5,8 +5,10 @@ kind: task
 title: Проверить все переходы между экранами записями и сравнением спектрограмм
 priority: 40
 parent: STO-01MB5QWME4TXPRJ66BB3HN2Q4F
+depends_on:
+    - TSK-01MB5QY0P5W2R8CQ8C3YJMMQMP
 created_at: 2026-12-31T09:47:08.6683253Z
-updated_at: 2026-12-31T09:47:08.6683253Z
+updated_at: 2026-12-31T09:48:24.2541979Z
 completed_at: null
 reopened_at: null
 deleted_at: null
