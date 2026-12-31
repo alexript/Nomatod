@@ -25,6 +25,7 @@ pub mod resources;
 mod score;
 mod sequencer;
 mod synth;
+pub mod telemetry;
 
 pub use analysis::*;
 pub use effects::*;
@@ -35,3 +36,4 @@ pub use recording::*;
 pub use score::*;
 pub use sequencer::*;
 pub use synth::*;
+pub use telemetry::*;
