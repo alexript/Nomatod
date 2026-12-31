@@ -5,22 +5,30 @@
 //! renderer, text outlines through `VectorFont::roboto()`/`TextRun`, and full
 //! keyboard and gamepad navigation via `InputSnapshot` (mouse optional).
 
+use syringa_p::audio::viz::{VoiceHistorySample, VoicePanelOptions, draw_voice_polyphony_panel};
 use syringa_p::audio::{AudioOutput, FmNoteId, FmPatch, FmPreset, FmSynth, VoiceKind};
 use syringa_p::graphics::Color;
 use syringa_p::graphics::text::{TextAlign, TextRun, TextStyle, VectorFont};
+use syringa_p::graphics::ui::UiRect;
 use syringa_p::graphics::vector::{
     Fill, Paint, Scene, Stroke, Transform2, VectorPath, VectorPoint,
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
+pub mod live_engine;
+pub mod mixer_fx;
 pub mod patch_lab;
 pub mod project;
 pub mod score_view;
 pub mod sfx_lab;
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 use syringa_p::audio::resources::{PatchResource, preset_resource_id};
 
+pub use live_engine::{BarPosition, LiveAudioCore, LiveRenderChunk, TransportStatus};
+pub use mixer_fx::{BusFxParams, FxMixerParam, MixerFxSettings};
 pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
 use project::semitone_shift as shift_semitones;
 pub use project::{
@@ -406,6 +414,12 @@ pub enum EditorAction {
     LoadSfxJson,
     SfxJsonRoundtrip,
     UseInspectorPatchForSfx,
+    TransportPlayPause,
+    TransportStop,
+    TransportPlay,
+    TransportPause,
+    ToggleLoopFragment,
+    ToggleMetronome,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -458,6 +472,10 @@ pub struct EditorState {
     pub last_patch_json_path: Option<PathBuf>,
     pub sfx: SfxEditorModel,
     pub last_sfx_json_path: Option<PathBuf>,
+    pub fx_settings: MixerFxSettings,
+    pub transport: TransportStatus,
+    pub loop_fragment_range: Option<(u32, u32)>,
+    pub metronome_enabled: bool,
 }
 
 impl Default for EditorState {
@@ -498,6 +516,10 @@ impl Default for EditorState {
             last_patch_json_path: None,
             sfx: SfxEditorModel::new(),
             last_sfx_json_path: None,
+            fx_settings: MixerFxSettings::default(),
+            transport: TransportStatus::Stopped,
+            loop_fragment_range: None,
+            metronome_enabled: false,
         };
         state.sync_fields_from_inspector();
         state
@@ -505,14 +527,15 @@ impl Default for EditorState {
 }
 
 pub const SEQUENCER_PARAM_ROWS: usize = 16;
+pub const OVERVIEW_ROW_COUNT: usize = 9;
 
 impl EditorState {
     pub fn row_count(&self) -> usize {
         match self.panel {
-            EditorPanel::Overview => 3,
+            EditorPanel::Overview => OVERVIEW_ROW_COUNT,
             EditorPanel::Patches => self.inspector.param_rows().len(),
             EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
-            EditorPanel::EffectsMixer => 6,
+            EditorPanel::EffectsMixer => self.fx_settings.param_rows().len(),
             EditorPanel::SfxVoices => self.sfx.param_rows().len(),
             EditorPanel::Capabilities => CapabilityGroup::ALL.len(),
         }
@@ -557,6 +580,19 @@ impl EditorState {
         }
         if ctrl && input.key(Key::Y) == ButtonState::JustPressed {
             return self.handle_action(EditorAction::Redo);
+        }
+        if input.key(Key::P) == ButtonState::JustPressed
+            || input.any_gamepad_button(GamepadButton::Select) == ButtonState::JustPressed
+        {
+            return self.handle_action(EditorAction::TransportPlayPause);
+        }
+        if input.key(Key::H) == ButtonState::JustPressed
+            || input.any_gamepad_button(GamepadButton::LeftShoulder) == ButtonState::JustPressed
+        {
+            return self.handle_action(EditorAction::TransportStop);
+        }
+        if input.key(Key::C) == ButtonState::JustPressed {
+            return self.handle_action(EditorAction::ToggleMetronome);
         }
         if input.key(Key::G) == ButtonState::JustPressed && self.panel == EditorPanel::Sequencer {
             return self.handle_action(EditorAction::ToggleGridFocus);
@@ -798,7 +834,10 @@ impl EditorState {
                 self.audition_count += 1;
                 return EditorCommand::Audition;
             }
-            EditorAction::ToggleMute => self.muted = !self.muted,
+            EditorAction::ToggleMute => {
+                self.muted = !self.muted;
+                self.fx_settings.muted = self.muted;
+            }
             EditorAction::Exit => return EditorCommand::Exit,
             EditorAction::ToggleGridFocus => {
                 self.sequencer_focus = match self.sequencer_focus {
@@ -978,6 +1017,25 @@ impl EditorState {
                     self.status = "Inspector patch is invalid; SFX patch unchanged".to_owned();
                 }
             }
+            EditorAction::TransportPlayPause => {
+                self.transport = match self.transport {
+                    TransportStatus::Playing => TransportStatus::Paused,
+                    TransportStatus::Paused | TransportStatus::Stopped => TransportStatus::Playing,
+                };
+            }
+            EditorAction::TransportPlay => self.transport = TransportStatus::Playing,
+            EditorAction::TransportPause => self.transport = TransportStatus::Paused,
+            EditorAction::TransportStop => self.transport = TransportStatus::Stopped,
+            EditorAction::ToggleLoopFragment => {
+                self.loop_fragment_range = if self.loop_fragment_range.is_some() {
+                    None
+                } else {
+                    self.fragment_range_from_cursor()
+                };
+            }
+            EditorAction::ToggleMetronome => {
+                self.metronome_enabled = !self.metronome_enabled;
+            }
         }
         self.tempo_bpm = self.project.tempo_bpm;
         self.track_count = self.project.active_track_count;
@@ -1044,6 +1102,7 @@ impl EditorState {
             let next = (self.polyphony as isize + dir_i).clamp(4, 8) as usize;
             let did_change = next != self.polyphony;
             self.polyphony = next;
+            self.fx_settings.polyphony_limit = next;
             did_change
         } else {
             self.sfx.apply_sfx_param(param, direction)
@@ -1269,8 +1328,113 @@ impl EditorState {
             .unwrap_or(0)
     }
 
+    fn fragment_range_from_cursor(&self) -> Option<(u32, u32)> {
+        let loop_ticks = self.project.current_pattern_ref().loop_ticks;
+        if loop_ticks < 4 {
+            return None;
+        }
+        let tpb = self.project.ticks_per_beat.max(1);
+        let len = (tpb * 4).min(loop_ticks);
+        let max_start = loop_ticks.saturating_sub(len);
+        let step = self.project.step_ticks.max(1);
+        let start = ((self.cursor_tick / step) * step).min(max_start);
+        let end = start + len;
+        if start < end {
+            Some((start, end))
+        } else {
+            None
+        }
+    }
+
+    fn adjust_overview_row(&mut self, row: usize, direction: f32) {
+        let dir_i = if direction >= 0.0 { 1_i64 } else { -1_i64 };
+        match row {
+            0 => {
+                self.patch_index = wrap_index(self.patch_index, direction, FmPreset::ALL.len());
+                let preset = FmPreset::ALL[self.patch_index];
+                self.inspector.patch = preset.patch();
+                self.inspector.current_patch_id = preset_resource_id(preset).to_owned();
+                self.inspector.refresh_curves();
+                self.sync_fields_from_inspector();
+            }
+            1 => {
+                self.frequency_hz = (self.frequency_hz + direction * 20.0).clamp(40.0, 4_000.0);
+                self.inspector.frequency_hz = self.frequency_hz;
+                self.inspector.refresh_curves();
+            }
+            2 => {
+                let next = (self.project.tempo_bpm + direction * 5.0).clamp(60.0, 240.0);
+                self.project.set_tempo_bpm(next);
+                self.tempo_bpm = self.project.tempo_bpm;
+            }
+            3 => {
+                let states = [
+                    TransportStatus::Stopped,
+                    TransportStatus::Playing,
+                    TransportStatus::Paused,
+                ];
+                let pos = states
+                    .iter()
+                    .position(|s| *s == self.transport)
+                    .unwrap_or(0) as i64;
+                self.transport = states[(pos + dir_i).rem_euclid(3) as usize];
+            }
+            4 => {
+                self.loop_fragment_range = if self.loop_fragment_range.is_some() {
+                    None
+                } else {
+                    self.fragment_range_from_cursor()
+                };
+            }
+            5 => self.metronome_enabled = !self.metronome_enabled,
+            6 => {
+                self.project.toggle_loop_form();
+            }
+            7 => {
+                self.project
+                    .step_pattern(if direction >= 0.0 { 1 } else { -1 });
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_fx_param_row(&mut self, row: usize, direction: f32) {
+        let Some(param) = self.fx_settings.param_rows().get(row).copied() else {
+            return;
+        };
+        match param {
+            FxMixerParam::TrackMute => {
+                let track = self
+                    .fx_settings
+                    .mixer_track_index
+                    .min(self.project.tracks.len().saturating_sub(1));
+                self.project.toggle_track_muted(track);
+            }
+            FxMixerParam::TrackSolo => {
+                let track = self
+                    .fx_settings
+                    .mixer_track_index
+                    .min(self.project.tracks.len().saturating_sub(1));
+                self.project.toggle_track_solo(track);
+            }
+            _ => {
+                self.fx_settings.apply_fx_param(param, direction);
+            }
+        }
+        self.music_volume = self.fx_settings.music_volume;
+        self.sfx_volume = self.fx_settings.sfx_volume;
+        self.muted = self.fx_settings.muted;
+        self.polyphony = self.fx_settings.polyphony_limit;
+        self.mixer_track_sync_polyphony();
+    }
+
+    fn mixer_track_sync_polyphony(&mut self) {
+        self.fx_settings.polyphony_limit = self.polyphony.clamp(4, 8);
+    }
+
     pub fn adjust(&mut self, direction: f32) {
         match (self.panel, self.selected_row) {
+            (EditorPanel::Overview, row) => self.adjust_overview_row(row, direction),
             (EditorPanel::Patches, row) => {
                 if let Some(param) = self.inspector.param_rows().get(row).copied() {
                     self.apply_patch_param(param, direction);
@@ -1280,29 +1444,7 @@ impl EditorState {
                 self.adjust_sequencer_row(row, direction);
                 self.sync_after_project_change();
             }
-            (EditorPanel::Overview, 2) => {}
-            (EditorPanel::EffectsMixer, 0) => {
-                self.delay_send = (self.delay_send + direction * 0.05).clamp(0.0, 1.0);
-                self.inspector.patch.sends.delay = self.delay_send;
-                self.inspector.refresh_curves();
-            }
-            (EditorPanel::EffectsMixer, 1) => {
-                self.reverb_send = (self.reverb_send + direction * 0.05).clamp(0.0, 1.0);
-                self.inspector.patch.sends.reverb = self.reverb_send;
-                self.inspector.refresh_curves();
-            }
-            (EditorPanel::EffectsMixer, 2) => {
-                self.distortion_send = (self.distortion_send + direction * 0.05).clamp(0.0, 1.0);
-                self.inspector.patch.sends.distortion = self.distortion_send;
-                self.inspector.refresh_curves();
-            }
-            (EditorPanel::EffectsMixer, 3) => {
-                self.music_volume = (self.music_volume + direction * 0.05).clamp(0.0, 1.0);
-            }
-            (EditorPanel::EffectsMixer, 4) => {
-                self.sfx_volume = (self.sfx_volume + direction * 0.05).clamp(0.0, 1.0);
-            }
-            (EditorPanel::EffectsMixer, 5) => self.muted = !self.muted,
+            (EditorPanel::EffectsMixer, row) => self.apply_fx_param_row(row, direction),
             (EditorPanel::SfxVoices, row) => {
                 if let Some(param) = self.sfx.param_rows().get(row).copied() {
                     self.apply_sfx_param(param, direction);
@@ -1312,20 +1454,6 @@ impl EditorState {
                 self.capability_group =
                     wrap_index(self.capability_group, direction, CapabilityGroup::ALL.len());
             }
-            (EditorPanel::Overview, 0) => {
-                self.patch_index = wrap_index(self.patch_index, direction, FmPreset::ALL.len());
-                let preset = FmPreset::ALL[self.patch_index];
-                self.inspector.patch = preset.patch();
-                self.inspector.current_patch_id = preset_resource_id(preset).to_owned();
-                self.inspector.refresh_curves();
-                self.sync_fields_from_inspector();
-            }
-            (EditorPanel::Overview, 1) => {
-                self.frequency_hz = (self.frequency_hz + direction * 20.0).clamp(40.0, 4_000.0);
-                self.inspector.frequency_hz = self.frequency_hz;
-                self.inspector.refresh_curves();
-            }
-            _ => {}
         }
     }
 
@@ -1417,6 +1545,79 @@ impl EditorState {
     }
 
     pub fn row_label_value(&self, row: usize) -> (String, String, bool) {
+        if self.panel == EditorPanel::Overview {
+            let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
+            return match row {
+                0 => ("Instrument preset".into(), format!("{preset:?}"), false),
+                1 => (
+                    "Test note Hz".into(),
+                    format!("{:.1}", self.frequency_hz),
+                    false,
+                ),
+                2 => ("Tempo BPM".into(), format!("{:.0}", self.tempo_bpm), false),
+                3 => ("Transport".into(), self.transport.title().to_owned(), true),
+                4 => {
+                    let value = match self.loop_fragment_range {
+                        Some((start, end)) => format!("{start}..{end}"),
+                        None => "off".to_owned(),
+                    };
+                    ("Loop fragment".into(), value, true)
+                }
+                5 => (
+                    "Metronome".into(),
+                    if self.metronome_enabled { "ON" } else { "OFF" }.to_owned(),
+                    true,
+                ),
+                6 => (
+                    "Loop form".into(),
+                    if self.project.loop_form { "ON" } else { "OFF" }.to_owned(),
+                    true,
+                ),
+                7 => (
+                    "Pattern".into(),
+                    format!(
+                        "{}:{}",
+                        self.project.current_pattern,
+                        self.project.current_pattern_ref().id
+                    ),
+                    false,
+                ),
+                _ => ("Test note".into(), "Space/South plays".into(), true),
+            };
+        }
+        if self.panel == EditorPanel::EffectsMixer {
+            let rows = self.fx_settings.param_rows();
+            let Some(param) = rows.get(row).copied() else {
+                return (String::new(), String::new(), false);
+            };
+            let track = self
+                .fx_settings
+                .mixer_track_index
+                .min(self.project.tracks.len().saturating_sub(1));
+            return match param {
+                FxMixerParam::TrackMute => (
+                    format!("Track {} mute", track + 1),
+                    if self.project.tracks[track].muted {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }
+                    .into(),
+                    true,
+                ),
+                FxMixerParam::TrackSolo => (
+                    format!("Track {} solo", track + 1),
+                    if self.project.tracks[track].solo {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }
+                    .into(),
+                    true,
+                ),
+                _ => self.fx_settings.param_label_value(param),
+            };
+        }
         if self.panel == EditorPanel::SfxVoices {
             let rows = self.sfx.param_rows();
             let Some(param) = rows.get(row).copied() else {
@@ -1458,19 +1659,7 @@ impl EditorState {
             }
             return self.inspector.param_label_value(param);
         }
-        let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
         match (self.panel, row) {
-            (EditorPanel::Overview, 0) => {
-                ("Instrument preset".into(), format!("{preset:?}"), false)
-            }
-            (EditorPanel::Overview, 1) => (
-                "Test note Hz".into(),
-                format!("{:.1}", self.frequency_hz),
-                false,
-            ),
-            (EditorPanel::Overview, 2) => {
-                ("Test note".into(), "Space/Enter/South to play".into(), true)
-            }
             (EditorPanel::Sequencer, 0) => {
                 ("Tempo BPM".into(), format!("{:.0}", self.tempo_bpm), false)
             }
@@ -1594,41 +1783,6 @@ impl EditorState {
                     true,
                 )
             }
-            (EditorPanel::EffectsMixer, 0) => (
-                "Delay send".into(),
-                format!("{:.2}", self.delay_send),
-                false,
-            ),
-            (EditorPanel::EffectsMixer, 1) => (
-                "Reverb send".into(),
-                format!("{:.2}", self.reverb_send),
-                false,
-            ),
-            (EditorPanel::EffectsMixer, 2) => (
-                "Distortion send".into(),
-                format!("{:.2}", self.distortion_send),
-                false,
-            ),
-            (EditorPanel::EffectsMixer, 3) => (
-                "Music volume".into(),
-                format!("{:.2}", self.music_volume),
-                false,
-            ),
-            (EditorPanel::EffectsMixer, 4) => (
-                "SFX volume".into(),
-                format!("{:.2}", self.sfx_volume),
-                false,
-            ),
-            (EditorPanel::EffectsMixer, 5) => (
-                "Mute".into(),
-                if self.muted {
-                    "ON".into()
-                } else {
-                    "OFF".into()
-                },
-                true,
-            ),
-
             (EditorPanel::Capabilities, group_index) => {
                 let group = CapabilityGroup::ALL[group_index];
                 let count = ENGINE_CAPABILITY_REGISTRY
@@ -1665,6 +1819,14 @@ pub struct EditorApp {
     pub last_peak: f32,
     pub native_audio_active: bool,
     pub active_sfx_notes: Vec<(FmNoteId, f32)>,
+    pub live: LiveAudioCore,
+    pub voice_history: Vec<VoiceHistorySample>,
+    pub live_pcm_stereo: Vec<f32>,
+    pub live_music_bus_mono: Vec<f32>,
+    pub live_sfx_bus_mono: Vec<f32>,
+    last_tick_instant: Option<Instant>,
+    native_pcm_pending: VecDeque<f32>,
+    voice_history_accum_frames: usize,
 }
 
 impl EditorApp {
@@ -1677,13 +1839,32 @@ impl EditorApp {
             None
         };
         let native_audio_active = audio.is_some();
+        let sample_rate = audio
+            .as_ref()
+            .map(|out| out.info().sample_rate)
+            .unwrap_or(48_000);
+        let state = EditorState::default();
+        let live = LiveAudioCore::new(
+            &state.project,
+            &state.sfx,
+            state.fx_settings.clone(),
+            sample_rate,
+        )?;
         let mut app = Self {
-            state: EditorState::default(),
+            state,
             audio,
             last_note: None,
             last_peak: 0.0,
             native_audio_active,
             active_sfx_notes: Vec::new(),
+            live,
+            voice_history: Vec::new(),
+            live_pcm_stereo: Vec::new(),
+            live_music_bus_mono: Vec::new(),
+            live_sfx_bus_mono: Vec::new(),
+            last_tick_instant: None,
+            native_pcm_pending: VecDeque::new(),
+            voice_history_accum_frames: 0,
         };
         app.play_test_note()?;
         Ok(app)
@@ -1763,6 +1944,9 @@ impl EditorApp {
                 {
                     self.audition_inspector_patch();
                 }
+                if let Err(error) = self.sync_live_from_state() {
+                    self.state.status = format!("Live sync failed: {error}");
+                }
                 Ok(false)
             }
             EditorCommand::Audition => {
@@ -1808,7 +1992,9 @@ impl EditorApp {
         }
         let patch = self.state.sfx.effective_patch()?;
         let duration_seconds = self.state.sfx.duration_seconds();
-        if let Some(audio) = &mut self.audio {
+        if self.live.transport.is_playing() {
+            self.live.trigger_sfx_model(&self.state.sfx)?;
+        } else if let Some(audio) = &mut self.audio {
             let _ = audio.set_music_volume(self.state.music_volume);
             let _ = audio.set_sfx_volume(self.state.sfx_volume);
             let _ = audio.set_muted(self.state.muted);
@@ -1873,6 +2059,194 @@ impl EditorApp {
         self.update_sfx_note_timers(dt_seconds);
     }
 
+    pub fn transport_play_pause(&mut self) {
+        self.state.handle_action(EditorAction::TransportPlayPause);
+        let _ = self.sync_live_from_state();
+    }
+
+    pub fn transport_stop(&mut self) {
+        self.state.handle_action(EditorAction::TransportStop);
+        let _ = self.sync_live_from_state();
+    }
+
+    pub fn toggle_loop_fragment_at_cursor(&mut self) {
+        self.state.handle_action(EditorAction::ToggleLoopFragment);
+        let _ = self.sync_live_from_state();
+    }
+
+    pub fn toggle_metronome(&mut self) {
+        self.state.handle_action(EditorAction::ToggleMetronome);
+        let _ = self.sync_live_from_state();
+    }
+
+    pub fn sync_live_from_state(&mut self) -> Result<(), String> {
+        self.state.fx_settings.muted = self.state.muted;
+        self.state.fx_settings.polyphony_limit = self.state.polyphony.clamp(4, 8);
+        let fx = self.state.fx_settings.clone();
+
+        self.live.apply_fx_settings(&fx);
+        let project_changed = self.live.source_project() != &self.state.project;
+        let music_limit = self.live.music_voice_snapshot().polyphony_limit as usize;
+        if project_changed || music_limit != fx.polyphony_limit.clamp(4, 8) {
+            self.live.sync_project(&self.state.project, &fx)?;
+        }
+        if self.live.loop_fragment() != self.state.loop_fragment_range {
+            self.live
+                .set_loop_fragment(&self.state.project, self.state.loop_fragment_range)?;
+        }
+        self.live.metronome_enabled = self.state.metronome_enabled;
+
+        if self.state.transport != self.live.transport {
+            match self.state.transport {
+                TransportStatus::Playing => self.live.play(),
+                TransportStatus::Paused => self.live.pause(),
+                TransportStatus::Stopped => self.live.stop(),
+            }
+        }
+        self.state.transport = self.live.transport;
+
+        if let Some(audio) = &mut self.audio {
+            let _ = audio.set_music_volume(fx.music_volume);
+            let _ = audio.set_sfx_volume(fx.sfx_volume);
+            let _ = audio.set_muted(fx.muted);
+        }
+        Ok(())
+    }
+
+    pub fn advance_live(&mut self, dt_seconds: f32) {
+        let sr = self.live.sample_rate.max(8_000);
+        let total_frames = (dt_seconds.clamp(0.0, 0.2) * sr as f32).round() as usize;
+        if total_frames == 0 {
+            return;
+        }
+        let max_frames = (sr as usize) * 2; // 2 seconds of rolling PCM history
+        let mut rendered = 0;
+        while rendered < total_frames {
+            let block = (total_frames - rendered).min(live_engine::LIVE_BLOCK_FRAMES);
+            let chunk = self.live.advance_frames(block);
+            self.live_pcm_stereo
+                .extend_from_slice(&chunk.interleaved_stereo);
+            self.live_music_bus_mono
+                .extend_from_slice(&chunk.music_bus_mono);
+            self.live_sfx_bus_mono
+                .extend_from_slice(&chunk.sfx_bus_mono);
+            if self.live.transport.is_playing() {
+                self.native_pcm_pending
+                    .extend(chunk.interleaved_stereo.iter().copied());
+            }
+
+            if self.live_pcm_stereo.len() > max_frames * 2 {
+                let excess_samples = self.live_pcm_stereo.len() - max_frames * 2;
+                self.live_pcm_stereo.drain(0..excess_samples);
+            }
+            if self.live_music_bus_mono.len() > max_frames {
+                let excess = self.live_music_bus_mono.len() - max_frames;
+                self.live_music_bus_mono.drain(0..excess);
+            }
+            if self.live_sfx_bus_mono.len() > max_frames {
+                let excess = self.live_sfx_bus_mono.len() - max_frames;
+                self.live_sfx_bus_mono.drain(0..excess);
+            }
+            let pending_cap = (sr as usize) / 2 * 2; // 0.5 s stereo samples
+            if self.native_pcm_pending.len() > pending_cap {
+                let excess = self.native_pcm_pending.len() - pending_cap;
+                self.native_pcm_pending.drain(0..excess);
+            }
+
+            self.voice_history_accum_frames += block;
+            let history_step = (sr as usize / 50).max(1);
+            while self.voice_history_accum_frames >= history_step {
+                self.voice_history_accum_frames -= history_step;
+                let snap = self.live.music_voice_snapshot();
+                self.voice_history.push(VoiceHistorySample {
+                    time_seconds: self.live.position().position_seconds as f32,
+                    active: snap.active_voices,
+                    limit: snap.polyphony_limit,
+                    steals: snap.voice_stealing_count,
+                });
+                if self.voice_history.len() > 240 {
+                    let excess = self.voice_history.len() - 240;
+                    self.voice_history.drain(0..excess);
+                }
+            }
+            rendered += block;
+        }
+        self.state.playhead_tick = self.live.position_ticks();
+    }
+
+    pub fn tick_live(&mut self) {
+        let now = Instant::now();
+        let dt = self
+            .last_tick_instant
+            .replace(now)
+            .map(|prev| now.saturating_duration_since(prev).as_secs_f32())
+            .unwrap_or(1.0 / 60.0)
+            .clamp(0.0, 0.1);
+
+        if let Err(error) = self.sync_live_from_state() {
+            self.state.status = format!("Live sync: {error}");
+        }
+        self.update_sfx_note_timers(dt);
+
+        if !self.live.transport.is_playing() {
+            self.native_pcm_pending.clear();
+            self.advance_live(dt);
+            return;
+        }
+
+        if self.audio.is_some() {
+            // Compute how many frames to synthesize from queue deficit first.
+            let (need_render_frames, channels) = {
+                let audio = self.audio.as_ref().unwrap();
+                let channels = usize::from(audio.info().channels).max(1);
+                let capacity = audio.queue_capacity_samples();
+                let queued = audio.queued_samples();
+                let target = capacity / 2;
+                let sr = self.live.sample_rate as usize;
+                if queued < target {
+                    let deficit_samples = target - queued;
+                    let want_frames = (deficit_samples / channels).min(sr / 4);
+                    let pending_frames = self.native_pcm_pending.len() / 2;
+                    (want_frames.saturating_sub(pending_frames), channels)
+                } else {
+                    (0, channels)
+                }
+            };
+            if need_render_frames > 0 {
+                self.advance_live(need_render_frames as f32 / self.live.sample_rate as f32);
+            }
+
+            if let Some(audio) = &mut self.audio {
+                let capacity = audio.queue_capacity_samples();
+                let queued = audio.queued_samples();
+                let safety = channels * 512;
+                let free = capacity.saturating_sub(queued).saturating_sub(safety);
+                let max_push_frames = free / channels;
+                let available_frames = self.native_pcm_pending.len() / 2;
+                let push_frames = available_frames.min(max_push_frames).min(2_048);
+                if push_frames > 0 {
+                    let mut push_buf = Vec::with_capacity(push_frames * channels);
+                    for _ in 0..push_frames {
+                        let l = self.native_pcm_pending.pop_front().unwrap_or(0.0);
+                        let r = self.native_pcm_pending.pop_front().unwrap_or(0.0);
+                        if channels == 2 {
+                            push_buf.push(l);
+                            push_buf.push(r);
+                        } else {
+                            let mono = 0.5 * (l + r);
+                            for _ in 0..channels {
+                                push_buf.push(mono);
+                            }
+                        }
+                    }
+                    let _ = audio.queue_samples(&push_buf);
+                }
+            }
+        } else {
+            self.advance_live(dt);
+        }
+    }
+
     fn audition_inspector_patch(&mut self) {
         match self.render_offline_preview(4_096) {
             Ok(preview) => {
@@ -1931,6 +2305,9 @@ impl EditorApp {
                     && changed
                 {
                     self.audition_inspector_patch();
+                }
+                if let Err(error) = self.sync_live_from_state() {
+                    self.state.status = format!("Live sync failed: {error}");
                 }
                 Ok(false)
             }
@@ -2069,6 +2446,167 @@ impl EditorApp {
             return;
         }
 
+        if self.state.panel == EditorPanel::EffectsMixer {
+            let box_top = height * 0.5 - 2.05;
+            let box_bottom = -height * 0.5 + 1.05;
+            let left_w = (right - left) * 0.32;
+            let px1 = left + left_w;
+            score_view::fill_rect(
+                scene,
+                left,
+                box_bottom,
+                px1,
+                box_top,
+                Color::rgba(0.065, 0.09, 0.14, 1.0),
+            );
+            score_view::stroke_rect(
+                scene,
+                left,
+                box_bottom,
+                px1,
+                box_top,
+                Color::rgba(0.22, 0.32, 0.44, 1.0),
+                0.02,
+            );
+            let rows = self.state.row_count();
+            let selected = self.state.selected_row.min(rows.saturating_sub(1));
+            let start_row =
+                score_view::param_scroll_start(selected, rows, score_view::MAX_VISIBLE_PARAM_ROWS);
+            let end_row = (start_row + score_view::MAX_VISIBLE_PARAM_ROWS).min(rows);
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(left + 0.2, box_top - 0.45),
+                0.23,
+                left_w - 0.35,
+                Color::rgba(0.45, 0.92, 0.85, 1.0),
+                &format!(
+                    "FX & Mixer  Row {}/{} ({}-{})",
+                    selected + 1,
+                    rows,
+                    start_row + 1,
+                    end_row
+                ),
+            );
+            let value_x = left + 3.2;
+            let mut y = box_top - 1.2;
+            for row in start_row..end_row {
+                let (label, value, _) = self.state.row_label_value(row);
+                if row == selected {
+                    score_view::fill_rect(
+                        scene,
+                        left + 0.1,
+                        y - 0.14,
+                        px1 - 0.1,
+                        y + 0.37,
+                        Color::rgba(0.16, 0.24, 0.34, 1.0),
+                    );
+                }
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(left + 0.2, y + 0.08),
+                    0.21,
+                    value_x - left - 0.45,
+                    if row == selected {
+                        Color::rgba(0.45, 0.92, 0.85, 1.0)
+                    } else {
+                        Color::rgba(0.85, 0.88, 0.92, 1.0)
+                    },
+                    &label,
+                );
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(value_x, y + 0.08),
+                    0.21,
+                    (px1 - 0.15 - value_x).max(0.5),
+                    Color::rgba(0.95, 0.82, 0.52, 1.0),
+                    &value,
+                );
+                y -= 0.56;
+            }
+
+            let rx0 = px1 + 0.25;
+            let rw = (right - rx0).max(1.0);
+            let music_snap = self.live.music_voice_snapshot();
+            let sfx_snap = self.live.sfx_voice_snapshot();
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(rx0 + 0.05, box_top - 0.42),
+                0.22,
+                rw - 0.1,
+                Color::rgba(0.45, 0.92, 0.85, 1.0),
+                &format!(
+                    "Voices: {} / {}  |  SFX: {}  |  Steals: {}",
+                    music_snap.active_voices,
+                    music_snap.polyphony_limit,
+                    sfx_snap.active_voices,
+                    music_snap.voice_stealing_count + sfx_snap.voice_stealing_count
+                ),
+            );
+            let voice_top = box_top - 0.75;
+            let voice_bottom = box_bottom + 1.85;
+            let _ = draw_voice_polyphony_panel(
+                font,
+                scene,
+                UiRect::new(
+                    VectorPoint::new(rx0, voice_bottom),
+                    VectorPoint::new(right, voice_top),
+                ),
+                Some(&music_snap),
+                Some(&sfx_snap),
+                &self.voice_history,
+                &VoicePanelOptions::default(),
+            );
+            let bus = match self.state.fx_settings.fx_bus {
+                syringa_p::audio::AudioBus::Music => "Music",
+                syringa_p::audio::AudioBus::Sfx => "SFX",
+            };
+            let b = self.state.fx_settings.active_bus_params();
+            let info_lines = [
+                format!(
+                    "Bus {bus}: Delay {:.2}s fb {:.2} mix {:.2} (send {:.2})",
+                    b.delay.time_seconds, b.delay.feedback, b.delay.mix, b.sends.delay
+                ),
+                format!(
+                    "Reverb mix {:.2}  Dist drive {:.1} mix {:.2} (send {:.2})",
+                    b.reverb.mix, b.distortion.drive, b.distortion.mix, b.sends.distortion
+                ),
+                format!(
+                    "Music vol {:.2}  SFX vol {:.2}  Master mute {}  Transport {}",
+                    self.state.music_volume,
+                    self.state.sfx_volume,
+                    if self.state.muted { "ON" } else { "OFF" },
+                    self.live.transport.title()
+                ),
+            ];
+            let mut iy = voice_bottom - 0.3;
+            for line in info_lines {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(rx0 + 0.05, iy),
+                    0.2,
+                    rw - 0.1,
+                    Color::rgba(0.86, 0.9, 0.95, 1.0),
+                    &line,
+                );
+                iy -= 0.42;
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
+                0.2,
+                right - left - 0.2,
+                Color::rgba(0.72, 0.8, 0.88, 1.0),
+                "FX bus row switches Music/SFX params  P play/pause  H stop  C metronome  Space audition  M mute",
+            );
+            return;
+        }
+
         let split_x = left + (right - left) * 0.56;
         draw_rect(
             scene,
@@ -2168,7 +2706,7 @@ impl EditorApp {
             VectorPoint::new(left + 0.1, -height * 0.5 + 0.45),
             0.22,
             Color::rgba(0.72, 0.8, 0.88, 1.0),
-            "Tab/1-6 panels  Arrows/WASD edit  Space/Enter/Audition  M mute  Esc exit",
+            "P play/pause  H stop  C metronome  Pad Select play  Tab/1-6 panels  Arrows edit  Space audition  Esc exit",
         );
     }
 }
@@ -2601,5 +3139,194 @@ mod tests {
         let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
         app.draw(&font, &mut scene);
         assert!(scene.tessellate().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod live_ui_tests {
+    use super::*;
+    use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
+
+    fn tap_key(app: &mut EditorApp, input: &mut Input, key: Key) {
+        input.set_key(key, true);
+        let snap = input.snapshot();
+        app.handle_input(&snap).unwrap();
+        input.set_key(key, false);
+        input.snapshot();
+    }
+
+    #[test]
+    fn editor_app_transport_actions_keys_gamepad_and_playhead() {
+        let mut app = EditorApp::new(false).unwrap();
+        assert_eq!(app.live.transport, TransportStatus::Stopped);
+
+        assert!(!app.handle_action(EditorAction::TransportPlayPause).unwrap());
+        assert_eq!(app.live.transport, TransportStatus::Playing);
+        app.advance_live(0.1);
+        assert!(app.live.position_ticks() > 0);
+        assert_eq!(app.state.playhead_tick, app.live.position_ticks());
+        assert!(app.live_pcm_stereo.iter().any(|s| *s != 0.0));
+
+        assert!(!app.handle_action(EditorAction::TransportPlayPause).unwrap());
+        assert_eq!(app.live.transport, TransportStatus::Paused);
+        assert!(!app.handle_action(EditorAction::TransportStop).unwrap());
+        assert_eq!(app.live.transport, TransportStatus::Stopped);
+        assert_eq!(app.live.position_ticks(), 0);
+
+        // Global keys work across several panels and in Sequencer Grid.
+        let mut input = Input::new();
+        for panel_idx in [0_usize, 2, 3, 5] {
+            app.handle_action(EditorAction::SelectPanel(panel_idx))
+                .unwrap();
+            if panel_idx == 2 {
+                app.handle_action(EditorAction::ToggleGridFocus).unwrap();
+                assert!(app.state.is_grid_focus());
+            }
+            tap_key(&mut app, &mut input, Key::P);
+            assert_eq!(app.live.transport, TransportStatus::Playing);
+            tap_key(&mut app, &mut input, Key::C);
+            assert!(app.live.metronome_enabled);
+            app.live.metronome_enabled = false;
+            app.state.metronome_enabled = false;
+            tap_key(&mut app, &mut input, Key::H);
+            assert_eq!(app.live.transport, TransportStatus::Stopped);
+        }
+
+        // Gamepad Select -> play/pause, LeftShoulder -> stop.
+        let pad = GamepadId(11);
+        input.set_gamepad_button(pad, GamepadButton::Select, true);
+        let s1 = input.snapshot();
+        app.handle_input(&s1).unwrap();
+        assert_eq!(app.live.transport, TransportStatus::Playing);
+        input.set_gamepad_button(pad, GamepadButton::Select, false);
+        input.snapshot();
+        input.set_gamepad_button(pad, GamepadButton::LeftShoulder, true);
+        let s2 = input.snapshot();
+        app.handle_input(&s2).unwrap();
+        assert_eq!(app.live.transport, TransportStatus::Stopped);
+        input.set_gamepad_button(pad, GamepadButton::LeftShoulder, false);
+        input.snapshot();
+
+        // Existing Audition on EffectsMixer still increments audition_count by 1.
+        app.handle_action(EditorAction::SelectPanel(3)).unwrap();
+        let c0 = app.state.audition_count;
+        assert!(!app.handle_action(EditorAction::Audition).unwrap());
+        assert_eq!(app.state.audition_count, c0 + 1);
+    }
+
+    #[test]
+    fn effects_mixer_rows_drive_live_core_and_voice_history() {
+        let mut app = EditorApp::new(false).unwrap();
+        app.handle_action(EditorAction::SelectPanel(3)).unwrap();
+        let rows = app.state.fx_settings.param_rows();
+
+        // Delay feedback clamps at 0.85 via rows and live AudioEffects reflects it.
+        app.state.selected_row = rows
+            .iter()
+            .position(|p| *p == FxMixerParam::DelayFeedback)
+            .unwrap();
+        for _ in 0..40 {
+            app.handle_action(EditorAction::Increase).unwrap();
+        }
+        assert!(app.state.fx_settings.music_fx.delay.feedback <= 0.85);
+        assert!(
+            app.live
+                .effects()
+                .delay_parameters(syringa_p::audio::AudioBus::Music)
+                .feedback
+                <= 0.85
+        );
+
+        // Volume row changes state and live fx settings.
+        app.state.selected_row = rows
+            .iter()
+            .position(|p| *p == FxMixerParam::MusicVolume)
+            .unwrap();
+        app.handle_action(EditorAction::Decrease).unwrap();
+        assert_eq!(app.state.music_volume, app.state.fx_settings.music_volume);
+        assert_eq!(app.live.fx_settings.music_volume, app.state.music_volume);
+
+        // Track mute via row toggles project track with undo and rebuilds live sequencer.
+        app.state.selected_row = rows
+            .iter()
+            .position(|p| *p == FxMixerParam::MixerTrack)
+            .unwrap();
+        app.state.fx_settings.mixer_track_index = 3;
+        app.handle_action(EditorAction::Increase).unwrap(); // MixerTrack increments to 4
+        app.state.fx_settings.mixer_track_index = 3;
+        app.state.selected_row = rows
+            .iter()
+            .position(|p| *p == FxMixerParam::TrackMute)
+            .unwrap();
+        app.handle_action(EditorAction::Increase).unwrap();
+        assert!(app.state.project.tracks[3].muted);
+        assert!(app.live.source_project().tracks[3].muted);
+
+        // Polyphony limit row updates live music polyphony limit.
+        app.state.selected_row = rows
+            .iter()
+            .position(|p| *p == FxMixerParam::PolyphonyLimit)
+            .unwrap();
+        app.state.fx_settings.polyphony_limit = 5;
+        app.state.polyphony = 5;
+        app.handle_action(EditorAction::Decrease).unwrap(); // 5 -> 4
+        assert_eq!(app.state.polyphony, 4);
+        assert_eq!(app.live.music_voice_snapshot().polyphony_limit, 4);
+
+        // Transport play via action and advance_live fills voice history.
+        app.handle_action(EditorAction::TransportPlayPause).unwrap();
+        app.advance_live(0.5);
+        assert!(!app.voice_history.is_empty(), "voice history populated");
+        assert!(app.live_music_bus_mono.len() <= 2 * app.live.sample_rate as usize);
+
+        // Overview transport row and loop fragment row through EditorState.
+        app.handle_action(EditorAction::SelectPanel(0)).unwrap();
+        app.state.selected_row = 3;
+        app.handle_action(EditorAction::Increase).unwrap(); // Stopped/Playing -> next state
+        assert_eq!(app.state.transport, app.live.transport);
+        app.handle_action(EditorAction::ToggleLoopFragment).unwrap();
+        assert!(app.live.loop_fragment().is_some());
+        app.handle_action(EditorAction::ToggleLoopFragment).unwrap();
+        assert!(app.live.loop_fragment().is_none());
+    }
+
+    #[test]
+    fn overview_and_effects_mixer_draw_with_voice_panel_finite() {
+        let font = VectorFont::roboto().unwrap();
+        let mut app = EditorApp::new(false).unwrap();
+        app.handle_action(EditorAction::TransportPlayPause).unwrap();
+        app.advance_live(0.25);
+
+        for panel in [EditorPanel::Overview, EditorPanel::EffectsMixer] {
+            app.handle_action(EditorAction::SelectPanel(
+                EditorPanel::ALL.iter().position(|p| *p == panel).unwrap(),
+            ))
+            .unwrap();
+            let n = app.state.row_count();
+            for row in [0_usize, n / 2, n - 1] {
+                app.state.selected_row = row;
+                if panel == EditorPanel::EffectsMixer {
+                    app.handle_action(EditorAction::SelectPanel(3)).unwrap();
+                    app.state.selected_row = row;
+                }
+                let mut scene = Scene::new(
+                    Color::rgba(0.0, 0.0, 0.0, 1.0),
+                    syringa_p::graphics::vector::Camera2 {
+                        center: VectorPoint::default(),
+                        viewport: VectorPoint::new(1280.0, 720.0),
+                        world_height: 12.0,
+                    },
+                );
+                app.draw(&font, &mut scene);
+                let mesh = scene.tessellate().unwrap();
+                assert!(!mesh.indices.is_empty());
+                assert!(
+                    mesh.vertices
+                        .iter()
+                        .all(|v| v.position.iter().all(|c| c.is_finite())
+                            && v.color.iter().all(|c| c.is_finite()))
+                );
+            }
+        }
     }
 }

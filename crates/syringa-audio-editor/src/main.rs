@@ -18,6 +18,7 @@ struct EditorWindow {
 
 impl Game for EditorWindow {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        self.app.tick_live();
         match self.app.handle_input(input) {
             Ok(true) => WindowAction::Exit,
             Ok(false) => WindowAction::Continue,

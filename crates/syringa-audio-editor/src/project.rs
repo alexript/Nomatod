@@ -1075,7 +1075,7 @@ impl EditorProject {
         self.commit(before)
     }
 
-    fn patch_slot_mapping(&self) -> (Vec<FmPatch>, Vec<u8>) {
+    pub fn patch_slot_mapping(&self) -> (Vec<FmPatch>, Vec<u8>) {
         let active = self.active_track_count.min(self.tracks.len());
         let mut slots: Vec<FmPatch> = Vec::new();
         let mut mapping = vec![0_u8; self.tracks.len()];
@@ -1101,7 +1101,7 @@ impl EditorProject {
         self.patch_slot_mapping().0
     }
 
-    fn track_is_audible(&self, track: usize, respect_mute_solo: bool) -> bool {
+    pub fn track_is_audible(&self, track: usize, respect_mute_solo: bool) -> bool {
         if track >= self.active_track_count {
             return false;
         }
