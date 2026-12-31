@@ -5,8 +5,10 @@ kind: subtask
 title: Движок живого воспроизведения и транспорт (play/pause/stop, такты, цикл фрагмента, метроном), панель эффектов и микшера с голосами
 priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
+depends_on:
+    - SUB-01MB6G7M36X26XV53BE65WYW7R
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:51:48.9669834Z
+updated_at: 2026-12-31T16:52:17.6291195Z
 completed_at: null
 reopened_at: null
 deleted_at: null
