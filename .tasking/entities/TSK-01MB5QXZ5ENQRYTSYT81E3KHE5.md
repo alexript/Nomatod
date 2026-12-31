@@ -5,8 +5,10 @@ kind: task
 title: Построить генератор спектрограмм и сравнение с ожидаемой спектрограммой
 priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
+depends_on:
+    - TSK-01MB5QXYWKCNTH50HBQHEY4ZQV
 created_at: 2026-12-31T09:47:06.7986669Z
-updated_at: 2026-12-31T09:47:06.7986669Z
+updated_at: 2026-12-31T09:48:21.1651091Z
 completed_at: null
 reopened_at: null
 deleted_at: null
