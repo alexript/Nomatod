@@ -5,9 +5,26 @@ kind: task
 title: Реализовать в syringa-p запись звука в WAV (офлайн-рендер и реальный вывод)
 priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
+result: |-
+    Запись звука встроена в syringa-p как публичный API библиотеки (коммит dedba03): детерминированный офлайн-стереорендер и живой lock-free tap реального аудиовыхода и шин Music/SFX с сохранением в WAV.
+
+    - Новый публичный модуль `syringa_p::audio::recording` (реэкспортирован и напрямую через `audio::*`):
+      - `RecordedAudio { sample_rate, channels, samples: Vec<f32> }` — буфер сэмплов в памяти для мгновенной передачи в графики, с методами `frames()`, `duration_seconds()`, `peak()`, `is_silent()`. WAV-кодирование `to_wav_bytes(WavFormat)` поддерживает `Pcm16` (16-bit signed PCM, тег 1) и `Float32` (32-bit IEEE float, тег 3 с корректным чанком `fact` и cbSize). Стандартная RIFF/WAVE структура (`RIFF`, размер = len-8, `WAVE`, чанки `fmt ` 16 байт, `fact` для float, `data`, чётные выравнивания). `from_wav_bytes` читает WAV обратно в обход всех чанков (поддерживает tag 1/16bit и tag 3/32bit, отсекает NaN/Inf), а `write_wav`/`read_wav`/`write_to_diagnostics` выполняют файловый I/O строго на стороне вызывающего кода. Сохранение по умолчанию в `target/audio-diagnostics/` (`DIAGNOSTICS_OUTPUT_DIR` — внутри игнорируемого git каталога `target/`).
+      - `OfflineAudioRenderer::new(sample_rate, max_block_frames)` — детерминированный офлайн-рендер в стерео (L=R с коэффициентом 1/√2) с фиксированной частотой дискретизации: `render_sequencer`, `render_sequencer_with` (колбэк перед каждым блоком с точной позицией кадра — позволяет программировать сценарии переходов cue/форм на точных сэмплах), `render_synth` и `render_synth_with` (расписание note_on/note_off для SFX). Промежуточные буферы выделяются один раз при создании рендерера.
+
+    - Живой tap в `AudioOutput` (`output.rs`):
+      - В `AudioOutput::new` создаются три предвыделенных SPSC `ringbuf` (`HeapProd`/`HeapCons`, ёмкость `DEFAULT_TAP_CAPACITY_SAMPLES` = 262 144 сэмпла, ~5.4 с стерео). В callback передаются только производители `TapProducers` (без Mutex и без аллокаций — проверено отдельным GlobalAlloc-тестом). После процессинга шин Music/SFX и формирования мастер-сигнала в f32 (`scratch` до конверсии в формат устройства) callback вызывает `push_block` (одна проверка AtomicBool при выключенном tap и только `push_slice` без блокировок/аллокаций; при переполнении атомарный счётчик `dropped` увеличивается, звук продолжает рендериться).
+      - Публичные методы на `AudioOutput`: `set_tap_enabled`/`is_tap_enabled` (очищают старые кольца при переключении), `drain_tap(source, &mut Vec)` и `drain_tap_audio(source)` (возвращают PCM с метаданными частоты/каналов устройства), `record_tap_for(source, Duration) -> RecordedAudio` и `record_tap_wav(source, Duration, WavFormat) -> Vec<u8>` (периодически выгружают кольца на вызывающем потоке), `tap_dropped_samples(source)`. Метрики недостачи буфера/бюджета: `callback_budget_overruns()` (число чанков, чей рендер превысил длительность аудиоблока) и `max_callback_block_ns()` в дополнение к существующему `stream_errors()`. Consumer-хендлы лежат в `Box` внутри `AudioOutput`, поэтому размер enum в игре не вырос. Трейт `LiveTapRecorder` экспонирован для переиспользования.
+      - Публичный конструктор `tap_rings(capacity)` возвращает независимые lock-free пары producer/consumer для тестов и собственных аудиографов.
+
+    Проверки:
+    - Unit-тесты в `recording.rs`: RIFF-размеры и наличие/размеры чанков `fmt `/`fact`/`data`, round-trip PCM16 (точность <= 1/32767) и Float32 в памяти и через файл на диске, отклонение битых заголовков, защита NaN/Inf; битовая идентичность офлайн-рендера секвенсора при разных размерах чанков (512 и 37); детерминированный сценарий перехода `switch_at_loop` ровно в заданной сэмпл-позиции; офлайн-рендер SFX; переполнение кольца с точным счётчиком потерь (36 потеряно, 50+14 сэмплов вычитаны в исходном порядке, после выключения потерь нет).
+    - Интеграционный GlobalAlloc-тест `tests/audio_tap_allocations.rs` (отдельный бинарник, один тест): 10 000 вызовов `push_block`/`push` при активном tap и переполнении колец дали **0 аллокаций**.
+    - Стандартные проверки: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` полностью зелёные (241 nomatod unit, 1 clean-dir интеграционный, 5 редактор, 130 syringa-p unit + 3 интеграционных, 4 doctest).
+    - Реальный сценарий на аудиоустройстве Windows (`cargo run -p syringa-p --example audio_tap_smoke`): устройство «Динамики (Qualcomm Aqstic)» 48000 Гц, 2 канала. Офлайн стерео-рендер секвенсора записан в `target/audio-diagnostics/offline_sequencer_float32.wav` и побитово совпал при чтении с диска. Живые tap-записи заданных интервалов сохранены и прочитаны обратно с диска валидными WAV: `live_master_pcm16.wav` (19200 кадров за 0.4 с — точное совпадение с длительностью интервала, 76844 байта), `live_music_pcm16.wav` (12000+ кадров, 48044 байта), `live_sfx_pcm16.wav` (14400 кадров за 0.3 с, 57644 байта); ни одна запись не тихая и не содержит провалов тишины >50 мс. Сравнение нагрузки tap off vs tap on за идентичные 0.9 с: `overruns off=0`, `overruns on=0`, `stream_errors=0`, `dropped=0` при непрерывном дренажном сборе (запись накопила 87360 сэмплов за интервал). Обновлён AGENTS.md.
 created_at: 2026-12-31T09:47:06.5155533Z
-updated_at: 2026-12-31T09:52:51.6836293Z
-completed_at: null
+updated_at: 2026-12-31T12:30:10.4359378Z
+completed_at: 2026-12-31T12:30:10.4359378Z
 reopened_at: null
 deleted_at: null
 ---
