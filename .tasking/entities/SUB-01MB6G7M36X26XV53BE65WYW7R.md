@@ -7,9 +7,20 @@ priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
 depends_on:
     - SUB-01MB6G7M36X26XV53BE49HW0ZH
+result: |-
+    Выполнено, коммит ea7efc6 (`feat(audio-editor): SFX instruction editor with validation, JSON IO and layered audition`).
+
+    Что сделано:
+    - Новый модуль `src/sfx_lab.rs` (`SfxEditorModel`, `SfxParam` — 19 строк параметров, `SfxAuditionRender`, `SfxLayeredPreview`, `ALL_SFX_CATEGORIES: [SfxCategory; 9]` — в движке фактически 9 категорий, все 9 переключаются циклом). Модель хранится в `EditorState.sfx`, путь JSON — `EditorState.last_sfx_json_path`.
+    - Все поля `SfxResource` редактируются штатными строками `SfxVoices` и `apply_sfx_param`: выбор источника `patch_id` из `PatchLibrary` каталога или inline `patch` (`PatchSource`, `PatchId`, `use_inspector_patch_as_sfx_patch` / экшен `UseInspectorPatchForSfx` от `inspector.patch`), `envelope` override (`EnvelopeOverride` + `draft_envelope` и 4 строки ADSR), `frequency`, `volume`, `velocity`, `duration_ticks`, `tick_rate_hz` (с учётом правила `duration_ticks / tick_rate_hz <= 60`), `cooldown_ticks`, `priority`, `category` (все 9), `pitch_variation_semitones`, `velocity_variation`, `id` по шаблонам и строка `PolyphonyLimit` (`state.polyphony`). Клампы точно в пределах `SfxResource::validate` (ровно один из `patch_id`/`patch`).
+    - JSON в общем формате движка: `to_json` (`serde_json::to_string_pretty(&resource)`, валидация до сериализации), `from_json`/`load_from_file` (атомарные через `SfxResource::from_json(text, &catalog)` — при ошибке состояние не меняется), `save_to_file` (сначала строка в память, невалидный ресурс не затирает существующий файл на диске), `roundtrip_json` со счётчиком `sfx_roundtrip_count`. Клавиши на `SfxVoices`: `J` сохранить JSON, `N` загрузить JSON, `Y` roundtrip, `B` взять патч инспектора в SFX, `T` лимит полифонии 4..=8 (экшены `SaveSfxJson`, `LoadSfxJson`, `SfxJsonRoundtrip`, `UseInspectorPatchForSfx`).
+    - Прослушивание: `effective_patch()` только после успешного `validate` (без паник на невалидном), рендер `FmSynth::note_on_role(..., VoiceKind::Sfx)` с точным `note_off` на `duration_seconds` и рендером release-хвоста; нативный `AudioOutput` играет через `start_fm_patch` (SFX шина, `set_sfx_volume`) с очередью `active_sfx_notes` и `stop_fm` по таймерам (`update_sfx_note_timers`/`advance_app_time` и принудительное снятие предыдущих перед новым). Детерминированные вариации `variation_params(index, seed)` (splitmix-подобный хеш без rand-крейтов) и cooldown `can_trigger_at`/`try_audition_sfx`.
+    - `Audition` на `SfxVoices` (`Space`/`Enter`/gamepad `South`) играет SFX и увеличивает `audition_count` ровно на 1; `render_preview_with_sfx_layer` / `sfx_lab::render_layered_preview` возвращает `{ music_only, sfx_only, mixed }` и доказывает наложение SFX поверх звучащего цикла без остановки музыки. Каталог синхронизируется с библиотекой патчей (`sync_sfx_catalog`).
+    - UI `SfxVoices`: окно видимых строк <=12 со скроллом и ограничением ширины текста, правая инфо-панель (id, источник патча, категория/priority, статус валидации и ошибки без паники, duration/cooldown в секундах, роль `VoiceKind::Sfx`, пик, последний JSON путь и подсказки клавиш).
+    - Проверки: LF во всех `.rs`, нет запрещённой подстроки. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` — все exit 0 (34 теста редактора, все прежние тесты проходят).
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:52:13.6795234Z
-completed_at: null
+updated_at: 2026-12-31T17:44:09.885136Z
+completed_at: 2026-12-31T17:44:09.885136Z
 reopened_at: null
 deleted_at: null
 ---
