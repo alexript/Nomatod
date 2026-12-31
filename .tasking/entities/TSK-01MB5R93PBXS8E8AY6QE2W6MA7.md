@@ -7,8 +7,31 @@ priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
 depends_on:
     - TSK-01MB5R8HCZ5AS80MZF1XR534G4
+result: |-
+    Задача выполнена через декомпозицию на 4 последовательные подзадачи (все в `done`, родитель автоматически закрыт tasking). Публичный модуль аудиовизуализации живёт внутри `syringa_p::audio::viz` (`crates/syringa-p/src/audio/viz.rs` и подмодули `viz/{instrument_panels, effects_load_panels, overlay_panel}.rs`), без новых внешних зависимостей, без растровых текстур/атласов (только `VectorPath`/`Scene`/`Stroke`/`Fill` и векторный `TextRun`/`VectorFont`) и без зависимости от правил игры. Коммиты: `5e5df30`, `955e18b`, `667848d`, `1e69fc7`.
+
+    Что реализовано:
+    - Общий каркас панелей: `draw_audio_frame`/`AudioAxesSpec`/`PlotArea`/`UiRect`, ограниченные по точкам полилинии, оси/единицы (s, Hz/kHz, dB, amp, voices, lanes), легенды, различимая палитра `VIZ_*`, `draw_fitted_text` (измеряет реальную ширину через `font.layout` и уменьшает шрифт под доступную ширину — весь mesh панели остаётся внутри клипа камеры).
+    - Режимы Live и просмотр записи: `GraphViewMode::{Live, Recording}`, `RecordingCursor { start_seconds, window_seconds }` с `seek_seconds`/`pan_seconds`/`zoom` и `OverlayMode` в оверлее. Ограниченный по ёмкости `LiveAudioBuffer` (предвыделенный стековый объём на потоке UI/рендера, хранит кольцевую историю PCM с учётом абсолютных индексов) выбирает окно без копирования; одни и те же функции `draw_*_panel` и `AudioDiagnosticsPanel::draw_into` отрисовывают и `Live`, и `Recording` — в unit-тесте совпадение окон даёт идентичную геометрию.
+    - Все 9 перечисленных видов представлений построены через публичный API из реального движка и имеют оси, подписи единиц, легенды и палитру:
+      (1) waveform с триггером `TriggeredWaveform` и маркерами щелчков/разрывов, клиппинга и провалов из `detect_defects`;
+      (2) RMS/peak огибающие `EnvelopeSeries` + столбики уровня/пика, пороговая линия и флаг/подпись перегрузки `CLIP`;
+      (3) кривая FFT `SpectrumAnalyzer` с линейной/логарифмической осью частоты, dB и подписями пиковых частот (проверена на тоне 1000 Гц);
+      (4) стереофаза Lissajous/вектороскоп + шкала корреляции L/R `stereo_correlation` от -1 до +1 с цветовыми зонами и маркером (проверена на in-phase и anti-phase сигналах);
+      (5) диаграмма голосов и полифонии: кривая активных голосов из истории `VoiceHistory` относительно кривой лимита, маркеры voice stealing, полосы слотов Music/SFX (тип `VoiceKind`, `active`, `releasing`, `priority` в высоте заливки), полоса утилизации лимита и счётчики;
+      (6) нотная карта/таймлайн секвенсора из `TimelineLanes`/`SequencerNoteEvent` (`note_spans_from_events`/`note_spans_from_timeline`) с отображением дорожек, позиции, цикла/раздела (`loop_count`, `section_index`), текущего cue и `pending_cue`/`pending_switch` (маркер и подпись `cue A -> B`), подсветкой наслоений разных источников (`track_tag`), залипших и незакрытых нот и публичным `inspect_note_anomalies` -> `NoteTimelineAnomalies { overlap_count, stuck_count, missing_off_count }`;
+      (7) диаграмма событий SFX по категориям с исходами `Played`/`CooldownSuppressed`/`RateLimited`/`Dropped` и счётчиками `SfxEngineSnapshot` (`cooldown_active`, `rate_limited_events`, `suppressed_events`, `dropped_events`, `volume`) + шкала параллельности `active_instances/max_instances`;
+      (8) графики эффектов и микшера: уровни шин Music/SFX и возвратов delay/reverb/distortion (из PCM tap движка), отметки send-уровней и состояния bypass/mute, сетка эхо-повторов delay (`feedback^k`), кривая затухания хвоста reverb в dB с линией -60 dB и подписью оценки RT60, передаточная кривая distortion `y=f(x)` по точной формуле движка, сравнение двух кривых dry vs wet;
+      (9) профиль нагрузки аудиовывода: история и текущий бар `render_block_ns / budget_ns` с линией бюджета, счётчики `budget_overruns`, `underrun_count`, `stream_errors` с индикацией перегрузки и история/индикатор заполнения очереди (`queue_fill_ratio`, добавлен read-only `AudioOutput::queue_fill_ratio()` и др.).
+    - Многосекционная панель и оверлей: `AudioDiagnosticsPanel` компонует все 9 представлений в сетку 3x3 (`Full`) или 2x2 пресеты `SignalOnly`/`Compact` в одну `Scene` (`draw_into` в существующую `Scene` и `to_scene`), `AudioDebugOverlay` (`is_enabled`/`set_enabled`/`toggle`, `set_preset`, `set_mode`/`toggle_mode`, `seek_seconds`/`pan_seconds`/`zoom`, `update_from_telemetry` только при включении, `record_pcm_stereo`/`record_pcm_mono` для просмотра записи, `push_note_events`, `push_sfx_event`, `draw_overlay` поверх хост-сцены с камерой мира и `to_scene`) — по образцу `DebugOverlay` в `diagnostics.rs`.
+
+    Проверки критериев:
+    - Каждое из 9 представлений строится из реального звука/снимков движка (`FmSynth`, `Sequencer` с нотным кольцом, `AudioEffects`/`EngineTelemetry`, `AudioEffects` output tap) в валидную ограниченную геометрию `Scene` (`Scene::tessellate()` Ok, нет NaN/inf, команды ограничены и подписаны).
+    - Живое отображение через `Renderer` в окне `syringa-p` проверено автотестом: бинарник `audio_graphs_smoke` + интеграционный тест `tests/audio_graphs_renderer.rs` рендерят панель в Live и Recording с перемоткой/масштабом через `run_game` (`Renderer::render_scene`); на Windows локально прошло 24 кадра (`live_sections=9, recording_sections=9`). Команда добавлена в CI smoke-шаги всех 3 ОС.
+    - Панель интегрирована в отрисовку `Scene` игры и включается переключателем: CLI `--audio-debug-overlay` и клавиша `F3` (переключение `Live`/`Recording` — `F4`), телеметрия подключается к аудиотракту игры только при включённом оверлее. Автотесты игры проверяют переключатель, попадание команд в игровую сцену при включении и отсутствие при выключении, нажатия F3/F4 через `Input` и режимы Live/Recording. При ручном smoke обнаружено и исправлено переполнение 1 МБ стека главного потока Windows в debug-сборке: выставлен `/STACK:8388608` для бинарей MSVC в `build.rs` (выравнивание с Linux/macOS) и кэширование `validate_embedded_audio_resources` в `OnceLock` с прогревом; живая игра с флагом и без работает стабильно.
+    - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, полный `cargo test --workspace` зелёные. `AGENTS.md` обновлён.
 created_at: 2026-12-31T09:53:11.8833351Z
-updated_at: 2026-12-31T14:56:42.3506024Z
+updated_at: 2026-12-31T14:56:59.6931847Z
 completed_at: 2026-12-31T14:56:42.3506024Z
 reopened_at: null
 deleted_at: null
