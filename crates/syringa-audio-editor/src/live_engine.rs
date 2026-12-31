@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use syringa_p::audio::resources::{PatchResource, SfxResource};
 use syringa_p::audio::{
-    Adsr, AudioBus, AudioEffects, EngineTelemetry, FmNoteId, FmPatch, FmSynth, NoteEventConsumer,
-    Score, Sequencer, SequencerNoteEvent, Track, VoiceKind, VoiceSnapshot, note_event_ring,
+    Adsr, AudioBus, AudioEffects, EngineTelemetry, FmNoteId, FmPatch, FmPreset, FmSynth,
+    NoteEventConsumer, Score, Sequencer, SequencerNoteEvent, Track, VoiceKind, VoiceSnapshot,
+    note_event_ring,
 };
 
 use crate::mixer_fx::MixerFxSettings;
@@ -17,6 +18,23 @@ use crate::sfx_lab::SfxEditorModel;
 
 pub const LIVE_BLOCK_FRAMES: usize = 512;
 pub const CLICK_DURATION_SECONDS: f32 = 0.03;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StealDemoKind {
+    StealFade,
+    ReleaseFirst,
+    SfxProtect,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StealDemoResult {
+    pub kind: StealDemoKind,
+    pub steals_before: u64,
+    pub steals_after: u64,
+    pub victim_releasing_stolen: bool,
+    pub sfx_survived: bool,
+    pub active_voices_after: usize,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TransportStatus {
@@ -99,6 +117,9 @@ pub struct LiveAudioCore {
     pub fx_settings: MixerFxSettings,
     pub sfx_synth: Box<FmSynth>,
     pub metronome_synth: Box<FmSynth>,
+    pub aux_music_synth: Box<FmSynth>,
+    pub last_demo_pcm: Vec<f32>,
+    pub last_steal_demo: Option<StealDemoResult>,
     pub sequencer: Box<Sequencer>,
     pub telemetry: Arc<EngineTelemetry>,
     pub metronome_enabled: bool,
@@ -123,6 +144,7 @@ impl LiveAudioCore {
         sample_rate: u32,
     ) -> Result<Self, String> {
         let sample_rate = sample_rate.clamp(8_000, 192_000);
+        let poly_limit = fx_settings.polyphony_limit.clamp(4, 8);
         let mut effects = Box::new(AudioEffects::new(sample_rate));
         fx_settings.apply_to_audio_effects(&mut effects);
         let telemetry = Arc::new(EngineTelemetry::new(8_192));
@@ -147,6 +169,13 @@ impl LiveAudioCore {
             fx_settings,
             sfx_synth,
             metronome_synth: Box::new(FmSynth::new(4, sample_rate)),
+            aux_music_synth: {
+                let mut s = Box::new(FmSynth::new(8, sample_rate));
+                s.set_polyphony_limit(poly_limit);
+                s
+            },
+            last_demo_pcm: vec![0.0; 4_096],
+            last_steal_demo: None,
             sequencer,
             telemetry,
             metronome_enabled: false,
@@ -209,6 +238,8 @@ impl LiveAudioCore {
         self.fx_settings = fx_settings.clone();
         fx_settings.apply_to_audio_effects(&mut self.effects);
         self.sfx_synth
+            .set_polyphony_limit(fx_settings.polyphony_limit.clamp(4, 8));
+        self.aux_music_synth
             .set_polyphony_limit(fx_settings.polyphony_limit.clamp(4, 8));
     }
 
@@ -333,7 +364,28 @@ impl LiveAudioCore {
     }
 
     pub fn music_voice_snapshot(&self) -> VoiceSnapshot {
-        self.sequencer.voice_snapshot()
+        let mut snap = self.sequencer.voice_snapshot();
+        let aux = self.aux_music_synth.voice_snapshot();
+        snap.voice_stealing_count = snap
+            .voice_stealing_count
+            .saturating_add(aux.voice_stealing_count);
+        if aux.active_voices > 0 {
+            let limit = snap.polyphony_limit.max(aux.polyphony_limit).max(1);
+            snap.active_voices = snap.active_voices.max(aux.active_voices).min(limit);
+            let n = (aux.slot_count as usize)
+                .min(snap.slots.len())
+                .min(aux.slots.len());
+            for (slot, aux_slot) in snap.slots.iter_mut().zip(aux.slots.iter()).take(n) {
+                if aux_slot.active || aux_slot.releasing {
+                    *slot = *aux_slot;
+                }
+            }
+        }
+        snap
+    }
+
+    pub fn aux_music_voice_snapshot(&self) -> VoiceSnapshot {
+        self.aux_music_synth.voice_snapshot()
     }
 
     pub fn sfx_voice_snapshot(&self) -> VoiceSnapshot {
@@ -504,6 +556,7 @@ impl LiveAudioCore {
         let mut sfx_l = vec![0.0_f32; n];
         let mut sfx_r = vec![0.0_f32; n];
         let mut click_mono = vec![0.0_f32; n];
+        let mut aux_mono = vec![0.0_f32; n];
 
         let mut click_offs: Vec<(u64, FmNoteId)> = Vec::new();
         let click_patch = click_patch_template();
@@ -550,6 +603,10 @@ impl LiveAudioCore {
             let a = (a_abs - start_clock) as usize;
             let b = (b_abs - start_clock) as usize;
             self.sequencer.render(&mut music_mono[a..b]);
+            self.aux_music_synth.render(&mut aux_mono[a..b]);
+            for i in a..b {
+                music_mono[i] += aux_mono[i];
+            }
             self.sfx_synth
                 .render_stereo(&mut sfx_l[a..b], &mut sfx_r[a..b]);
             self.metronome_synth.render(&mut click_mono[a..b]);
@@ -617,8 +674,12 @@ impl LiveAudioCore {
             let mr = music_stereo[2 * i + 1] * self.fx_settings.music_volume;
             let sl = sfx_stereo[2 * i] * self.fx_settings.sfx_volume;
             let sr = sfx_stereo[2 * i + 1] * self.fx_settings.sfx_volume;
-            let l = soft_limit(ml + sl + click_mono[i] * 0.7);
-            let r = soft_limit(mr + sr + click_mono[i] * 0.7);
+            let sum_l = ml + sl;
+            let sum_r = mr + sr;
+            let mid = 0.5 * (sum_l + sum_r);
+            let side = 0.5 * (sum_l - sum_r) * self.fx_settings.stereo_width;
+            let l = soft_limit(mid + side + click_mono[i] * 0.7);
+            let r = soft_limit(mid - side + click_mono[i] * 0.7);
             chunk.left[i] = l;
             chunk.right[i] = r;
             chunk.mono[i] = 0.5 * (l + r);
@@ -638,6 +699,137 @@ impl LiveAudioCore {
             remaining -= step;
         }
         all
+    }
+}
+
+fn sustained_demo_patch() -> FmPatch {
+    let mut patch = FmPatch::simple();
+    patch.operators[0].envelope = Adsr {
+        attack: 0.001,
+        decay: 0.05,
+        sustain: 1.0,
+        release: 8.0,
+    };
+    patch.master_level = 0.85;
+    patch
+}
+
+impl LiveAudioCore {
+    pub fn run_steal_demo(&mut self) -> StealDemoResult {
+        let limit = self.fx_settings.polyphony_limit.clamp(4, 8);
+        let mut aux = Box::new(FmSynth::new(8, self.sample_rate));
+        aux.set_polyphony_limit(limit);
+        let patch = sustained_demo_patch();
+        let steals_before = aux.voice_stealing_count();
+        for i in 0..(limit * 3) {
+            aux.note_on(patch, 220.0 + (i as f32) * 29.0, 0.85);
+            let mut scratch = [0.0_f32; 32];
+            aux.render(&mut scratch);
+        }
+        let mut pcm = vec![0.0_f32; 4_096];
+        aux.render(&mut pcm);
+        let steals_after = aux.voice_stealing_count();
+        let active = aux.active_voices();
+        let report = StealDemoResult {
+            kind: StealDemoKind::StealFade,
+            steals_before,
+            steals_after,
+            victim_releasing_stolen: false,
+            sfx_survived: false,
+            active_voices_after: active,
+        };
+        self.aux_music_synth = aux;
+        self.last_demo_pcm = pcm;
+        self.last_steal_demo = Some(report.clone());
+        report
+    }
+
+    pub fn run_release_steal_demo(&mut self) -> StealDemoResult {
+        let mut aux = Box::new(FmSynth::new(8, self.sample_rate));
+        aux.set_polyphony_limit(4);
+        let patch = sustained_demo_patch();
+        let ids = [
+            aux.note_on(patch, 220.0, 0.85),
+            aux.note_on(patch, 330.0, 0.85),
+            aux.note_on(patch, 440.0, 0.85),
+            aux.note_on(patch, 550.0, 0.85),
+        ];
+        let mut warm = vec![0.0_f32; 1_024];
+        aux.render(&mut warm);
+        let steals_before = aux.voice_stealing_count();
+        aux.note_off(ids[0]);
+        let new_id = aux.note_on(patch, 660.0, 0.85);
+        let first_slot_stolen =
+            aux.note_frequency(ids[0]).is_none() && aux.note_frequency(new_id) == Some(660.0);
+        let held_kept = [ids[1], ids[2], ids[3]]
+            .iter()
+            .all(|id| aux.note_frequency(*id).is_some());
+        let mut pcm = vec![0.0_f32; 4_096];
+        aux.render(&mut pcm);
+        let steals_after = aux.voice_stealing_count();
+        let active = aux.active_voices();
+        let report = StealDemoResult {
+            kind: StealDemoKind::ReleaseFirst,
+            steals_before,
+            steals_after,
+            victim_releasing_stolen: first_slot_stolen && held_kept,
+            sfx_survived: false,
+            active_voices_after: active,
+        };
+        self.aux_music_synth = aux;
+        self.last_demo_pcm = pcm;
+        self.last_steal_demo = Some(report.clone());
+        report
+    }
+
+    pub fn run_sfx_protect_demo(
+        &mut self,
+        sfx_patch: FmPatch,
+        sfx_frequency: f32,
+        sfx_duration_seconds: f32,
+    ) -> StealDemoResult {
+        let mut aux = Box::new(FmSynth::new(8, self.sample_rate));
+        aux.set_polyphony_limit(4);
+        let sfx_id = aux.note_on_role(sfx_patch, sfx_frequency, 0.9, VoiceKind::Sfx);
+        let steals_before = aux.voice_stealing_count();
+        for i in 0..12 {
+            aux.note_on_role(
+                FmPreset::Lead.patch(),
+                200.0 + (i as f32) * 45.0,
+                0.8,
+                VoiceKind::Music,
+            );
+        }
+        let mut warm = vec![0.0_f32; 1_024];
+        aux.render(&mut warm);
+        let sfx_survived = aux.note_frequency(sfx_id) == Some(sfx_frequency);
+        let mut pcm = vec![0.0_f32; 4_096];
+        aux.render(&mut pcm);
+
+        // Also trigger an audible SFX on the live SFX bus synth so SFX voice panel shows it.
+        let live_sfx_id =
+            self.sfx_synth
+                .note_on_role(sfx_patch, sfx_frequency, 0.9, VoiceKind::Sfx);
+        let off_after = (sfx_duration_seconds.max(0.05) * self.sample_rate as f32).round() as u64;
+        self.sfx_offs.push((
+            live_sfx_id,
+            self.playing_sample_clock.saturating_add(off_after),
+        ));
+
+        let steals_after = aux.voice_stealing_count();
+        let active = aux.active_voices();
+        let report = StealDemoResult {
+            kind: StealDemoKind::SfxProtect,
+            steals_before,
+            steals_after,
+            victim_releasing_stolen: false,
+            sfx_survived,
+            active_voices_after: active,
+        };
+        self.aux_music_synth = aux;
+        self.last_demo_pcm = pcm;
+        self.last_steal_demo = Some(report.clone());
+        report
     }
 }
 

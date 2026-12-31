@@ -322,8 +322,8 @@ pub fn draw_score_grid(
     let grid_right = x1 - 0.2;
     let grid_w = (grid_right - grid_left).max(0.5);
 
-    let ruler_bottom = y1 - 1.22;
-    let ruler_top = y1 - 1.02;
+    let ruler_bottom = y1 - 1.32;
+    let ruler_top = y1 - 1.12;
     let tracks_top = ruler_bottom - 0.06;
     let tracks_bottom = y0 + 0.66;
     let track_count = project.tracks.len().clamp(1, MAX_PROJECT_TRACKS);

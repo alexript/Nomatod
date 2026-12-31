@@ -79,6 +79,7 @@ jobs:
           cargo run -p nomatod --release -- --save-smoke
           cargo run -p nomatod --release -- --level1-smoke
           cargo run -p syringa-audio-editor --release -- --window-smoke
+          cargo run -p syringa-audio-editor --release -- --scenario-smoke
           cargo run -p syringa-p --release --bin spectrogram_render_smoke
           cargo run -p syringa-p --release --bin audio_graphs_smoke
 
@@ -92,5 +93,6 @@ jobs:
           cargo run -p nomatod --release -- --save-smoke
           cargo run -p nomatod --release -- --level1-smoke
           xvfb-run -a -s "-screen 0 1280x720x24" cargo run -p syringa-audio-editor --release -- --window-smoke
+          cargo run -p syringa-audio-editor --release -- --scenario-smoke
           xvfb-run -a -s "-screen 0 1280x720x24" cargo run -p syringa-p --release --bin spectrogram_render_smoke
           xvfb-run -a -s "-screen 0 1280x720x24" cargo run -p syringa-p --release --bin audio_graphs_smoke

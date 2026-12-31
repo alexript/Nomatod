@@ -20,6 +20,8 @@ use syringa_p::graphics::vector::{
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
+pub mod acceptance;
+pub mod capabilities;
 pub mod export;
 pub mod live_engine;
 pub mod mixer_fx;
@@ -34,8 +36,14 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use syringa_p::audio::resources::{PatchResource, preset_resource_id};
 
+pub use acceptance::{AcceptanceReport, run_editor_acceptance_scenario};
+pub use capabilities::{
+    CAPABILITY_BINDINGS, CAPABILITY_COUNT, CapabilityBinding, capability_binding, panel_key_hints,
+};
 pub use export::{EditorExportOptions, EditorExportPaths, ExportRenderResult};
-pub use live_engine::{BarPosition, LiveAudioCore, LiveRenderChunk, TransportStatus};
+pub use live_engine::{
+    BarPosition, LiveAudioCore, LiveRenderChunk, StealDemoKind, StealDemoResult, TransportStatus,
+};
 pub use mixer_fx::{BusFxParams, FxMixerParam, MixerFxSettings};
 pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
 use project::semitone_shift as shift_semitones;
@@ -380,7 +388,7 @@ impl EditorPanel {
 }
 
 /// User-level action from keyboard, gamepad, or future mouse controls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum EditorAction {
     NextPanel,
     PrevPanel,
@@ -432,6 +440,21 @@ pub enum EditorAction {
     ExportWavAndGraphs,
     ToggleGraphMode,
     NextGraphPage,
+    FocusPatchParam(PatchParam),
+    FocusSfxParam(SfxParam),
+    FocusFxParam(FxMixerParam),
+    FocusSequencerRow(usize),
+    FocusOverviewRow(usize),
+    SetGridCursor(usize, u32),
+    SetPatchAlgorithm(syringa_p::audio::FmAlgorithm),
+    SelectOperator(usize),
+    LoadPresetIntoInspector(usize),
+    SetMatrixWeight(usize, usize, f32),
+    SetTempoBpmValue(f32),
+    CycleRhythmicDuration,
+    AddChordNoteAtCursor,
+    PrevCapabilityGroup,
+    NextCapabilityGroup,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -447,6 +470,26 @@ pub enum EditorCommand {
     None,
     Audition,
     Exit,
+    RunAppCommand(AppCommandKind),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppCommandKind {
+    ApplyCapability,
+    StealDemo,
+    ReleaseStealDemo,
+    SfxProtectDemo,
+    JumpSection,
+    ExportWav,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FocusKind {
+    PatchParam(PatchParam),
+    SfxParam(SfxParam),
+    FxParam(FxMixerParam),
+    SequencerRow(usize),
+    OverviewRow(usize),
 }
 
 /// Pure, headless-testable editor state and panel parameters.
@@ -489,6 +532,9 @@ pub struct EditorState {
     pub loop_fragment_range: Option<(u32, u32)>,
     pub metronome_enabled: bool,
     pub graph_view: GraphViewState,
+    pub capability_activation_count: u64,
+    pub demo_counter: u64,
+    pub live_demo_summary: Option<String>,
 }
 
 impl Default for EditorState {
@@ -534,6 +580,9 @@ impl Default for EditorState {
             loop_fragment_range: None,
             metronome_enabled: false,
             graph_view: GraphViewState::new(),
+            capability_activation_count: 0,
+            demo_counter: 0,
+            live_demo_summary: None,
         };
         state.sync_fields_from_inspector();
         state
@@ -541,7 +590,7 @@ impl Default for EditorState {
 }
 
 pub const SEQUENCER_PARAM_ROWS: usize = 16;
-pub const OVERVIEW_ROW_COUNT: usize = 13;
+pub const OVERVIEW_ROW_COUNT: usize = 15;
 
 impl EditorState {
     pub fn row_count(&self) -> usize {
@@ -551,7 +600,9 @@ impl EditorState {
             EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
             EditorPanel::EffectsMixer => self.fx_settings.param_rows().len(),
             EditorPanel::SfxVoices => self.sfx.param_rows().len(),
-            EditorPanel::Capabilities => CapabilityGroup::ALL.len(),
+            EditorPanel::Capabilities => {
+                capabilities::capability_group_item_count(self.capability_group)
+            }
         }
     }
 
@@ -718,6 +769,15 @@ impl EditorState {
             }
         }
 
+        if self.panel == EditorPanel::Capabilities {
+            if input.key(Key::Q) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::PrevCapabilityGroup);
+            }
+            if input.key(Key::E) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::NextCapabilityGroup);
+            }
+        }
+
         if self.panel == EditorPanel::SfxVoices {
             let sfx_key_actions = [
                 (Key::J, EditorAction::SaveSfxJson),
@@ -845,8 +905,16 @@ impl EditorState {
             EditorAction::PrevRow => {
                 self.selected_row = (self.selected_row + row_count - 1) % row_count;
             }
-            EditorAction::Increase => self.adjust(1.0),
-            EditorAction::Decrease => self.adjust(-1.0),
+            EditorAction::Increase | EditorAction::Decrease => {
+                if let Some(kind) = self.app_command_for_row() {
+                    return EditorCommand::RunAppCommand(kind);
+                }
+                self.adjust(if action == EditorAction::Increase {
+                    1.0
+                } else {
+                    -1.0
+                });
+            }
             EditorAction::Audition => {
                 self.audition_count += 1;
                 return EditorCommand::Audition;
@@ -1058,6 +1126,73 @@ impl EditorState {
             }
             EditorAction::NextGraphPage => {
                 self.graph_view.next_page();
+            }
+            EditorAction::FocusPatchParam(param) => {
+                capabilities::apply_row_focus(self, FocusKind::PatchParam(param));
+            }
+            EditorAction::FocusSfxParam(param) => {
+                capabilities::apply_row_focus(self, FocusKind::SfxParam(param));
+            }
+            EditorAction::FocusFxParam(param) => {
+                capabilities::apply_row_focus(self, FocusKind::FxParam(param));
+            }
+            EditorAction::FocusSequencerRow(row) => {
+                capabilities::apply_row_focus(self, FocusKind::SequencerRow(row));
+            }
+            EditorAction::FocusOverviewRow(row) => {
+                capabilities::apply_row_focus(self, FocusKind::OverviewRow(row));
+            }
+            EditorAction::SetGridCursor(track, tick) => {
+                self.cursor_track = track.min(self.project.tracks.len().saturating_sub(1));
+                let loop_ticks = self.project.current_pattern_ref().loop_ticks.max(1);
+                self.cursor_tick = tick.min(loop_ticks - 1);
+                self.selected_note = self
+                    .project
+                    .find_note_at(self.cursor_track, self.cursor_tick);
+            }
+            EditorAction::SetPatchAlgorithm(algorithm) => {
+                self.inspector.patch.algorithm = algorithm;
+                self.inspector.refresh_curves();
+            }
+            EditorAction::SelectOperator(index) => {
+                self.inspector.set_operator_index(index % 4);
+            }
+            EditorAction::LoadPresetIntoInspector(index) => {
+                let preset = FmPreset::ALL[index % FmPreset::ALL.len()];
+                self.panel = EditorPanel::Patches;
+                self.inspector.patch = preset.patch();
+                self.inspector.current_patch_id = preset_resource_id(preset).to_owned();
+                self.inspector.refresh_curves();
+                self.sync_fields_from_inspector();
+            }
+            EditorAction::SetMatrixWeight(row, col, value) => {
+                if row < 4 && col < 4 {
+                    self.inspector.matrix_row = row;
+                    self.inspector.matrix_col = col;
+                    self.inspector.set_modulation_weight(row, col, value);
+                }
+            }
+            EditorAction::SetTempoBpmValue(tempo) => {
+                self.project.set_tempo_bpm(tempo);
+                self.tempo_bpm = self.project.tempo_bpm;
+            }
+            EditorAction::CycleRhythmicDuration => {
+                self.cycle_rhythmic_duration_at_cursor();
+            }
+            EditorAction::AddChordNoteAtCursor => {
+                self.add_chord_note_at_cursor();
+            }
+            EditorAction::PrevCapabilityGroup | EditorAction::NextCapabilityGroup => {
+                let dir = if action == EditorAction::NextCapabilityGroup {
+                    1_i64
+                } else {
+                    -1_i64
+                };
+                let len = CapabilityGroup::ALL.len() as i64;
+                self.capability_group =
+                    (self.capability_group as i64 + dir).rem_euclid(len) as usize;
+                let count = self.row_count().max(1);
+                self.selected_row %= count;
             }
             EditorAction::ExportWavAndGraphs => {
                 self.status = "Export runs in EditorApp".to_owned();
@@ -1333,6 +1468,8 @@ impl EditorState {
         })();
         match result {
             Ok(()) => {
+                self.inspector.patch_roundtrip_count =
+                    self.inspector.patch_roundtrip_count.saturating_add(1);
                 self.status = "Patch valid; JSON roundtrip OK".to_owned();
                 Ok(())
             }
@@ -1352,6 +1489,103 @@ impl EditorState {
             .iter()
             .position(|panel| *panel == self.panel)
             .unwrap_or(0)
+    }
+
+    fn app_command_for_row(&self) -> Option<AppCommandKind> {
+        match self.panel {
+            EditorPanel::Capabilities => Some(AppCommandKind::ApplyCapability),
+            EditorPanel::EffectsMixer => {
+                let param = self
+                    .fx_settings
+                    .param_rows()
+                    .get(self.selected_row)
+                    .copied()?;
+                match param {
+                    FxMixerParam::StealDemo => Some(AppCommandKind::StealDemo),
+                    FxMixerParam::ReleaseStealDemo => Some(AppCommandKind::ReleaseStealDemo),
+                    FxMixerParam::SfxProtectDemo => Some(AppCommandKind::SfxProtectDemo),
+                    _ => None,
+                }
+            }
+            EditorPanel::Overview => match self.selected_row {
+                13 => Some(AppCommandKind::ExportWav),
+                14 => Some(AppCommandKind::JumpSection),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn cycle_rhythmic_duration_at_cursor(&mut self) {
+        use syringa_p::audio::{Score, Track};
+        let track = self
+            .cursor_track
+            .min(self.project.tracks.len().saturating_sub(1));
+        let Some(note_index) = self.project.find_note_at(track, self.cursor_tick) else {
+            return;
+        };
+        let loop_ticks = self.project.current_pattern_ref().loop_ticks.max(1);
+        let ref_score = self
+            .project
+            .build_pattern_score(self.project.current_pattern, false)
+            .ok()
+            .unwrap_or_else(|| Score {
+                tempo_bpm: self.project.tempo_bpm,
+                ticks_per_beat: self.project.ticks_per_beat,
+                loop_ticks,
+                tracks: vec![Track::from_notes(0, FmPreset::Bass, &[])],
+            });
+        let ratios = [(1_u32, 3_u32), (2, 3), (3, 4), (3, 2), (1, 6)];
+        let durations: Vec<u32> = ratios
+            .iter()
+            .map(|(n, d)| ref_score.ticks_for_beats(*n, *d).max(1))
+            .collect();
+        let current = ref_score.ticks_per_beat;
+        let _ = current;
+        let cur_dur = self.project.track_notes(track)[note_index].duration_ticks;
+        let next = durations
+            .iter()
+            .copied()
+            .find(|d| *d > cur_dur)
+            .unwrap_or(durations[0]);
+        self.project.set_note_duration(track, note_index, next);
+        self.selected_note = self.project.find_note_at(track, self.cursor_tick);
+        self.status = format!("Rhythmic duration set to {next} ticks");
+    }
+
+    fn add_chord_note_at_cursor(&mut self) {
+        let track = self
+            .cursor_track
+            .min(self.project.tracks.len().saturating_sub(1));
+        let lanes = self.project.tracks[track].lanes.max(2);
+        self.project.set_track_lanes(track, lanes);
+        let existing = self.project.find_note_at(track, self.cursor_tick);
+        let (start, duration, base_freq) =
+            match existing.and_then(|i| self.project.track_notes(track).get(i).copied()) {
+                Some(note) => (note.start_tick, note.duration_ticks, note.frequency),
+                None => (
+                    self.cursor_tick,
+                    self.project.step_ticks.max(1),
+                    self.cursor_pitch_hz,
+                ),
+            };
+        let freqs: Vec<f32> = [4.0_f32, 7.0, 12.0, 3.0]
+            .iter()
+            .map(|semi| semitone_shift(base_freq, *semi as i32))
+            .collect();
+        let chosen = freqs
+            .into_iter()
+            .find(|cand| {
+                self.project
+                    .track_notes(track)
+                    .iter()
+                    .filter(|n| n.start_tick == start)
+                    .all(|n| (n.frequency - *cand).abs() > 0.5)
+            })
+            .unwrap_or(base_freq * 1.5);
+        self.project.add_note(track, start, duration, chosen, 0.8);
+        self.selected_note = self.project.find_note_at(track, self.cursor_tick);
+        self.status = "Chord tone added on polyphonic lane".to_owned();
     }
 
     fn fragment_range_from_cursor(&self) -> Option<(u32, u32)> {
@@ -1582,6 +1816,17 @@ impl EditorState {
     }
 
     pub fn row_label_value(&self, row: usize) -> (String, String, bool) {
+        if self.panel == EditorPanel::Capabilities {
+            let idx = capabilities::capability_index_at(self.capability_group, row);
+            if row < self.row_count() {
+                return (
+                    ENGINE_CAPABILITY_REGISTRY[idx].feature.to_owned(),
+                    capabilities::capability_value_text(self, idx),
+                    true,
+                );
+            }
+            return (String::new(), String::new(), false);
+        }
         if self.panel == EditorPanel::Overview {
             let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
             return match row {
@@ -1634,6 +1879,8 @@ impl EditorState {
                     format!("{:.2}", self.graph_view.cursor.start_seconds),
                     false,
                 ),
+                13 => ("Export WAV".into(), "WAV+SVG/PNG".into(), true),
+                14 => ("Section jump".into(), "jump +2 sec".into(), true),
                 12 => (
                     "Rec zoom s".into(),
                     format!("{:.2}", self.graph_view.cursor.window_seconds),
@@ -1840,14 +2087,7 @@ impl EditorState {
                     true,
                 )
             }
-            (EditorPanel::Capabilities, group_index) => {
-                let group = CapabilityGroup::ALL[group_index];
-                let count = ENGINE_CAPABILITY_REGISTRY
-                    .iter()
-                    .filter(|cap| cap.group == group)
-                    .count();
-                (group.title().into(), format!("{count} APIs"), false)
-            }
+
             (EditorPanel::Overview, _) => ("Status".into(), self.status.clone(), false),
             _ => (String::new(), String::new(), false),
         }
@@ -1949,7 +2189,7 @@ impl EditorApp {
             last_spectrogram_pushed: 0,
         };
         app.play_test_note()?;
-        if let Ok(initial_pcm) = app.render_offline_preview(16_384) {
+        if let Ok(initial_pcm) = app.render_offline_preview(8_192) {
             let config = SpectrogramConfig {
                 sample_rate,
                 fft_size: 1024,
@@ -2058,6 +2298,10 @@ impl EditorApp {
             }
             EditorCommand::Audition => {
                 self.play_test_note()?;
+                Ok(false)
+            }
+            EditorCommand::RunAppCommand(kind) => {
+                self.run_app_command(kind)?;
                 Ok(false)
             }
             EditorCommand::Exit => Ok(true),
@@ -2515,8 +2759,164 @@ impl EditorApp {
                 self.play_test_note()?;
                 Ok(false)
             }
+            EditorCommand::RunAppCommand(kind) => {
+                self.run_app_command(kind)?;
+                Ok(false)
+            }
             EditorCommand::Exit => Ok(true),
         }
+    }
+
+    fn draw_capabilities_panel(
+        &self,
+        font: &VectorFont<'_>,
+        scene: &mut Scene,
+        rect: (f32, f32, f32, f32),
+    ) {
+        let (x0, y0, x1, y1) = rect;
+        let lw = (x1 - x0) * 0.68;
+        let px1 = x0 + lw;
+        score_view::fill_rect(scene, x0, y0, px1, y1, Color::rgba(0.065, 0.09, 0.14, 1.0));
+        score_view::stroke_rect(
+            scene,
+            x0,
+            y0,
+            px1,
+            y1,
+            Color::rgba(0.22, 0.32, 0.44, 1.0),
+            0.02,
+        );
+
+        let group = CapabilityGroup::ALL[self.state.capability_group % CapabilityGroup::ALL.len()];
+        let indices = capabilities::capability_indices_for_group(self.state.capability_group);
+        let selected = self.state.selected_row.min(indices.len().saturating_sub(1));
+        let header = format!(
+            "{} ({} items)  Row {}/{}",
+            group.title(),
+            indices.len(),
+            selected + 1,
+            indices.len()
+        );
+        score_view::draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(x0 + 0.2, y1 - 0.44),
+            0.23,
+            lw - 0.35,
+            Color::rgba(0.45, 0.92, 0.85, 1.0),
+            &header,
+        );
+        score_view::draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(x0 + 0.2, y1 - 0.8),
+            0.18,
+            lw - 0.35,
+            Color::rgba(0.72, 0.8, 0.88, 1.0),
+            &format!(
+                "Bound {}/{} controls | Applied activations: {}",
+                CAPABILITY_COUNT,
+                ENGINE_CAPABILITY_REGISTRY.len(),
+                self.state.capability_activation_count
+            ),
+        );
+
+        let label_x = x0 + 0.2;
+        let value_x = x0 + 8.3;
+        let label_w = value_x - label_x - 0.25;
+        let value_w = (px1 - 0.15) - value_x;
+        let mut row_y = y1 - 1.24;
+        for (offset, global_idx) in indices.iter().enumerate() {
+            if offset >= 13 {
+                break;
+            }
+            let selected_row = offset == selected;
+            if selected_row {
+                score_view::fill_rect(
+                    scene,
+                    x0 + 0.1,
+                    row_y - 0.12,
+                    px1 - 0.1,
+                    row_y + 0.34,
+                    Color::rgba(0.16, 0.24, 0.34, 1.0),
+                );
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(label_x, row_y + 0.07),
+                0.2,
+                label_w,
+                if selected_row {
+                    Color::rgba(0.45, 0.92, 0.85, 1.0)
+                } else {
+                    Color::rgba(0.86, 0.9, 0.95, 1.0)
+                },
+                ENGINE_CAPABILITY_REGISTRY[*global_idx].feature,
+            );
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(value_x, row_y + 0.07),
+                0.19,
+                value_w.max(0.5),
+                Color::rgba(0.95, 0.82, 0.52, 1.0),
+                &capabilities::capability_value_text(self.state_ref(), *global_idx),
+            );
+            row_y -= 0.51;
+        }
+
+        if let Some(&sel_idx) = indices.get(selected) {
+            let cap = &ENGINE_CAPABILITY_REGISTRY[sel_idx];
+            let binding = capability_binding(sel_idx).unwrap();
+            let rx0 = px1 + 0.24;
+            let rw = (x1 - rx0).max(1.0);
+            score_view::fill_rect(scene, rx0, y0, x1, y1, Color::rgba(0.065, 0.09, 0.14, 1.0));
+            score_view::stroke_rect(
+                scene,
+                rx0,
+                y0,
+                x1,
+                y1,
+                Color::rgba(0.22, 0.32, 0.44, 1.0),
+                0.02,
+            );
+            let lines = [
+                format!("#{} of {}", sel_idx + 1, ENGINE_CAPABILITY_REGISTRY.len()),
+                format!("API: {}", cap.engine_api),
+                format!("UI control: {}", binding.control_label),
+                format!("UI panel: {}", binding.panel.title()),
+                format!("Bound UI steps: {}", binding.steps.len()),
+                format!("Mode: {}", self.state.graph_view.mode_title()),
+                format!("Status: {}", self.state.status),
+            ];
+            let mut ly = y1 - 0.5;
+            for line in lines {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(rx0 + 0.22, ly),
+                    0.2,
+                    rw - 0.4,
+                    Color::rgba(0.88, 0.93, 0.97, 1.0),
+                    &line,
+                );
+                ly -= 0.52;
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(rx0 + 0.22, y0 + 0.35),
+                0.18,
+                rw - 0.4,
+                Color::rgba(0.45, 0.92, 0.85, 1.0),
+                "Left/Right applies bound control via handle_action",
+            );
+        }
+    }
+
+    fn state_ref(&self) -> &EditorState {
+        &self.state
     }
 
     fn draw_overview_with_engine_graphs(
@@ -2714,7 +3114,7 @@ impl EditorApp {
             0.2,
             (x1 - x0) - 0.2,
             Color::rgba(0.72, 0.8, 0.88, 1.0),
-            &format!("{page_hint}   |   Rows 9-12: page, Live/Rec, Rec seek, Rec zoom"),
+            &format!("{page_hint} | Rows 9-12 view | Rows 13-14 export/jump"),
         );
     }
 
@@ -2760,11 +3160,12 @@ impl EditorApp {
                     Color::rgba(0.08, 0.11, 0.17, 1.0)
                 },
             );
-            draw_text(
+            score_view::draw_fitted_text(
                 font,
                 scene,
-                VectorPoint::new(x0 + 0.16, height * 0.5 - 1.55),
-                0.25,
+                VectorPoint::new(x0 + 0.22, height * 0.5 - 1.54),
+                0.24,
+                tab_width - 0.3,
                 Color::rgba(0.92, 0.95, 0.98, 1.0),
                 panel.title(),
             );
@@ -2786,14 +3187,10 @@ impl EditorApp {
                 &self.state,
                 (left + params_w + 0.25, box_bottom, right, box_top),
             );
-            let footer = match self.state.sequencer_focus {
-                SequencerFocus::Params => {
-                    "G grid focus  Tab/1-6 panels  Arrows/DPad rows  Space audition  Ctrl+Z/Y undo  Esc exit"
-                }
-                SequencerFocus::Grid => {
-                    "G params  Arrows/WASD/DPad cursor  R/West note  Backspace del  Q/E pitch  F dur  U vel  Ctrl+Z/Y"
-                }
-            };
+            let footer = panel_key_hints(
+                self.state.panel,
+                self.state.sequencer_focus == SequencerFocus::Grid,
+            );
             score_view::draw_fitted_text(
                 font,
                 scene,
@@ -2820,7 +3217,7 @@ impl EditorApp {
                 0.2,
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
-                "Q/E scope  F operator  Arrows/WASD rows  Space audition  L load  O save  B track  J/N JSON  Y check  V live",
+                panel_key_hints(self.state.panel, false),
             );
             return;
         }
@@ -2840,7 +3237,7 @@ impl EditorApp {
                 0.2,
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
-                "J save JSON  N load JSON  Y roundtrip  B inspector->SFX  Space audition  T polyphony  M mute  Esc exit",
+                panel_key_hints(self.state.panel, false),
             );
             return;
         }
@@ -3001,7 +3398,7 @@ impl EditorApp {
                 0.2,
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
-                "FX bus row switches Music/SFX params  P play/pause  H stop  C metronome  Space audition  M mute",
+                panel_key_hints(self.state.panel, false),
             );
             return;
         }
@@ -3015,106 +3412,17 @@ impl EditorApp {
             return;
         }
 
-        let split_x = left + (right - left) * 0.56;
-        draw_rect(
-            scene,
-            left,
-            -height * 0.5 + 1.05,
-            split_x,
-            height * 0.5 - 2.05,
-            Color::rgba(0.065, 0.09, 0.14, 1.0),
-        );
-        let rows = self.state.row_count();
-        let mut y = height * 0.5 - 2.65;
-        for row in 0..rows {
-            let (label, value, _) = self.state.row_label_value(row);
-            if y < -height * 0.5 + 1.3 {
-                break;
-            }
-            let selected = row == self.state.selected_row;
-            if selected {
-                draw_rect(
-                    scene,
-                    left + 0.12,
-                    y - 0.14,
-                    split_x - 0.12,
-                    y + 0.42,
-                    Color::rgba(0.16, 0.24, 0.34, 1.0),
-                );
-            }
-            draw_text(
-                font,
-                scene,
-                VectorPoint::new(left + 0.25, y + 0.1),
-                0.25,
-                if selected {
-                    Color::rgba(0.45, 0.92, 0.85, 1.0)
-                } else {
-                    Color::rgba(0.85, 0.88, 0.92, 1.0)
-                },
-                &label,
-            );
-            draw_text(
-                font,
-                scene,
-                VectorPoint::new(left + 3.4, y + 0.1),
-                0.25,
-                Color::rgba(0.95, 0.82, 0.52, 1.0),
-                &value,
-            );
-            y -= 0.58;
-        }
-
-        let info_x = split_x + 0.25;
-        draw_rect(
-            scene,
-            info_x,
-            -height * 0.5 + 1.05,
-            right,
-            height * 0.5 - 2.05,
-            Color::rgba(0.065, 0.09, 0.14, 1.0),
-        );
-        let group = CapabilityGroup::ALL[self.state.capability_group % CapabilityGroup::ALL.len()];
-        draw_text(
+        let box_top = height * 0.5 - 2.05;
+        let box_bottom = -height * 0.5 + 1.05;
+        self.draw_capabilities_panel(font, scene, (left, box_bottom, right, box_top));
+        score_view::draw_fitted_text(
             font,
             scene,
-            VectorPoint::new(info_x + 0.25, height * 0.5 - 2.65),
-            0.28,
-            Color::rgba(0.45, 0.92, 0.85, 1.0),
-            group.title(),
-        );
-        let mut line_y = height * 0.5 - 3.2;
-        for capability in ENGINE_CAPABILITY_REGISTRY
-            .iter()
-            .filter(|cap| cap.group == group)
-            .take(7)
-        {
-            draw_text(
-                font,
-                scene,
-                VectorPoint::new(info_x + 0.25, line_y),
-                0.2,
-                Color::rgba(0.85, 0.9, 0.94, 1.0),
-                capability.feature,
-            );
-            line_y -= 0.4;
-        }
-        draw_text(
-            font,
-            scene,
-            VectorPoint::new(info_x + 0.25, line_y - 0.1),
+            VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
             0.2,
-            Color::rgba(0.75, 0.82, 0.88, 1.0),
-            &self.state.status,
-        );
-
-        draw_text(
-            font,
-            scene,
-            VectorPoint::new(left + 0.1, -height * 0.5 + 0.45),
-            0.22,
+            right - left - 0.2,
             Color::rgba(0.72, 0.8, 0.88, 1.0),
-            "P play/pause  H stop  C metronome  Pad Select play  Tab/1-6 panels  Arrows edit  Space audition  Esc exit",
+            panel_key_hints(self.state.panel, self.state.is_grid_focus()),
         );
     }
 }

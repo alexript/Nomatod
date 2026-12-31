@@ -78,9 +78,15 @@ pub enum FxMixerParam {
     MixerTrack,
     TrackMute,
     TrackSolo,
+    StereoWidth,
+    VoicePan,
+    BusMixLevel,
+    StealDemo,
+    ReleaseStealDemo,
+    SfxProtectDemo,
 }
 
-const FX_MIXER_ROWS: [FxMixerParam; 22] = [
+const FX_MIXER_ROWS: [FxMixerParam; 28] = [
     FxMixerParam::FxBus,
     FxMixerParam::DelayTime,
     FxMixerParam::DelayFeedback,
@@ -103,6 +109,12 @@ const FX_MIXER_ROWS: [FxMixerParam; 22] = [
     FxMixerParam::MixerTrack,
     FxMixerParam::TrackMute,
     FxMixerParam::TrackSolo,
+    FxMixerParam::StereoWidth,
+    FxMixerParam::VoicePan,
+    FxMixerParam::BusMixLevel,
+    FxMixerParam::StealDemo,
+    FxMixerParam::ReleaseStealDemo,
+    FxMixerParam::SfxProtectDemo,
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -115,6 +127,9 @@ pub struct MixerFxSettings {
     pub muted: bool,
     pub polyphony_limit: usize,
     pub mixer_track_index: usize,
+    pub stereo_width: f32,
+    pub voice_pan: f32,
+    pub bus_mix_level: f32,
 }
 
 impl Default for MixerFxSettings {
@@ -135,6 +150,9 @@ impl Default for MixerFxSettings {
             muted: false,
             polyphony_limit: 8,
             mixer_track_index: 0,
+            stereo_width: 1.0,
+            voice_pan: 0.0,
+            bus_mix_level: 0.3,
         }
     }
 }
@@ -284,6 +302,36 @@ impl MixerFxSettings {
             ),
             FxMixerParam::TrackMute => ("Track mute".to_owned(), "OFF".to_owned(), true),
             FxMixerParam::TrackSolo => ("Track solo".to_owned(), "OFF".to_owned(), true),
+            FxMixerParam::StereoWidth => (
+                "Stereo width".to_owned(),
+                format!("{:.2}", self.stereo_width),
+                false,
+            ),
+            FxMixerParam::VoicePan => (
+                "Voice pan".to_owned(),
+                format!("{:.2}", self.voice_pan),
+                false,
+            ),
+            FxMixerParam::BusMixLevel => (
+                "Bus mix level".to_owned(),
+                format!("{:.2}", self.bus_mix_level),
+                false,
+            ),
+            FxMixerParam::StealDemo => (
+                "Voice stress: steal".to_owned(),
+                "Left/Right run".to_owned(),
+                true,
+            ),
+            FxMixerParam::ReleaseStealDemo => (
+                "Voice stress: release 1st".to_owned(),
+                "Left/Right run".to_owned(),
+                true,
+            ),
+            FxMixerParam::SfxProtectDemo => (
+                "Voice stress: SFX guard".to_owned(),
+                "Left/Right run".to_owned(),
+                true,
+            ),
         }
     }
 
@@ -293,7 +341,14 @@ impl MixerFxSettings {
         }
         let dir = if direction >= 0.0 { 1.0 } else { -1.0 };
         let dir_i: i64 = if direction >= 0.0 { 1 } else { -1 };
-        if matches!(param, FxMixerParam::TrackMute | FxMixerParam::TrackSolo) {
+        if matches!(
+            param,
+            FxMixerParam::TrackMute
+                | FxMixerParam::TrackSolo
+                | FxMixerParam::StealDemo
+                | FxMixerParam::ReleaseStealDemo
+                | FxMixerParam::SfxProtectDemo
+        ) {
             return false;
         }
         if param == FxMixerParam::FxBus {
@@ -403,13 +458,19 @@ impl MixerFxSettings {
             FxMixerParam::MusicVolume => adjust(&mut self.music_volume, dir, 0.05, 0.0, 1.0),
             FxMixerParam::SfxVolume => adjust(&mut self.sfx_volume, dir, 0.05, 0.0, 1.0),
             FxMixerParam::MasterMute => self.muted = !self.muted,
+            FxMixerParam::StereoWidth => adjust(&mut self.stereo_width, dir, 0.1, 0.0, 2.0),
+            FxMixerParam::VoicePan => adjust(&mut self.voice_pan, dir, 0.1, -1.0, 1.0),
+            FxMixerParam::BusMixLevel => adjust(&mut self.bus_mix_level, dir, 0.05, 0.0, 1.0),
             FxMixerParam::PolyphonyLimit => {
                 self.polyphony_limit = (self.polyphony_limit as i64 + dir_i).clamp(4, 8) as usize;
             }
             FxMixerParam::FxBus
             | FxMixerParam::MixerTrack
             | FxMixerParam::TrackMute
-            | FxMixerParam::TrackSolo => {}
+            | FxMixerParam::TrackSolo
+            | FxMixerParam::StealDemo
+            | FxMixerParam::ReleaseStealDemo
+            | FxMixerParam::SfxProtectDemo => {}
         }
         *self != before
     }

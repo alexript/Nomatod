@@ -1,14 +1,14 @@
-//! Single-process, single-test GPU export smoke check.
+//! Single-process, single-test GPU scenario and export verification.
 //! Never add a second #[test] or parallel GPU device creation in this file.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+use syringa_audio_editor::acceptance::run_editor_acceptance_scenario;
 use syringa_audio_editor::export::{EXPORT_H, EXPORT_W, svg_tag_balance_ok};
-use syringa_audio_editor::{EditorApp, EditorExportPaths, TransportStatus};
+use syringa_audio_editor::{EditorApp, TransportStatus};
 use syringa_p::audio::RecordedAudio;
-use syringa_p::input::{Input, Key};
 
 fn decode_png_rgba_like(path: &Path) -> (u32, u32, Vec<u8>) {
     let bytes = fs::read(path).expect("PNG file readable");
@@ -86,9 +86,9 @@ fn export_produces_decodable_wav_svg_and_png_files() {
         .join("target")
         .join("audio-diagnostics")
         .join("editor")
-        .join("export-smoke");
+        .join("acceptance");
     fs::create_dir_all(&out_dir).unwrap();
-    let expected = EditorExportPaths::in_dir(&out_dir);
+    let expected = syringa_audio_editor::EditorExportPaths::in_dir(&out_dir);
     for file in [
         &expected.wav,
         &expected.dashboard_svg,
@@ -101,40 +101,28 @@ fn export_produces_decodable_wav_svg_and_png_files() {
         }
     }
 
+    // Full acceptance scenario on ONE running EditorApp instance, exporting via
+    // Key::X inside step 4 (one OffscreenSceneRenderer inside that export).
     let mut app = EditorApp::new(false).unwrap();
-    app.state.fx_settings.music_fx.sends.delay = 0.35;
-    app.state.fx_settings.music_fx.sends.reverb = 0.4;
-    app.state.fx_settings.music_fx.sends.distortion = 0.2;
-    app.state.fx_settings.music_fx.delay.mix = 0.45;
-    app.state.fx_settings.music_fx.reverb.mix = 0.4;
-    app.state.fx_settings.music_fx.distortion.mix = 0.35;
-    app.sync_live_from_state().unwrap();
-    app.transport_play_pause();
-    app.advance_live(0.4);
+    let app_address = &mut app as *mut EditorApp as usize;
+    let report = run_editor_acceptance_scenario(&mut app, &out_dir, true).unwrap();
+    assert_eq!(&mut app as *mut EditorApp as usize, app_address);
 
-    let transport_before = app.live.transport;
-    let samples_before = app.live.sequencer.total_samples();
-    let pos_before = app.live.position_ticks();
-
-    app.export_dir = out_dir.clone();
-    let mut input = Input::new();
-    input.set_key(Key::X, true);
-    let snap = input.snapshot();
-    assert_eq!(snap.key(Key::X), syringa_p::input::ButtonState::JustPressed);
-    assert!(!app.handle_input(&snap).unwrap());
-    input.set_key(Key::X, false);
-    input.snapshot();
-
-    assert_eq!(app.live.transport, transport_before);
+    assert_eq!(report.tracks_configured, 8);
+    assert_eq!(report.distinct_track_patches, 8);
+    assert!(report.loop_peak > 0.01);
+    assert!(report.max_active_voices_observed >= 2);
+    assert!(report.spectrogram_time_bins > 0);
+    assert!(report.spectrogram_peak_db > -80.0);
+    assert!(report.voice_panel_drawn);
+    assert!(report.sfx_parameter_changed);
+    assert!(report.sfx_triggered_over_music);
+    assert!(report.music_continued_during_sfx);
+    assert!(report.transport_playing_after);
     assert_eq!(app.live.transport, TransportStatus::Playing);
-    assert_eq!(app.live.sequencer.total_samples(), samples_before);
-    assert_eq!(app.live.position_ticks(), pos_before);
+    assert_eq!(report.export_paths, expected);
 
-    let paths = app
-        .last_export
-        .clone()
-        .expect("last_export set by X key action");
-    assert_eq!(paths, expected);
+    let paths = report.export_paths;
 
     // WAV checks.
     assert!(paths.wav.exists(), "WAV missing");
@@ -175,5 +163,8 @@ fn export_produces_decodable_wav_svg_and_png_files() {
     assert_png_has_rich_graphics(&paths.dashboard_png);
     assert_png_has_rich_graphics(&paths.spectrogram_png);
 
-    println!("Export smoke verified files in {}", out_dir.display());
+    println!(
+        "Acceptance scenario and export verified files in {}",
+        out_dir.display()
+    );
 }

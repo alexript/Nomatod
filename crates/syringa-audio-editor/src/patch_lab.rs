@@ -122,6 +122,33 @@ impl PatchParam {
     ];
 }
 
+pub fn patch_param_scope(param: PatchParam) -> PatchInspectorScope {
+    match param {
+        PatchParam::OperatorIndex
+        | PatchParam::Ratio
+        | PatchParam::DetuneCents
+        | PatchParam::Level
+        | PatchParam::Feedback
+        | PatchParam::NoiseLevel
+        | PatchParam::Attack
+        | PatchParam::Decay
+        | PatchParam::Sustain
+        | PatchParam::Release => PatchInspectorScope::Operators,
+        PatchParam::MatrixRow
+        | PatchParam::MatrixCol
+        | PatchParam::ModWeight
+        | PatchParam::Carrier0
+        | PatchParam::Carrier1
+        | PatchParam::Carrier2
+        | PatchParam::Carrier3 => PatchInspectorScope::Matrix,
+        PatchParam::LibraryIndex
+        | PatchParam::LoadLibraryEntry
+        | PatchParam::SaveToLibrary
+        | PatchParam::LiveAudition => PatchInspectorScope::Library,
+        _ => PatchInspectorScope::Global,
+    }
+}
+
 const SCOPE_OPERATORS_ROWS: [PatchParam; 11] = [
     PatchParam::Scope,
     PatchParam::OperatorIndex,
@@ -332,6 +359,7 @@ pub struct PatchInspector {
     pub current_patch_id: String,
     pub live_audition: bool,
     pub auto_audition_count: u64,
+    pub patch_roundtrip_count: u64,
     pub frequency_hz: f32,
     pub velocity: f32,
     pub adsr_points: Vec<(f32, f32)>,
@@ -358,6 +386,7 @@ impl PatchInspector {
             current_patch_id: preset_resource_id(preset).to_owned(),
             live_audition: true,
             auto_audition_count: 0,
+            patch_roundtrip_count: 0,
             frequency_hz: 440.0,
             velocity: 0.7,
             adsr_points: Vec::new(),
@@ -1168,7 +1197,7 @@ pub fn draw_patch_panel(
         scene,
         frames[0],
         AudioAxesSpec {
-            title: "Op ADSR envelope",
+            title: "ADSR",
             x_range: (0.0, adsr_max_t),
             x_unit: "s",
             y_range: (0.0, 1.05),
@@ -1199,7 +1228,7 @@ pub fn draw_patch_panel(
         scene,
         frames[1],
         AudioAxesSpec {
-            title: "Pitch/LFO modulation",
+            title: "Mod cents",
             x_range: (0.0, PATCH_MOD_TIME_SECONDS),
             x_unit: "s",
             y_range: (m_min, m_max),
@@ -1222,7 +1251,7 @@ pub fn draw_patch_panel(
         scene,
         frames[2],
         AudioAxesSpec {
-            title: "Rendered patch RMS",
+            title: "Patch RMS",
             x_range: (0.0, PATCH_SIGNAL_SECONDS),
             x_unit: "s",
             y_range: (0.0, (rms_max * 1.15).max(0.05)),
