@@ -6,9 +6,9 @@ title: Построить матрицу всех переходов экран�
 priority: 40
 parent: STO-01MB5QWME4TXPRJ66BB3HN2Q4F
 depends_on:
-    - TSK-01MB5QXZ5ENQRYTSYT81E3KHE5
+    - TSK-01MB5R940VBJ8D8MX61MBPKZ24
 created_at: 2026-12-31T09:47:08.0401895Z
-updated_at: 2026-12-31T09:48:22.6364028Z
+updated_at: 2026-12-31T09:53:31.8852596Z
 completed_at: null
 reopened_at: null
 deleted_at: null
