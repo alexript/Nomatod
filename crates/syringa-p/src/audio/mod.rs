@@ -16,6 +16,7 @@
 //! ```
 
 pub mod analysis;
+pub mod comparison;
 mod effects;
 mod fm;
 mod mixer;

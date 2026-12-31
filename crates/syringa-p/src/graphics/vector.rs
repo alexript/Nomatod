@@ -550,6 +550,65 @@ pub fn save_scene_svg(
 }
 
 #[cfg(test)]
+pub(crate) fn assert_valid_svg_xml(svg: &str) {
+    assert!(
+        svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"),
+        "missing svg root"
+    );
+    assert!(
+        !svg.contains("NaN") && !svg.contains("inf"),
+        "non-finite number in SVG"
+    );
+    let bytes = svg.as_bytes();
+    let mut stack: Vec<String> = Vec::new();
+    let mut index = 0_usize;
+    while index < bytes.len() {
+        if bytes[index] != b'<' {
+            index += 1;
+            continue;
+        }
+        let mut cursor = index + 1;
+        let mut quote: Option<u8> = None;
+        while cursor < bytes.len() {
+            let byte = bytes[cursor];
+            if let Some(q) = quote {
+                if byte == q {
+                    quote = None;
+                }
+            } else if byte == b'"' || byte == b'\'' {
+                quote = Some(byte);
+            } else if byte == b'>' {
+                break;
+            }
+            cursor += 1;
+        }
+        assert!(cursor < bytes.len(), "unclosed tag bracket");
+        let inner = &svg[index + 1..cursor];
+        index = cursor + 1;
+        if inner.starts_with('!') || inner.starts_with('?') {
+            continue;
+        }
+        if let Some(rest) = inner.strip_prefix('/') {
+            let name = rest.trim();
+            assert_eq!(
+                stack.pop().as_deref(),
+                Some(name),
+                "mismatched closing tag </{name}>"
+            );
+        } else {
+            let trimmed = inner.trim_end();
+            if trimmed.ends_with('/') {
+                continue;
+            }
+            let name: String = trimmed.chars().take_while(|c| !c.is_whitespace()).collect();
+            assert!(!name.is_empty(), "empty tag name");
+            stack.push(name);
+        }
+    }
+    assert!(stack.is_empty(), "unclosed XML tags: {stack:?}");
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
