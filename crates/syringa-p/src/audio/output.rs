@@ -4,11 +4,16 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
+use super::recording::{
+    DEFAULT_TAP_CAPACITY_SAMPLES, LiveTapRecorder, RecordedAudio, TapConsumers, TapProducers,
+    TapSource, WavFormat, tap_rings,
+};
 use super::{
     AudioBus, AudioEffects, DelayParameters, DistortionParameters, EffectKind, FmNoteId, FmPatch,
     FmPreset, FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
@@ -119,6 +124,11 @@ impl Error for AudioError {
     }
 }
 
+struct CallbackMetrics {
+    budget_overruns: AtomicU64,
+    max_block_ns: AtomicU64,
+}
+
 /// Running native audio stream and its game-thread command producer.
 pub struct AudioOutput {
     stream: cpal::Stream,
@@ -126,6 +136,8 @@ pub struct AudioOutput {
     pcm_producer: HeapProd<f32>,
     info: AudioStreamInfo,
     errors: Arc<AtomicU64>,
+    tap_consumers: Box<TapConsumers>,
+    callback_metrics: Arc<CallbackMetrics>,
     next_voice_id: u16,
     next_fm_id: u16,
     paused: bool,
@@ -154,6 +166,11 @@ impl AudioOutput {
         let (pcm_producer, pcm_consumer) = pcm_ring.split();
         let errors = Arc::new(AtomicU64::new(0));
         let mixer = StereoMixer::new(max_voices, 64);
+        let (tap_producers, tap_consumers) = tap_rings(DEFAULT_TAP_CAPACITY_SAMPLES);
+        let callback_metrics = Arc::new(CallbackMetrics {
+            budget_overruns: AtomicU64::new(0),
+            max_block_ns: AtomicU64::new(0),
+        });
         let stream = match sample_format {
             cpal::SampleFormat::F32 => build_stream(
                 &device,
@@ -163,6 +180,8 @@ impl AudioOutput {
                 mixer,
                 max_voices,
                 errors.clone(),
+                tap_producers,
+                callback_metrics.clone(),
                 |sample| sample,
             )?,
             cpal::SampleFormat::I16 => build_stream(
@@ -173,6 +192,8 @@ impl AudioOutput {
                 mixer,
                 max_voices,
                 errors.clone(),
+                tap_producers,
+                callback_metrics.clone(),
                 to_i16,
             )?,
             cpal::SampleFormat::U16 => build_stream(
@@ -183,6 +204,8 @@ impl AudioOutput {
                 mixer,
                 max_voices,
                 errors.clone(),
+                tap_producers,
+                callback_metrics.clone(),
                 to_u16,
             )?,
             _ => return Err(AudioError::UnsupportedSampleFormat),
@@ -198,6 +221,8 @@ impl AudioOutput {
                 channels,
             },
             errors,
+            tap_consumers: Box::new(tap_consumers),
+            callback_metrics,
             next_voice_id: 0,
             next_fm_id: 0,
             paused: false,
@@ -384,10 +409,96 @@ impl AudioOutput {
         self.errors.load(Ordering::Relaxed)
     }
 
+    /// Enables or disables lock-free live tap capture, clearing stale ring contents on toggle.
+    pub fn set_tap_enabled(&mut self, enabled: bool) {
+        self.tap_consumers.set_enabled(enabled);
+    }
+
+    pub fn is_tap_enabled(&self) -> bool {
+        self.tap_consumers.is_enabled()
+    }
+
+    /// Drains captured tap samples from the lock-free ring into caller-owned storage.
+    pub fn drain_tap(&mut self, source: TapSource, out: &mut Vec<f32>) -> usize {
+        self.tap_consumers.drain_into(source, out)
+    }
+
+    /// Drains captured samples into a `RecordedAudio` buffer with device format metadata.
+    pub fn drain_tap_audio(&mut self, source: TapSource) -> RecordedAudio {
+        let mut samples = Vec::new();
+        self.drain_tap(source, &mut samples);
+        RecordedAudio::new(self.info.sample_rate, self.info.channels, samples)
+    }
+
+    pub fn tap_dropped_samples(&self, source: TapSource) -> u64 {
+        self.tap_consumers.dropped(source)
+    }
+
+    /// Number of callback chunks whose synthesis/processing exceeded the audio block duration.
+    pub fn callback_budget_overruns(&self) -> u64 {
+        self.callback_metrics
+            .budget_overruns
+            .load(Ordering::Relaxed)
+    }
+
+    /// Maximum measured render time of one callback chunk in nanoseconds.
+    pub fn max_callback_block_ns(&self) -> u64 {
+        self.callback_metrics.max_block_ns.load(Ordering::Relaxed)
+    }
+
+    /// Captures live PCM from a tap source over `duration` (drained on the caller thread).
+    pub fn record_tap_for(&mut self, source: TapSource, duration: Duration) -> RecordedAudio {
+        <Self as LiveTapRecorder>::record_tap_for(self, source, duration)
+    }
+
+    /// Captures live PCM over `duration` and returns encoded WAV bytes on the caller thread.
+    pub fn record_tap_wav(
+        &mut self,
+        source: TapSource,
+        duration: Duration,
+        format: WavFormat,
+    ) -> Vec<u8> {
+        <Self as LiveTapRecorder>::record_tap_wav(self, source, duration, format)
+    }
+
     fn send(&mut self, command: AudioCommand) -> Result<(), AudioError> {
         self.producer
             .try_push(command)
             .map_err(|_| AudioError::QueueFull)
+    }
+}
+
+impl LiveTapRecorder for AudioOutput {
+    fn set_tap_enabled(&mut self, enabled: bool) {
+        AudioOutput::set_tap_enabled(self, enabled);
+    }
+
+    fn is_tap_enabled(&self) -> bool {
+        AudioOutput::is_tap_enabled(self)
+    }
+
+    fn drain_tap(&mut self, source: TapSource, out: &mut Vec<f32>) -> usize {
+        AudioOutput::drain_tap(self, source, out)
+    }
+
+    fn tap_sample_rate(&self) -> u32 {
+        self.info.sample_rate
+    }
+
+    fn tap_channels(&self) -> u16 {
+        self.info.channels
+    }
+
+    fn tap_dropped_samples(&self, source: TapSource) -> u64 {
+        AudioOutput::tap_dropped_samples(self, source)
+    }
+
+    fn callback_budget_overruns(&self) -> u64 {
+        AudioOutput::callback_budget_overruns(self)
+    }
+
+    fn stream_errors(&self) -> u64 {
+        AudioOutput::stream_errors(self)
     }
 }
 
@@ -400,6 +511,8 @@ fn build_stream<T, F>(
     mut mixer: StereoMixer,
     max_voices: usize,
     errors: Arc<AtomicU64>,
+    tap_producers: TapProducers,
+    callback_metrics: Arc<CallbackMetrics>,
     convert: F,
 ) -> Result<cpal::Stream, AudioError>
 where
@@ -411,6 +524,7 @@ where
     let mut synth = FmSynth::new(max_voices, sample_rate);
     let mut sfx_synth = FmSynth::new(max_voices, sample_rate);
     let mut effects = AudioEffects::new(sample_rate);
+    let mut tap_producers = tap_producers;
     let mut scratch = vec![0.0_f32; SCRATCH_SAMPLES];
     let mut music = vec![0.0_f32; SCRATCH_SAMPLES];
     let mut sfx = vec![0.0_f32; SCRATCH_SAMPLES];
@@ -428,6 +542,7 @@ where
                     &mut pcm_consumer,
                 );
                 for chunk in output.chunks_mut(SCRATCH_SAMPLES) {
+                    let started = Instant::now();
                     let length = chunk.len();
                     mixer.mix_buses(
                         &mut music[..length],
@@ -448,6 +563,19 @@ where
                             0.0
                         };
                         *destination = convert(scratch[index]);
+                    }
+                    tap_producers.push_block(&scratch[..length], &music[..length], &sfx[..length]);
+                    let elapsed_ns = started.elapsed().as_nanos() as u64;
+                    let frames = (length / channels.max(1)).max(1) as u64;
+                    let budget_ns =
+                        frames.saturating_mul(1_000_000_000) / u64::from(sample_rate.max(1));
+                    callback_metrics
+                        .max_block_ns
+                        .fetch_max(elapsed_ns, Ordering::Relaxed);
+                    if elapsed_ns > budget_ns {
+                        callback_metrics
+                            .budget_overruns
+                            .fetch_add(1, Ordering::Relaxed);
                     }
                 }
             },
