@@ -832,8 +832,8 @@ pub fn draw_sfx_events_panel(
     let parallel_ratio = (snapshot.active_instances as f32 / max_instances as f32).clamp(0.0, 1.2);
 
     // Parallelism bar and counters in top strip.
-    let top_bar_bottom = area.rect.min.y + (area.rect.max.y - area.rect.min.y) * 0.87;
-    let top_bar_h = (area.rect.max.y - area.rect.min.y) * 0.07;
+    let top_bar_bottom = area.rect.min.y + (area.rect.max.y - area.rect.min.y) * 0.83;
+    let top_bar_h = (area.rect.max.y - area.rect.min.y) * 0.06;
     draw_viz_rect_stroke(
         scene,
         UiRect::new(
@@ -912,7 +912,15 @@ pub fn draw_sfx_events_panel(
         let top = lane_area.map_point(event.time_seconds, center_y + 0.36);
         let bottom = lane_area.map_point(event.time_seconds, center_y - 0.36);
         let color = event.outcome_color();
-        draw_viz_line(scene, top.x, bottom.y, top.x, top.y, color, 0.03);
+        draw_viz_line(
+            scene,
+            top.x,
+            bottom.y,
+            top.x,
+            top.y,
+            color,
+            (frame_rect.max.x - frame_rect.min.x).abs() * 0.006 + 0.03,
+        );
         match event.outcome {
             SfxEventOutcome::Played => summary.played_drawn += 1,
             SfxEventOutcome::CooldownSuppressed => summary.cooldown_drawn += 1,

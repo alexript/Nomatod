@@ -23,7 +23,7 @@ use super::{
 const SCRATCH_SAMPLES: usize = 8192;
 
 #[derive(Debug, Clone)]
-enum AudioCommand {
+pub(crate) enum AudioCommand {
     Start {
         id: VoiceId,
         spec: VoiceSpec,
@@ -664,12 +664,12 @@ where
         .map_err(AudioError::BuildStream)
 }
 
-fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) {
+pub(crate) fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) {
     let read = consumer.pop_slice(output);
     output[read..].fill(0.0);
 }
 
-fn drain_commands(
+pub(crate) fn drain_commands(
     mixer: &mut StereoMixer,
     synth: &mut FmSynth,
     sfx_synth: &mut FmSynth,

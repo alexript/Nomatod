@@ -80,3 +80,6 @@ pub mod save;
 pub mod settings;
 pub mod ui_navigation;
 pub mod vertical_slice;
+
+#[cfg(test)]
+mod audio_coverage_tests;

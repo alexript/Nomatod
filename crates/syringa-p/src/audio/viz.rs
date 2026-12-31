@@ -1167,6 +1167,19 @@ pub fn draw_spectrum_panel(
             .filter(|f| *f >= freq_low && *f <= freq_high)
             .collect(),
     };
+
+    // Clear generic x tick labels from draw_audio_frame before drawing scale-specific Hz labels.
+    draw_viz_rect(
+        scene,
+        UiRect::new(
+            VectorPoint::new(frame_rect.min.x, frame_rect.min.y),
+            VectorPoint::new(
+                frame_rect.max.x,
+                area.rect.min.y - label_style.font_size * 0.2,
+            ),
+        ),
+        VIZ_PANEL_BG,
+    );
     for freq in ticks {
         let pos = mapping_config.position_for_freq(freq);
         let x = area.map_unit(pos, 0.0).x;

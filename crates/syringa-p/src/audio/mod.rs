@@ -17,6 +17,7 @@
 
 pub mod analysis;
 pub mod comparison;
+pub mod coverage;
 mod effects;
 mod fm;
 mod mixer;

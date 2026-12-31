@@ -922,16 +922,52 @@ impl From<GraphicsError> for AudioReportError {
 const REPORT_PX_WIDTH: u32 = 1280;
 const REPORT_PX_HEIGHT: u32 = 960;
 
-/// Renders a scenario, compares with a JSON profile (and optional reference PCM), and exports files.
-pub fn run_audio_report(
-    scenario: &AudioReportScenario,
+fn spectrogram_view_for_profile(
+    mono: &[f32],
+    sample_rate: u32,
+    profile: &AudioReportProfile,
+) -> Spectrogram {
+    let spec_config = SpectrogramConfig {
+        sample_rate: sample_rate.max(1),
+        fft_size: profile.spectrogram.fft_size,
+        hop_size: profile.spectrogram.hop_size,
+        window: profile.spectrogram.window,
+        scale: SpectrogramFrequencyScale::Logarithmic,
+        min_db: -100.0,
+        max_db: -6.0,
+        min_freq_hz: profile.spectrogram.min_freq_hz,
+        max_freq_hz: profile.spectrogram.max_freq_hz,
+    };
+    SpectrogramAnalyzer::new().from_samples(mono, &spec_config)
+}
+
+/// Compares a rendered scenario against a reference profile and optional reference PCM.
+/// Pure evaluation (no file IO or GPU) shared by the report facade and coverage matrix.
+pub fn evaluate_render_against_profile(
+    render: &ScenarioRender,
     profile: &AudioReportProfile,
     expected_pcm: Option<&[f32]>,
-    options: &AudioReportRunOptions,
-) -> Result<AudioDiagnosticReport, AudioReportError> {
-    profile.validate()?;
-    let sr = options.sample_rate.max(1);
-    let render = scenario.render(sr)?;
+) -> AudioReportVerdict {
+    if let Err(error) = profile.validate() {
+        return AudioReportVerdict {
+            passed: false,
+            failures: vec![error.to_string()],
+            issues: Vec::new(),
+            windows: Vec::new(),
+            metrics: AudioReportMetrics {
+                duration_seconds: 0.0,
+                rms_db: -120.0,
+                peak_dbfs: -120.0,
+                click_count: 0,
+                clipped_samples: 0,
+                mean_band_abs_diff_db: 0.0,
+                parasitic_band_count: 0,
+                rms_envelope_mean_abs_diff_db: 0.0,
+                note_on_count: 0,
+                stuck_note_count: 0,
+            },
+        };
+    }
     let mono = &render.mono;
     let candidate_sr = render.audio.sample_rate.max(1);
     let duration = mono.len() as f32 / candidate_sr as f32;
@@ -1027,19 +1063,7 @@ pub fn run_audio_report(
     }
 
     // Spectrogram profile comparison.
-    let spec_config = SpectrogramConfig {
-        sample_rate: candidate_sr,
-        fft_size: profile.spectrogram.fft_size,
-        hop_size: profile.spectrogram.hop_size,
-        window: profile.spectrogram.window,
-        scale: SpectrogramFrequencyScale::Logarithmic,
-        min_db: -100.0,
-        max_db: -6.0,
-        min_freq_hz: profile.spectrogram.min_freq_hz,
-        max_freq_hz: profile.spectrogram.max_freq_hz,
-    };
-    let mut spec_analyzer = SpectrogramAnalyzer::new();
-    let spec_view = spec_analyzer.from_samples(mono, &spec_config);
+    let spec_view = spectrogram_view_for_profile(mono, candidate_sr, profile);
     let spectro_cmp = spec_view.compare_with_profile(mono, &profile.spectrogram);
     if !spectro_cmp.band_energy_within_tolerance {
         failures.push(format!(
@@ -1154,14 +1178,29 @@ pub fn run_audio_report(
         note_on_count,
         stuck_note_count: stuck_count,
     };
-    let verdict = AudioReportVerdict {
+    AudioReportVerdict {
         passed,
         failures,
         issues,
         windows,
         metrics,
-    };
+    }
+}
 
+/// Renders a scenario, compares with a JSON profile (and optional reference PCM), and exports files.
+pub fn run_audio_report(
+    scenario: &AudioReportScenario,
+    profile: &AudioReportProfile,
+    expected_pcm: Option<&[f32]>,
+    options: &AudioReportRunOptions,
+) -> Result<AudioDiagnosticReport, AudioReportError> {
+    profile.validate()?;
+    let sr = options.sample_rate.max(1);
+    let render = scenario.render(sr)?;
+    let verdict = evaluate_render_against_profile(&render, profile, expected_pcm);
+    let duration = render.mono.len() as f32 / render.audio.sample_rate.max(1) as f32;
+    let spec_view =
+        spectrogram_view_for_profile(&render.mono, render.audio.sample_rate.max(1), profile);
     let output_dir = &options.output_dir;
     std::fs::create_dir_all(output_dir)?;
     let stem = sanitize_file_stem(profile.name.as_str().to_owned() + "_" + scenario.name());
