@@ -5,8 +5,11 @@ kind: task
 title: Устранить причины underrun и заиканий в аудиодвижке и интеграции
 priority: 40
 parent: STO-01MB5QWM47BA6SZ167578QKY1S
+depends_on:
+    - TSK-01MB5QXYK89ZSH28VK0K1CJQBB
+    - TSK-01MB5QXZEYRXQ1WHT5YPQNAPWA
 created_at: 2026-12-31T09:47:07.4374562Z
-updated_at: 2026-12-31T09:47:07.4374562Z
+updated_at: 2026-12-31T09:48:21.9027202Z
 completed_at: null
 reopened_at: null
 deleted_at: null
