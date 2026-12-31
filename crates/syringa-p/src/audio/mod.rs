@@ -27,6 +27,7 @@ mod sequencer;
 pub mod spectrogram;
 mod synth;
 pub mod telemetry;
+pub mod viz;
 
 pub use analysis::*;
 pub use effects::*;
@@ -39,3 +40,4 @@ pub use sequencer::*;
 pub use spectrogram::*;
 pub use synth::*;
 pub use telemetry::*;
+pub use viz::*;
