@@ -5,8 +5,10 @@ kind: task
 title: Провести аудит SFX и зафиксировать записи/спектрограммы нестабильности
 priority: 40
 parent: STO-01MB5QWMRMNFDG6RMD0EC8R30Z
+depends_on:
+    - TSK-01MB5QXZ5ENQRYTSYT81E3KHE5
 created_at: 2026-12-31T09:47:08.9893785Z
-updated_at: 2026-12-31T09:47:08.9893785Z
+updated_at: 2026-12-31T09:48:25.1155381Z
 completed_at: null
 reopened_at: null
 deleted_at: null
