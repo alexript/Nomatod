@@ -3,10 +3,20 @@
 use std::error::Error;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use super::FmPreset;
 
+/// Minimum energetic-music tempo in BPM.
+pub const ENERGETIC_TEMPO_MIN_BPM: f32 = 120.0;
+/// Maximum energetic-music tempo in BPM.
+pub const ENERGETIC_TEMPO_MAX_BPM: f32 = 180.0;
+/// Maximum polyphonic lanes addressable on one channel or track.
+pub const MAX_TRACK_LANES: usize = 8;
+
 /// One note in musical ticks, compiled into note-on and note-off instructions.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Note {
     /// Start offset from the beginning of the score loop.
     pub start_tick: u32,
@@ -19,7 +29,8 @@ pub struct Note {
 }
 
 /// Command executed by a sequencer at a musical tick.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum MusicInstruction {
     ProgramChange {
         channel: u8,
@@ -33,6 +44,16 @@ pub enum MusicInstruction {
     NoteOff {
         channel: u8,
     },
+    NoteOnLane {
+        channel: u8,
+        lane: u8,
+        frequency: f32,
+        velocity: f32,
+    },
+    NoteOffLane {
+        channel: u8,
+        lane: u8,
+    },
     Marker(u16),
     End,
 }
@@ -41,23 +62,44 @@ impl MusicInstruction {
     fn order(self) -> u8 {
         match self {
             Self::ProgramChange { .. } => 0,
-            Self::NoteOff { .. } => 1,
-            Self::NoteOn { .. } => 2,
+            Self::NoteOff { .. } | Self::NoteOffLane { .. } => 1,
+            Self::NoteOn { .. } | Self::NoteOnLane { .. } => 2,
             Self::Marker(_) => 3,
             Self::End => 4,
+        }
+    }
+
+    fn channel(self) -> Option<u8> {
+        match self {
+            Self::ProgramChange { channel, .. }
+            | Self::NoteOn { channel, .. }
+            | Self::NoteOff { channel }
+            | Self::NoteOnLane { channel, .. }
+            | Self::NoteOffLane { channel, .. } => Some(channel),
+            Self::Marker(_) | Self::End => None,
+        }
+    }
+
+    fn lane(self) -> Option<u8> {
+        match self {
+            Self::NoteOnLane { lane, .. } | Self::NoteOffLane { lane, .. } => Some(lane),
+            Self::NoteOn { .. } | Self::NoteOff { .. } => Some(0),
+            _ => None,
         }
     }
 }
 
 /// Musical instruction and its loop-relative tick.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TimedInstruction {
     pub tick: u32,
     pub instruction: MusicInstruction,
 }
 
 /// Ordered instructions assigned to one sequencer channel.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Track {
     pub channel: u8,
     pub instructions: Vec<TimedInstruction>,
@@ -84,20 +126,89 @@ impl Track {
                 instruction: MusicInstruction::NoteOff { channel },
             });
         }
-        instructions.sort_by(|left, right| {
-            left.tick
-                .cmp(&right.tick)
-                .then_with(|| left.instruction.order().cmp(&right.instruction.order()))
-        });
         Self {
             channel,
             instructions,
         }
+        .sorted()
+    }
+
+    /// Compiles notes (including chords) onto explicit polyphonic lanes.
+    ///
+    /// Greedy lane assignment gives every note the first lane free at `start_tick`.
+    /// Returns an error when more than `lanes` notes overlap simultaneously.
+    pub fn from_polyphonic_notes(
+        channel: u8,
+        preset: FmPreset,
+        notes: &[Note],
+        lanes: u8,
+    ) -> Result<Self, ScoreError> {
+        let lane_count = usize::from(lanes).min(MAX_TRACK_LANES);
+        if lane_count == 0 {
+            return Err(ScoreError::new("lanes", "expected 1..=8 lanes"));
+        }
+        let mut ordered: Vec<(usize, Note)> = notes.iter().copied().enumerate().collect();
+        ordered.sort_by_key(|(original, note)| (note.start_tick, *original));
+        let mut lane_ends = vec![0_u32; lane_count];
+        let mut assignments = Vec::with_capacity(notes.len());
+        for (original, note) in ordered {
+            if note.duration_ticks == 0 {
+                return Err(ScoreError::new(
+                    format!("notes[{original}].duration_ticks"),
+                    "expected a positive duration",
+                ));
+            }
+            let end_tick = note.start_tick.saturating_add(note.duration_ticks);
+            let assigned = (0..lane_count).find(|lane| lane_ends[*lane] <= note.start_tick);
+            let Some(lane) = assigned else {
+                return Err(ScoreError::new(
+                    format!("notes[{original}]"),
+                    format!("exceeds {lane_count} simultaneous polyphonic lanes"),
+                ));
+            };
+            lane_ends[lane] = end_tick;
+            assignments.push((original, lane as u8, note));
+        }
+        assignments.sort_by_key(|(original, _, _)| *original);
+        let mut instructions = vec![TimedInstruction {
+            tick: 0,
+            instruction: MusicInstruction::ProgramChange { channel, preset },
+        }];
+        for (_, lane, note) in assignments {
+            instructions.push(TimedInstruction {
+                tick: note.start_tick,
+                instruction: MusicInstruction::NoteOnLane {
+                    channel,
+                    lane,
+                    frequency: note.frequency,
+                    velocity: note.velocity,
+                },
+            });
+            instructions.push(TimedInstruction {
+                tick: note.start_tick.saturating_add(note.duration_ticks),
+                instruction: MusicInstruction::NoteOffLane { channel, lane },
+            });
+        }
+        Ok(Self {
+            channel,
+            instructions,
+        }
+        .sorted())
+    }
+
+    fn sorted(mut self) -> Self {
+        self.instructions.sort_by(|left, right| {
+            left.tick
+                .cmp(&right.tick)
+                .then_with(|| left.instruction.order().cmp(&right.instruction.order()))
+        });
+        self
     }
 }
 
 /// Complete looped musical composition made from generator instructions.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Score {
     /// Playback tempo in beats per minute, from 1 to 400.
     pub tempo_bpm: f32,
@@ -138,7 +249,7 @@ impl Score {
                 ));
             }
             let mut previous_tick = 0;
-            let mut active = false;
+            let mut active_lanes = [false; MAX_TRACK_LANES];
             let mut ended = false;
             for (instruction_index, timed) in track.instructions.iter().enumerate() {
                 let instruction_path = format!("{path}.instructions[{instruction_index}]");
@@ -159,21 +270,21 @@ impl Score {
                         "instruction exceeds loop length",
                     ));
                 }
-                match timed.instruction {
-                    MusicInstruction::ProgramChange { channel, .. }
-                    | MusicInstruction::NoteOn { channel, .. }
-                    | MusicInstruction::NoteOff { channel } => {
-                        if channel != track.channel {
-                            errors.push(ScoreError::new(
-                                instruction_path.clone(),
-                                "instruction channel differs from track",
-                            ));
-                        }
-                    }
-                    MusicInstruction::Marker(_) | MusicInstruction::End => {}
+                if let Some(channel) = timed.instruction.channel()
+                    && channel != track.channel
+                {
+                    errors.push(ScoreError::new(
+                        instruction_path.clone(),
+                        "instruction channel differs from track",
+                    ));
                 }
                 match timed.instruction {
                     MusicInstruction::NoteOn {
+                        frequency,
+                        velocity,
+                        ..
+                    }
+                    | MusicInstruction::NoteOnLane {
                         frequency,
                         velocity,
                         ..
@@ -190,28 +301,44 @@ impl Score {
                                 "expected 0..=1",
                             ));
                         }
-                        if active {
+                        let lane = usize::from(timed.instruction.lane().unwrap_or(0));
+                        if let Some(active) = active_lanes.get_mut(lane) {
+                            if *active {
+                                errors.push(ScoreError::new(
+                                    instruction_path.clone(),
+                                    "overlapping note on the same channel lane",
+                                ));
+                            }
+                            *active = true;
+                        } else {
                             errors.push(ScoreError::new(
-                                instruction_path.clone(),
-                                "overlapping note on the same channel",
+                                format!("{instruction_path}.lane"),
+                                format!("expected lane in 0..{}", MAX_TRACK_LANES - 1),
                             ));
                         }
-                        active = true;
                     }
-                    MusicInstruction::NoteOff { .. } => {
-                        if !active {
+                    MusicInstruction::NoteOff { .. } | MusicInstruction::NoteOffLane { .. } => {
+                        let lane = usize::from(timed.instruction.lane().unwrap_or(0));
+                        if let Some(active) = active_lanes.get_mut(lane) {
+                            if !*active {
+                                errors.push(ScoreError::new(
+                                    instruction_path.clone(),
+                                    "NoteOff without NoteOn",
+                                ));
+                            }
+                            *active = false;
+                        } else {
                             errors.push(ScoreError::new(
-                                instruction_path.clone(),
-                                "NoteOff without NoteOn",
+                                format!("{instruction_path}.lane"),
+                                format!("expected lane in 0..{}", MAX_TRACK_LANES - 1),
                             ));
                         }
-                        active = false;
                     }
                     MusicInstruction::End => ended = true,
                     MusicInstruction::ProgramChange { .. } | MusicInstruction::Marker(_) => {}
                 }
             }
-            if active {
+            if active_lanes.iter().any(|active| *active) {
                 errors.push(ScoreError::new(
                     path,
                     "note remains active at the loop boundary",
@@ -223,6 +350,138 @@ impl Score {
         } else {
             Err(errors)
         }
+    }
+
+    /// Returns whether tempo lies in the energetic 120–180 BPM band.
+    pub fn is_energetic_tempo(&self) -> bool {
+        (ENERGETIC_TEMPO_MIN_BPM..=ENERGETIC_TEMPO_MAX_BPM).contains(&self.tempo_bpm)
+    }
+
+    /// Converts a rational beat count (e.g. 3/8 triplet, 3/4 dotted half) to integer ticks.
+    pub fn ticks_for_beats(&self, numerator: u32, denominator: u32) -> u32 {
+        let product = u64::from(numerator) * u64::from(self.ticks_per_beat);
+        (product / u64::from(denominator.max(1))).min(u64::from(u32::MAX)) as u32
+    }
+}
+
+/// One ordered step of a [`SongForm`]: a section playing a pattern for several passes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FormSection {
+    /// Human-readable section name, e.g. `intro`, `main`, `chorus`, `bridge`, `solo`.
+    pub name: String,
+    /// Index into [`SongForm::patterns`] used on the first pass.
+    pub pattern_index: usize,
+    /// Total number of passes of this section (must be at least 1).
+    pub repeats: u32,
+    /// Optional alternate pattern used from pass 2 onward (A/A' variation).
+    pub variation_pattern_index: Option<usize>,
+}
+
+impl FormSection {
+    /// Creates a section without variation.
+    pub fn new(name: impl Into<String>, pattern_index: usize, repeats: u32) -> Self {
+        Self {
+            name: name.into(),
+            pattern_index,
+            repeats,
+            variation_pattern_index: None,
+        }
+    }
+
+    /// Uses `pattern_index` from pass 2 onward while keeping `pattern_index` on pass 1.
+    pub fn with_variation(mut self, variation_pattern_index: usize) -> Self {
+        self.variation_pattern_index = Some(variation_pattern_index);
+        self
+    }
+}
+
+/// Multi-section musical form with ordered sections, repeat variations, and full-form loop.
+///
+/// Timing across all sections uses the form's `tempo_bpm` and `ticks_per_beat`; each
+/// pattern supplies its own `loop_ticks` and track instructions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SongForm {
+    pub tempo_bpm: f32,
+    pub ticks_per_beat: u32,
+    pub patterns: Vec<Score>,
+    pub sections: Vec<FormSection>,
+    pub loop_form: bool,
+}
+
+impl SongForm {
+    /// Builds a single-score loop compatible with legacy score playback.
+    pub fn from_score(score: Score) -> Self {
+        Self {
+            tempo_bpm: score.tempo_bpm,
+            ticks_per_beat: score.ticks_per_beat,
+            patterns: vec![score],
+            sections: vec![FormSection::new("main", 0, 1)],
+            loop_form: true,
+        }
+    }
+
+    /// Validates tempo, patterns, section indices, and repeat counts.
+    pub fn validate(&self) -> Result<(), Vec<ScoreError>> {
+        let mut errors = Vec::new();
+        if !self.tempo_bpm.is_finite() || !(1.0..=400.0).contains(&self.tempo_bpm) {
+            errors.push(ScoreError::new("tempo_bpm", "expected 1..=400 BPM"));
+        }
+        if self.ticks_per_beat == 0 {
+            errors.push(ScoreError::new(
+                "ticks_per_beat",
+                "expected a positive value",
+            ));
+        }
+        if self.patterns.is_empty() {
+            errors.push(ScoreError::new("patterns", "expected at least one pattern"));
+        }
+        for (index, pattern) in self.patterns.iter().enumerate() {
+            if let Err(pattern_errors) = pattern.validate() {
+                for error in pattern_errors {
+                    errors.push(ScoreError::new(
+                        format!("patterns[{index}].{}", error.path),
+                        error.message,
+                    ));
+                }
+            }
+        }
+        if self.sections.is_empty() {
+            errors.push(ScoreError::new("sections", "expected at least one section"));
+        }
+        for (index, section) in self.sections.iter().enumerate() {
+            if section.repeats == 0 {
+                errors.push(ScoreError::new(
+                    format!("sections[{index}].repeats"),
+                    "expected at least one repeat",
+                ));
+            }
+            if section.pattern_index >= self.patterns.len() {
+                errors.push(ScoreError::new(
+                    format!("sections[{index}].pattern_index"),
+                    "pattern index out of bounds",
+                ));
+            }
+            if let Some(variation) = section.variation_pattern_index
+                && variation >= self.patterns.len()
+            {
+                errors.push(ScoreError::new(
+                    format!("sections[{index}].variation_pattern_index"),
+                    "variation pattern index out of bounds",
+                ));
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// Returns whether tempo lies in the energetic 120–180 BPM band.
+    pub fn is_energetic_tempo(&self) -> bool {
+        (ENERGETIC_TEMPO_MIN_BPM..=ENERGETIC_TEMPO_MAX_BPM).contains(&self.tempo_bpm)
     }
 }
 
@@ -236,7 +495,7 @@ pub struct ScoreError {
 }
 
 impl ScoreError {
-    fn new(path: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn new(path: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             path: path.into(),
             message: message.into(),
@@ -378,6 +637,162 @@ mod tests {
                 .unwrap_err()
                 .iter()
                 .any(|error| error.message.contains("active"))
+        );
+    }
+
+    #[test]
+    fn polyphonic_lanes_allow_chords_and_bound_simultaneous_notes() {
+        let chord = [
+            Note {
+                start_tick: 0,
+                duration_ticks: 12,
+                frequency: 261.63,
+                velocity: 0.8,
+            },
+            Note {
+                start_tick: 0,
+                duration_ticks: 12,
+                frequency: 329.63,
+                velocity: 0.8,
+            },
+            Note {
+                start_tick: 0,
+                duration_ticks: 12,
+                frequency: 392.0,
+                velocity: 0.8,
+            },
+            Note {
+                start_tick: 0,
+                duration_ticks: 12,
+                frequency: 493.88,
+                velocity: 0.8,
+            },
+            Note {
+                start_tick: 6,
+                duration_ticks: 6,
+                frequency: 587.33,
+                velocity: 0.7,
+            },
+        ];
+        let track = Track::from_polyphonic_notes(0, FmPreset::ElectricPiano, &chord, 5).unwrap();
+        let score = Score {
+            tempo_bpm: 140.0,
+            ticks_per_beat: 12,
+            loop_ticks: 24,
+            tracks: vec![track],
+        };
+        score.validate().unwrap();
+
+        let too_narrow = Track::from_polyphonic_notes(0, FmPreset::Lead, &chord, 2).unwrap_err();
+        assert!(too_narrow.message.contains("2 simultaneous"));
+        assert!(Track::from_polyphonic_notes(0, FmPreset::Lead, &chord, 0).is_err());
+
+        let mut bad = score.clone();
+        bad.tracks[0].instructions.push(TimedInstruction {
+            tick: 2,
+            instruction: MusicInstruction::NoteOnLane {
+                channel: 0,
+                lane: 0,
+                frequency: 999.0,
+                velocity: 0.5,
+            },
+        });
+        bad.tracks[0].instructions.push(TimedInstruction {
+            tick: 20,
+            instruction: MusicInstruction::NoteOffLane {
+                channel: 0,
+                lane: 0,
+            },
+        });
+        bad.tracks[0].instructions.sort_by_key(|item| item.tick);
+        assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn rhythms_tempo_band_and_score_json_roundtrip() {
+        let score = Score {
+            tempo_bpm: 150.0,
+            ticks_per_beat: 24,
+            loop_ticks: 96,
+            tracks: vec![Track::from_notes(
+                0,
+                FmPreset::Brass,
+                &[
+                    Note {
+                        start_tick: 0,
+                        duration_ticks: 8,
+                        frequency: 220.0,
+                        velocity: 0.7,
+                    },
+                    Note {
+                        start_tick: 8,
+                        duration_ticks: 8,
+                        frequency: 247.0,
+                        velocity: 0.7,
+                    },
+                    Note {
+                        start_tick: 16,
+                        duration_ticks: 8,
+                        frequency: 262.0,
+                        velocity: 0.7,
+                    },
+                    Note {
+                        start_tick: 30,
+                        duration_ticks: 18,
+                        frequency: 330.0,
+                        velocity: 0.6,
+                    },
+                    Note {
+                        start_tick: 54,
+                        duration_ticks: 6,
+                        frequency: 392.0,
+                        velocity: 0.6,
+                    },
+                ],
+            )],
+        };
+        assert!(score.validate().is_ok());
+        assert!(score.is_energetic_tempo());
+        assert_eq!(score.ticks_for_beats(1, 2), 12);
+        assert_eq!(score.ticks_for_beats(1, 4), 6);
+        assert_eq!(score.ticks_for_beats(1, 3), 8);
+        assert_eq!(score.ticks_for_beats(3, 4), 18);
+        assert_eq!(score.ticks_for_beats(3, 2), 36);
+
+        let mut slow = score.clone();
+        slow.tempo_bpm = 110.0;
+        assert!(!slow.is_energetic_tempo());
+        let mut fast = score.clone();
+        fast.tempo_bpm = 181.0;
+        assert!(!fast.is_energetic_tempo());
+
+        let json = serde_json::to_string(&score).unwrap();
+        let restored: Score = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored, score);
+    }
+
+    #[test]
+    fn song_form_validation_catches_bad_indices_and_repeats() {
+        let pattern = score();
+        let mut form = SongForm {
+            tempo_bpm: 132.0,
+            ticks_per_beat: 4,
+            patterns: vec![pattern],
+            sections: vec![
+                FormSection::new("intro", 0, 1),
+                FormSection::new("chorus", 0, 2).with_variation(0),
+            ],
+            loop_form: true,
+        };
+        assert!(form.validate().is_ok());
+        form.sections[1].repeats = 0;
+        form.sections[0].variation_pattern_index = Some(7);
+        let errors = form.validate().unwrap_err();
+        assert!(errors.iter().any(|e| e.path.ends_with("repeats")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.path.contains("variation_pattern_index"))
         );
     }
 }

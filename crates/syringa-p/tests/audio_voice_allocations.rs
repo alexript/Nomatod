@@ -2,7 +2,8 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use syringa_p::audio::{
-    AudioBus, AudioEffects, EffectKind, FmNoteId, FmPreset, FmStereoMix, FmSynth, VoiceKind,
+    AudioBus, AudioEffects, EffectKind, FmNoteId, FmPreset, FmStereoMix, FmSynth, FormSection,
+    Note, Score, Sequencer, SongForm, Track, VoiceKind,
 };
 
 struct CountingAllocator;
@@ -41,6 +42,50 @@ fn fm_callback_rendering_and_stealing_allocate_nothing() {
         synth.note_on_role(patch, 220.0 + index as f32 * 35.0, 0.8, VoiceKind::Music);
     }
 
+    let pattern = Score {
+        tempo_bpm: 150.0,
+        ticks_per_beat: 24,
+        loop_ticks: 96,
+        tracks: vec![
+            Track::from_polyphonic_notes(
+                0,
+                FmPreset::Brass,
+                &[
+                    Note {
+                        start_tick: 0,
+                        duration_ticks: 16,
+                        frequency: 220.0,
+                        velocity: 0.7,
+                    },
+                    Note {
+                        start_tick: 0,
+                        duration_ticks: 16,
+                        frequency: 277.0,
+                        velocity: 0.7,
+                    },
+                    Note {
+                        start_tick: 24,
+                        duration_ticks: 12,
+                        frequency: 330.0,
+                        velocity: 0.6,
+                    },
+                ],
+                2,
+            )
+            .unwrap(),
+        ],
+    };
+    let form = SongForm {
+        tempo_bpm: 150.0,
+        ticks_per_beat: 24,
+        patterns: vec![pattern],
+        sections: vec![FormSection::new("main", 0, 1)],
+        loop_form: true,
+    };
+    let mut sequencer = Sequencer::from_form(form, 8, 48_000).unwrap();
+    let mut seq_mono = [0.0_f32; 1024];
+    sequencer.render(&mut seq_mono);
+
     ALLOCATIONS.store(0, Ordering::SeqCst);
     for block in 0..128 {
         let preset = FmPreset::ALL[block % FmPreset::ALL.len()];
@@ -64,6 +109,7 @@ fn fm_callback_rendering_and_stealing_allocate_nothing() {
         synth.render_stereo(&mut left, &mut right);
         synth.render(&mut mono);
         music_effects.process_bus(AudioBus::Music, &mut delay, 1);
+        sequencer.render(&mut seq_mono);
     }
     let allocations = ALLOCATIONS.load(Ordering::SeqCst);
     assert_eq!(
