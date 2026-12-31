@@ -15,6 +15,7 @@
 //! synth.note_off(note);
 //! ```
 
+pub mod analysis;
 mod effects;
 mod fm;
 mod mixer;
@@ -25,6 +26,7 @@ mod score;
 mod sequencer;
 mod synth;
 
+pub use analysis::*;
 pub use effects::*;
 pub use fm::*;
 pub use mixer::*;
