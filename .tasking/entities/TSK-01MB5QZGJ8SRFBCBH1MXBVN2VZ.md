@@ -8,9 +8,17 @@ parent: STO-01MB5QWP3NXC5H9YN6PFQ5VN0Z
 depends_on:
     - TSK-01MB5QZC6ZBYD2CXS30DZVX4YH
     - TSK-01MB5QZD6F39E2YQS9WTZEY4PA
+result: |-
+    Создан и проверен standalone-редактор музыки и звука в отдельном крейте workspace `crates/syringa-audio-editor` (коммит c0d95fd).
+    - Крейт и независимость: пакет `syringa-audio-editor` добавлен в `members` корневого `Cargo.toml`, имеет библиотеку (`src/lib.rs`) и отдельный исполняемый файл (`src/main.rs`, бинарник `syringa-audio-editor`). Зависимости в Cargo.toml — только `syringa-p` (рендер wgpu, окно/цикл `run_game`, ввод, аудио `AudioOutput`/`FmSynth`, FM-патчи и ресурсы); от игрового пакета не зависит. Тест `editor_package_has_no_game_logic_dependency` проверяет Cargo.toml и исходники на отсутствие ссылок на игровой пакет.
+    - Реестр возможностей движка: `ENGINE_CAPABILITY_REGISTRY` (49 пунктов `EngineCapability { group, feature, engine_api }` в 7 группах `CapabilityGroup::ALL`) покрывает все пункты задания: FM-патчи (операторы ratios/detune/levels, ADSR огибающие, алгоритмы и матрица модуляции, feedback, velocity/velocity_sensitivity, LFO vibrato/tremolo/delay, pitch envelope, панорама, посылы, шум, валидация/JSON), эффекты delay/reverb/distortion с параметрами, шинами отправки, ограничением feedback (<=0.85) и bypass, микшер (Music/SFX громкости, master mute, панорама, шины), ограничение полифонии и плавный voice stealing с защитой SFX, секвенсор (дорожки, темп 120–180, ноты, длительности, velocity, триоли/синкопы/dotted, циклы, разделы/повторы/вариации, переходы на границах, линии/аккорды, слоты патчей), одновременные 4–8 голосов и инструкции SFX. Реестр виден в UI на вкладке «API Checklist».
+    - UI-подход и панели: векторный UI на wgpu через `Scene`/`VectorPath` (панели, вкладки, строки выбора, подсветка фокуса), текст через `VectorFont::roboto()` + `TextRun` (без растровых атласов, тесселируется движком); полный цикл с клавиатуры (Tab/Shift+Tab и 1–6 панели, стрелки/WASD навигация и правка параметров, Space/Enter прослушивание, M mute, Esc выход) и геймпада (DPad, LB/RB/триггеры, South/Start воспроизведение, East выход, North mute), мышь опциональна. Структура из 6 панелей `EditorPanel::ALL`: Overview, FM Patch, Sequencer, FX & Mixer, SFX & Voices, API Checklist. Состояние `EditorState` отделено от аудиослоя и полностью тестируется headless.
+    - Тестовая нота при запуске: `EditorApp::new` при создании пустого проекта автоматически вызывает `play_test_note()`: открывает `AudioOutput` (при отсутствии устройства работает fallback с offline-проверкой), применяет громкости/mute и посылает `start_fm_patch` с текущим патчем, а также проверяет через `FmSynth` нешумность и конечность сэмплов. Повторное прослушивание срабатывает по Space/Enter/South.
+    - Проверки: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` все зелёные (5 тестов редактора, все тесты остальных крейтов без регрессий). Ручной сценарий на Windows: `cargo run -p syringa-audio-editor -- --window-smoke` реально открыл окно, показал 12 векторных кадров с текстом и вышел с кодом 0: «Editor window smoke passed: opened window, presented 12 vector text frames, test note peak=0.083 (native_audio=true)». Редактор также открывается обычным `cargo run -p syringa-audio-editor`.
+    - CI: `.github/workflows/ci.yml` уже запускает clippy/test/build workspace на windows-latest, ubuntu-latest и macos-latest; в шаги Windows/macOS и Linux (Xvfb) platform smoke добавлен запуск `syringa-audio-editor --release -- --window-smoke` (на Linux после старта PulseAudio). В `AGENTS.md` добавлено описание пакета и команды запуска. Локально Linux/macOS окружение недоступно — их проверка запланирована CI.
 created_at: 2026-12-31T09:47:57.3847228Z
-updated_at: 2026-12-31T09:48:33.9170029Z
-completed_at: null
+updated_at: 2026-12-31T11:38:54.0433648Z
+completed_at: 2026-12-31T11:38:54.0433648Z
 reopened_at: null
 deleted_at: null
 ---
