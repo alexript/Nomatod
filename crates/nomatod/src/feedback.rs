@@ -248,6 +248,10 @@ impl GameFeedback {
     pub fn music_sample_for_tick(&self, tick: u32) -> u64 {
         self.music.sample_for_tick(tick)
     }
+
+    pub fn music_current_loop_samples(&self) -> u64 {
+        self.music.current_loop_samples()
+    }
 }
 
 pub fn attack_sound(role: OperatorRole) -> GameSound {
@@ -318,7 +322,7 @@ mod tests {
             .handle_event(&VerticalSliceEvent::ShotFired, Vec2::new(18.0, 1.0))
             .unwrap();
         assert_eq!(feedback.particle_count(ParticleSpace::World), 16);
-        let samples = feedback.music.sample_for_tick(32) as usize + 31;
+        let samples = feedback.music.current_loop_samples() as usize + 137;
         let mut audio = vec![0.0; samples];
         feedback.render_audio(&mut audio);
         assert_eq!(feedback.music_cue(), MusicCue::Boss);
@@ -327,7 +331,7 @@ mod tests {
         feedback
             .handle_event(&VerticalSliceEvent::Evacuated, Vec2::new(21.0, 1.0))
             .unwrap();
-        let samples = feedback.music.sample_for_tick(32) as usize + 31;
+        let samples = feedback.music.current_loop_samples() as usize + 137;
         feedback.render_audio(&mut vec![0.0; samples]);
         assert_eq!(feedback.music_cue(), MusicCue::Evacuation);
         assert_eq!(feedback.music_marker(), Some(2));

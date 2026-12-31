@@ -15,7 +15,7 @@ fn transition(
     if director.pending_cue() != Some(cue) {
         return Err(format!("{expected_id} was not queued"));
     }
-    let samples = director.sample_for_tick(32) as usize + 137;
+    let samples = director.current_loop_samples() as usize + 137;
     let mut output = vec![0.0; samples];
     for chunk in output.chunks_mut(401) {
         director.render(chunk);

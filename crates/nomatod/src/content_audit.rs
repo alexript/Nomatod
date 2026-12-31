@@ -230,7 +230,7 @@ fn audit_audio() -> Result<Vec<AudioMixStats>, String> {
         }
         let mut sequencer =
             Sequencer::new(score, 8, SAMPLE_RATE).map_err(|error| format!("{name}: {error}"))?;
-        let sample_count = sequencer.sample_for_tick(32) as usize + 257;
+        let sample_count = sequencer.sample_for_tick(sequencer.score().loop_ticks) as usize + 257;
         let mut output = vec![0.0; sample_count];
         for chunk in output.chunks_mut(397) {
             sequencer.render(chunk);

@@ -202,7 +202,7 @@ fn verify_boss_and_evacuation() -> Result<(), String> {
             Vec2::new(18.0, 1.7),
         )
         .map_err(|error| error.to_string())?;
-    let samples = feedback.music_sample_for_tick(32) as usize + 31;
+    let samples = feedback.music_current_loop_samples() as usize + 137;
     let mut audio = vec![0.0; samples];
     feedback.render_audio(&mut audio);
     if feedback.music_cue() != MusicCue::Boss || feedback.music_marker() != Some(1) {
@@ -211,7 +211,7 @@ fn verify_boss_and_evacuation() -> Result<(), String> {
     feedback
         .handle_event(&VerticalSliceEvent::Evacuated, Vec2::new(21.0, 1.0))
         .map_err(|error| error.to_string())?;
-    let samples = feedback.music_sample_for_tick(32) as usize + 31;
+    let samples = feedback.music_current_loop_samples() as usize + 137;
     feedback.render_audio(&mut vec![0.0; samples]);
     if feedback.music_cue() != MusicCue::Evacuation || feedback.music_marker() != Some(2) {
         return Err("evacuation did not select its FM signal".to_owned());

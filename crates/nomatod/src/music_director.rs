@@ -3,7 +3,7 @@ use std::fmt;
 
 use syringa_p::audio::{Sequencer, SequencerError};
 
-use crate::campaign_music::{MusicCue, score};
+use crate::campaign_music::{MusicCue, song_form};
 use crate::content::Id;
 
 #[derive(Debug)]
@@ -51,7 +51,7 @@ impl MusicDirector {
         crate::content::audio_resources::validate_embedded_audio_resources()
             .map_err(|errors| MusicDirectorError::InvalidEmbeddedResources(errors.join("; ")))?;
         Ok(Self {
-            sequencer: Sequencer::new(score(cue), 8, sample_rate)?,
+            sequencer: Sequencer::from_form(song_form(cue).clone(), 8, sample_rate)?,
             cue,
             pending_cue: None,
             music_id: music_id(cue),
@@ -67,7 +67,7 @@ impl MusicDirector {
         if self.pending_cue == Some(cue) {
             return Ok(());
         }
-        self.sequencer.switch_at_loop(score(cue))?;
+        self.sequencer.switch_form_at_loop(song_form(cue).clone())?;
         self.pending_cue = Some(cue);
         Ok(())
     }
@@ -101,6 +101,16 @@ impl MusicDirector {
 
     pub fn sample_for_tick(&self, tick: u32) -> u64 {
         self.sequencer.sample_for_tick(tick)
+    }
+
+    /// Returns the loop length in ticks of the currently active section pattern.
+    pub fn current_loop_ticks(&self) -> u32 {
+        self.sequencer.current_loop_ticks()
+    }
+
+    /// Returns the exact sample length of the currently active section pattern loop.
+    pub fn current_loop_samples(&self) -> u64 {
+        self.sample_for_tick(self.current_loop_ticks())
     }
 
     pub fn switch_count(&self) -> u64 {
@@ -153,7 +163,7 @@ mod tests {
         director.set_cue(MusicCue::Level(2)).unwrap();
         assert_eq!(director.cue(), MusicCue::Menu);
         assert_eq!(director.pending_cue(), Some(MusicCue::Level(2)));
-        let samples = director.sample_for_tick(32) as usize + 31;
+        let samples = director.current_loop_samples() as usize + 137;
         director.render(&mut vec![0.0; samples]);
         assert_eq!(director.cue(), MusicCue::Level(2));
         assert_eq!(director.music_id().0, "music.biome2");

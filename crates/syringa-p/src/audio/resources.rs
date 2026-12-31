@@ -801,51 +801,94 @@ impl MusicResource {
     /// Every track `patch_id` must be a built-in `patch.*` preset ID so the resulting
     /// score carries `ProgramChange` instructions and needs no patch-slot table.
     pub fn to_score(&self, catalog: &[PatchResource]) -> Result<Score, Vec<ResourceError>> {
-        self.validate(catalog)?;
         if self.patterns.len() != 1 {
             return Err(vec![ResourceError::new(
                 "patterns",
-                "to_score expects exactly one pattern; use compile() for multi-section forms",
+                "to_score expects exactly one pattern; use to_song_form for multi-section forms",
             )]);
         }
-        let pattern = &self.patterns[0];
-        let mut tracks = Vec::with_capacity(pattern.tracks.len());
-        for (index, track) in pattern.tracks.iter().enumerate() {
-            let preset = preset_from_resource_id(&track.patch_id).ok_or_else(|| {
-                vec![ResourceError::new(
-                    format!("patterns[0].tracks[{index}].patch_id"),
-                    "to_score requires a built-in preset patch_id; use compile() for custom patches",
-                )]
-            })?;
-            tracks.push(Track::from_notes(track.channel, preset, &track.notes));
-        }
-        if !pattern.markers.is_empty() {
-            let first = &mut tracks[0].instructions;
-            for marker in &pattern.markers {
-                first.push(TimedInstruction {
-                    tick: marker.tick,
-                    instruction: MusicInstruction::Marker(marker.value),
+        let mut form = self.to_song_form(catalog)?;
+        Ok(form.patterns.remove(0))
+    }
+
+    /// Compiles all patterns and sections into a `SongForm` using preset `ProgramChange`
+    /// tracks, so it plays in `Sequencer::from_form` without a patch-slot table.
+    pub fn to_song_form(&self, catalog: &[PatchResource]) -> Result<SongForm, Vec<ResourceError>> {
+        self.validate(catalog)?;
+        let mut scores = Vec::with_capacity(self.patterns.len());
+        let mut pattern_lookup = std::collections::BTreeMap::new();
+        for (p_index, pattern) in self.patterns.iter().enumerate() {
+            pattern_lookup.insert(pattern.id.as_str(), p_index);
+            let mut tracks = Vec::with_capacity(pattern.tracks.len());
+            for (index, track) in pattern.tracks.iter().enumerate() {
+                let preset = preset_from_resource_id(&track.patch_id).ok_or_else(|| {
+                    vec![ResourceError::new(
+                        format!("patterns[{p_index}].tracks[{index}].patch_id"),
+                        "preset-based form requires a built-in patch_id; use compile() for custom patches",
+                    )]
+                })?;
+                tracks.push(Track::from_notes(track.channel, preset, &track.notes));
+            }
+            if !pattern.markers.is_empty() {
+                let first = &mut tracks[0].instructions;
+                for marker in &pattern.markers {
+                    first.push(TimedInstruction {
+                        tick: marker.tick,
+                        instruction: MusicInstruction::Marker(marker.value),
+                    });
+                }
+                first.sort_by(|left, right| {
+                    left.tick
+                        .cmp(&right.tick)
+                        .then_with(|| left.instruction.order().cmp(&right.instruction.order()))
                 });
             }
-            first.sort_by(|left, right| {
-                left.tick
-                    .cmp(&right.tick)
-                    .then_with(|| left.instruction.order().cmp(&right.instruction.order()))
-            });
+            let score = Score {
+                tempo_bpm: self.tempo_bpm,
+                ticks_per_beat: self.ticks_per_beat,
+                loop_ticks: pattern.loop_ticks,
+                tracks,
+            };
+            if let Err(errors) = score.validate() {
+                return Err(errors
+                    .into_iter()
+                    .map(|error| {
+                        ResourceError::new(
+                            format!("patterns[{p_index}].{}", error.path),
+                            error.message,
+                        )
+                    })
+                    .collect());
+            }
+            scores.push(score);
         }
-        let score = Score {
+        let sections = self
+            .sections
+            .iter()
+            .map(|source| {
+                let index = pattern_lookup[source.pattern_id.as_str()];
+                let mut section = FormSection::new(source.name.clone(), index, source.repeats);
+                section.variation_pattern_index = source
+                    .variation_pattern_id
+                    .as_ref()
+                    .map(|id| pattern_lookup[id.as_str()]);
+                section
+            })
+            .collect();
+        let form = SongForm {
             tempo_bpm: self.tempo_bpm,
             ticks_per_beat: self.ticks_per_beat,
-            loop_ticks: pattern.loop_ticks,
-            tracks,
+            patterns: scores,
+            sections,
+            loop_form: self.loop_form,
         };
-        score.validate().map_err(|errors| {
+        form.validate().map_err(|errors| {
             errors
                 .into_iter()
                 .map(|error| ResourceError::new(error.path, error.message))
                 .collect::<Vec<_>>()
         })?;
-        Ok(score)
+        Ok(form)
     }
 
     fn find_patch<'a>(

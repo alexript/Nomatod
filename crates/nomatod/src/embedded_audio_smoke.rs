@@ -29,7 +29,7 @@ fn verify() -> Result<String, String> {
     for cue in cues {
         let mut director =
             MusicDirector::new(cue, SAMPLE_RATE).map_err(|error| error.to_string())?;
-        let samples = director.sample_for_tick(32) as usize + 512;
+        let samples = director.current_loop_samples() as usize + 512;
         let mut buffer = vec![0.0_f32; samples];
         director.render(&mut buffer);
         if !buffer.iter().any(|sample| sample.abs() > 0.001)

@@ -260,6 +260,11 @@ impl Sequencer {
         self.notes_started
     }
 
+    /// Returns the loop length in ticks of the currently playing pattern.
+    pub fn current_loop_ticks(&self) -> u32 {
+        self.forms[self.active_form].patterns[self.current_pattern_index()].loop_ticks
+    }
+
     /// Returns the number of currently sounding FM voices in the synth budget.
     pub fn active_voices(&self) -> usize {
         self.synth.active_voices()
