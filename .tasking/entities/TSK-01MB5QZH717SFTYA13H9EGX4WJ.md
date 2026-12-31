@@ -5,8 +5,11 @@ kind: task
 title: Реализовать инструменты редактирования партитур, патчей, эффектов и SFX с живым звуком
 priority: 30
 parent: STO-01MB5QWP3NXC5H9YN6PFQ5VN0Z
+depends_on:
+    - TSK-01MB5QZB4CD4V0VEWDT27060YT
+    - TSK-01MB5QZGJ8SRFBCBH1MXBVN2VZ
 created_at: 2026-12-31T09:47:58.0496515Z
-updated_at: 2026-12-31T09:47:58.0496515Z
+updated_at: 2026-12-31T09:48:34.4310632Z
 completed_at: null
 reopened_at: null
 deleted_at: null
