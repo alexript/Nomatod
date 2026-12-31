@@ -5,8 +5,11 @@ kind: task
 title: Провести приёмку новых композиций по записям, спектрограммам и переходам
 priority: 30
 parent: STO-01MB5QWNRFTHZ5HZ0GYVEN8GKV
+depends_on:
+    - TSK-01MB5QY0ZWBVKPGDJC9EQE16RJ
+    - TSK-01MB5QZF3254RM8FXSCCKX6Q9P
 created_at: 2026-12-31T09:47:56.6615168Z
-updated_at: 2026-12-31T09:47:56.6615168Z
+updated_at: 2026-12-31T09:48:33.1133436Z
 completed_at: null
 reopened_at: null
 deleted_at: null
