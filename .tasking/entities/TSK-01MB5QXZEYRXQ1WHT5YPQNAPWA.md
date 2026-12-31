@@ -6,9 +6,9 @@ title: Диагностировать причины повсеместных з
 priority: 40
 parent: STO-01MB5QWM47BA6SZ167578QKY1S
 depends_on:
-    - TSK-01MB5QXZ5ENQRYTSYT81E3KHE5
+    - TSK-01MB5R940VBJ8D8MX61MBPKZ24
 created_at: 2026-12-31T09:47:07.1029339Z
-updated_at: 2026-12-31T09:48:21.5704848Z
+updated_at: 2026-12-31T09:53:31.5633683Z
 completed_at: null
 reopened_at: null
 deleted_at: null
