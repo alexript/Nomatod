@@ -5,8 +5,10 @@ kind: task
 title: Расширить FM-синтез, библиотеку тембров и выразительные параметры голосов
 priority: 30
 parent: STO-01MB5QWNEATYJS8FV7D3P4CMNZ
+depends_on:
+    - TSK-01MB5QXYK89ZSH28VK0K1CJQBB
 created_at: 2026-12-31T09:47:52.9273888Z
-updated_at: 2026-12-31T09:47:52.9273888Z
+updated_at: 2026-12-31T09:48:30.0605053Z
 completed_at: null
 reopened_at: null
 deleted_at: null
