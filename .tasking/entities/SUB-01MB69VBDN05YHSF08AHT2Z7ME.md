@@ -5,9 +5,28 @@ kind: subtask
 title: Экспорт векторной Scene в SVG и offscreen рендер через штатный wgpu Renderer в PNG
 priority: 40
 parent: TSK-01MB5R940VBJ8D8MX61MBPKZ24
+result: |-
+    Выполнена подзадача 1/4 задачи `TSK-01MB5R940VBJ8D8MX61MBPKZ24`. Коммит `3cd5127`.
+
+    1) Экспорт произвольной `Scene` в самодостаточный SVG внутри syringa-p:
+       - Публичные функции `syringa_p::graphics::vector::scene_to_svg(scene, width_px, height_px) -> String` и `save_scene_svg(scene, width_px, height_px, path) -> io::Result<()>` (реэкспортированы и как `syringa_p::graphics::scene_to_svg` / `save_scene_svg` в `graphics.rs`). Реализованы прямо в `vector.rs` с доступом к `VectorPath.commands` (без раскрытия приватного представления наружу).
+       - Первым элементом рисуется `<rect>` фона цвета `scene.clear`, затем каждая команда `scene.commands` превращается в `<path>` в порядке отрисовки: точки проходят `transform.apply` -> `scene.camera.world_to_clip` -> пиксели SVG с инверсией Y (`x=(clip.x+1)*0.5*W`, `y=(1-clip.y)*0.5*H`); команды `M`, `L`, `Q` (квадратичные Безье), `C` (кубические Безье), `Z` сохраняются. `Paint::Fill` -> `fill` (+ `fill-opacity` при альфе <1), `Paint::Stroke` -> `fill="none"`, `stroke` и `stroke-width` в пикселях (учтён `viewport.y/world_height` и масштаб трансформа, `stroke-linecap`/`stroke-linejoin="round"`). Нечисловые значения защищены — строка не содержит `NaN`/`inf`. `save_scene_svg` создаёт родительские папки.
+
+    2) Offscreen рендер через штатный wgpu-конвейер и PNG:
+       - В `crates/syringa-p/src/graphics/offscreen.rs` реализован `pub struct OffscreenSceneRenderer` и `pub struct OffscreenFrame { width, height, rgba }` (модуль `pub mod offscreen` в `graphics.rs`, реэкспорт типов в `graphics`). В `GraphicsError` добавлен вариант `Offscreen(String)` с `Display` и `Error::source`.
+       - Рендер использует те же самые `VectorGpu` и `PostProcessGpu` и последовательность render-pass'ов (MSAA pass с resolve в целевую текстуру или в `postprocess.scene_view()` + pass screen-space эффектов при активном `ScreenEffects`), что и штатный `Renderer::render_internal`. Целевая текстура `Rgba8UnormSrgb` (как sRGB поверхность окна — рендер выглядит как в окне) с `RENDER_ATTACHMENT | COPY_SRC`, чтение обратно через `map_async` + `device.poll(PollType::Wait)` с учётом выравнивания `bytes_per_row` к `COPY_BYTES_PER_ROW_ALIGNMENT`.
+       - `new(width, height)` создаёт headless wgpu Instance/Device (сначала `force_fallback_adapter: false`, при отказе — `force_fallback_adapter: true` для headless CI), размеры 0 отклоняются ошибкой. Методы: `render_scene_rgba8`, `render_scene_png` (через `png` crate, `ColorType::Rgba`, `BitDepth::Eight`), `save_scene_png`, а также `OffscreenFrame::to_png_bytes` и `OffscreenFrame::write_png` (создаёт родительские папки).
+       - Новая зависимость: `png = "0.18.1"` (workspace `Cargo.toml` + `crates/syringa-p/Cargo.toml`). Лицензия `png` — `MIT OR Apache-2.0` (подтверждена `cargo info png` и манифестом крейта). Транзитивные пакеты проверены: `flate2` (MIT OR Apache-2.0), `zlib-rs` (Zlib), `miniz_oxide` (MIT OR Zlib OR Apache-2.0), `fdeflate` (MIT OR Apache-2.0), `crc32fast` (MIT OR Apache-2.0), `adler2` (0BSD OR MIT OR Apache-2.0), `simd-adler32` (MIT), `sirocco` (MIT OR Apache-2.0), `adler32furious` (MIT OR Apache-2.0) — все совместимы с MIT проекта. Других новых зависимостей нет.
+
+    3) Тесты и стабильность:
+       - Headless автотесты (без окна и дисплея) в `offscreen.rs`: самодостаточный XML well-formedness проверяется собственным стековым токенизатором тегов (с учётом кавычек, самозакрытия `/>` и парности имён закрывающих тегов, без ложных `>` внутри атрибутов), отсутствие `NaN`/`inf`, число `<path` равно числу команд сцены; сохранение/чтение с диска. Offscreen RGBA проверяет цвет центра красного прямоугольника и синего фона угла с учётом sRGB конверсии и альфа-смешивания, разнообразие пикселей; PNG проверяется по сигнатуре и независимо декодируется через `png::Decoder` (`read_info` + `next_frame`, RGBA8, точные ширина/высота и размер буфера), в том числе прочитанный с диска. Повторное использование одного `OffscreenSceneRenderer` на другой сцене проверено. Прогнаны также сцена `AudioDiagnosticsPanel` (в существующих тестах `viz`) и спектрограмма (`Spectrogram::to_scene`) — спектрограмма дала валидный SVG и PNG с >20 различными цветами, сохранены в `target/audio-diagnostics/export-smoke/{primitives-export,spectrogram-export}.{svg,png}`.
+       - Визуально просмотрен через `Read` файл `target/audio-diagnostics/export-smoke/spectrogram-export.png`: оси, текстовые тики, heatmap и шкала dB читаются чётко; замеченное лёгкое наложение подписи `Hz` на верхний частотный тик исправлено в `spectrogram.rs` (подпись поднята выше).
+       - Выявлено при параллельном `cargo test --workspace`, что два offscreen теста, одновременно создающие разные wgpu Device в одном тестовом процессе на этом ARM64 драйвере, дают `STATUS_ACCESS_VIOLATION` (0xc0000005), тогда как последовательно все 163 теста проходили. Введена функция `pub(crate) fn offscreen_test_lock()` (общий `Mutex` через `OnceLock`, переживающий poison) — оба offscreen теста держат guard с начала до конца теста (рендереры создаются/уничтожаются строго по одному); 3 параллельных прогона lib-тестов подряд прошли стабильно. Этот lock предназначен и для последующих offscreen unit-тестов подзадач 2–3.
+
+    Проверки: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` успешны (exit 0), CRLF в `.rs` не появилось, `git status` чистый.
 created_at: 2026-12-31T15:00:15.4131622Z
-updated_at: 2026-12-31T15:00:15.4131622Z
-completed_at: null
+updated_at: 2026-12-31T15:24:44.766346Z
+completed_at: 2026-12-31T15:24:44.766346Z
 reopened_at: null
 deleted_at: null
 ---
