@@ -5,8 +5,11 @@ kind: task
 title: Добавить в syringa-p экспорт графиков, наложение с ожидаемыми и покрытие всех инструментов
 priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
+depends_on:
+    - TSK-01MB5QXZ5ENQRYTSYT81E3KHE5
+    - TSK-01MB5R93PBXS8E8AY6QE2W6MA7
 created_at: 2026-12-31T09:53:12.2193556Z
-updated_at: 2026-12-31T09:53:12.2193556Z
+updated_at: 2026-12-31T09:53:31.2124143Z
 completed_at: null
 reopened_at: null
 deleted_at: null
