@@ -6,8 +6,8 @@ title: Встроить в syringa-p модуль аудиоанализа и с
 priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
 created_at: 2026-12-31T09:52:53.1516626Z
-updated_at: 2026-12-31T09:52:53.1516626Z
-completed_at: null
+updated_at: 2026-12-31T13:16:04.136289Z
+completed_at: 2026-12-31T13:16:04.136289Z
 reopened_at: null
 deleted_at: null
 ---
