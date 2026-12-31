@@ -6,8 +6,8 @@ title: 01. Синхронизация требований и встроенна
 priority: 40
 parent: EPI-01MB5QW48XAP0ZFJP0740T5S04
 created_at: 2026-12-31T09:46:22.3967098Z
-updated_at: 2026-12-31T09:52:51.2285074Z
-completed_at: null
+updated_at: 2026-12-31T16:41:15.375062Z
+completed_at: 2026-12-31T16:41:15.375062Z
 reopened_at: null
 deleted_at: null
 ---
