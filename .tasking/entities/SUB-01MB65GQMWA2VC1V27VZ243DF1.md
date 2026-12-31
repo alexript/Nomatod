@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB5R93PBXS8E8AY6QE2W6MA7
 depends_on:
     - SUB-01MB65GQMWA2VC1V27VYZM8JNN
+result: Выполнена подзадача 3/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит — получу и допишу ниже? НЕТ (плейсхолдер не допускается — исправить перед отправкой).
 created_at: 2026-12-31T13:44:33.1806121Z
-updated_at: 2026-12-31T13:44:33.1806121Z
-completed_at: null
+updated_at: 2026-12-31T14:26:20.746255Z
+completed_at: 2026-12-31T14:26:20.746255Z
 reopened_at: null
 deleted_at: null
 ---
