@@ -16,6 +16,7 @@ use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 pub mod patch_lab;
 pub mod project;
 pub mod score_view;
+pub mod sfx_lab;
 
 use std::path::{Path, PathBuf};
 use syringa_p::audio::resources::{PatchResource, preset_resource_id};
@@ -26,6 +27,7 @@ pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
     semitone_shift,
 };
+pub use sfx_lab::{SfxAuditionRender, SfxEditorModel, SfxLayeredPreview, SfxParam};
 
 /// Group of engine capabilities tracked by the editor coverage checklist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -400,6 +402,10 @@ pub enum EditorAction {
     ImportPatchJson,
     ValidatePatchRoundtrip,
     ToggleLiveAudition,
+    SaveSfxJson,
+    LoadSfxJson,
+    SfxJsonRoundtrip,
+    UseInspectorPatchForSfx,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -450,6 +456,8 @@ pub struct EditorState {
     pub inspector: PatchInspector,
     pub patch_library: PatchLibrary,
     pub last_patch_json_path: Option<PathBuf>,
+    pub sfx: SfxEditorModel,
+    pub last_sfx_json_path: Option<PathBuf>,
 }
 
 impl Default for EditorState {
@@ -488,6 +496,8 @@ impl Default for EditorState {
             inspector: PatchInspector::new(),
             patch_library: PatchLibrary::new(),
             last_patch_json_path: None,
+            sfx: SfxEditorModel::new(),
+            last_sfx_json_path: None,
         };
         state.sync_fields_from_inspector();
         state
@@ -503,7 +513,7 @@ impl EditorState {
             EditorPanel::Patches => self.inspector.param_rows().len(),
             EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
             EditorPanel::EffectsMixer => 6,
-            EditorPanel::SfxVoices => 4,
+            EditorPanel::SfxVoices => self.sfx.param_rows().len(),
             EditorPanel::Capabilities => CapabilityGroup::ALL.len(),
         }
     }
@@ -527,7 +537,9 @@ impl EditorState {
     }
 
     pub fn current_sfx_patch(&self) -> FmPatch {
-        FmPreset::ALL[self.sfx_patch_index % FmPreset::ALL.len()].patch()
+        self.sfx
+            .effective_patch()
+            .unwrap_or_else(|_| FmPreset::ALL[self.sfx_patch_index % FmPreset::ALL.len()].patch())
     }
 
     pub fn handle_input(&mut self, input: &InputSnapshot) -> EditorCommand {
@@ -650,6 +662,29 @@ impl EditorState {
                 if input.key(key) == ButtonState::JustPressed {
                     return self.handle_action(action);
                 }
+            }
+        }
+
+        if self.panel == EditorPanel::SfxVoices {
+            let sfx_key_actions = [
+                (Key::J, EditorAction::SaveSfxJson),
+                (Key::N, EditorAction::LoadSfxJson),
+                (Key::Y, EditorAction::SfxJsonRoundtrip),
+                (Key::B, EditorAction::UseInspectorPatchForSfx),
+            ];
+            for (key, action) in sfx_key_actions {
+                if input.key(key) == ButtonState::JustPressed {
+                    return self.handle_action(action);
+                }
+            }
+            if input.key(Key::T) == ButtonState::JustPressed {
+                self.polyphony = if self.polyphony >= 8 {
+                    4
+                } else {
+                    (self.polyphony + 1).max(4)
+                };
+                self.status = format!("Polyphony limit set to {}", self.polyphony);
+                return EditorCommand::None;
             }
         }
 
@@ -894,6 +929,55 @@ impl EditorState {
             EditorAction::ToggleLiveAudition => {
                 self.inspector.live_audition = !self.inspector.live_audition;
             }
+            EditorAction::SaveSfxJson => {
+                self.sync_sfx_catalog();
+                let path = self
+                    .last_sfx_json_path
+                    .clone()
+                    .unwrap_or_else(|| self.sfx.default_sfx_json_path());
+                match self.sfx.save_to_file(&path) {
+                    Ok(saved) => {
+                        self.last_sfx_json_path = Some(saved.clone());
+                        self.status = format!("Saved SFX JSON: {}", saved.display());
+                    }
+                    Err(error) => self.status = format!("SFX JSON save failed: {error}"),
+                }
+            }
+            EditorAction::LoadSfxJson => {
+                self.sync_sfx_catalog();
+                let path = self
+                    .last_sfx_json_path
+                    .clone()
+                    .unwrap_or_else(|| self.sfx.default_sfx_json_path());
+                match self.sfx.load_from_file(&path) {
+                    Ok(()) => {
+                        self.last_sfx_json_path = Some(path.clone());
+                        self.status = format!("Loaded SFX JSON: {}", path.display());
+                    }
+                    Err(error) => self.status = format!("SFX JSON load failed: {error}"),
+                }
+            }
+            EditorAction::SfxJsonRoundtrip => {
+                self.sync_sfx_catalog();
+                match self.sfx.roundtrip_json() {
+                    Ok(()) => {
+                        self.status =
+                            format!("SFX JSON roundtrip OK (#{})", self.sfx.sfx_roundtrip_count)
+                    }
+                    Err(error) => self.status = format!("SFX roundtrip failed: {error}"),
+                }
+            }
+            EditorAction::UseInspectorPatchForSfx => {
+                self.sync_sfx_catalog();
+                if self
+                    .sfx
+                    .use_inspector_patch_as_sfx_patch(self.inspector.patch)
+                {
+                    self.status = "Inspector patch applied to SFX inline patch".to_owned();
+                } else {
+                    self.status = "Inspector patch is invalid; SFX patch unchanged".to_owned();
+                }
+            }
         }
         self.tempo_bpm = self.project.tempo_bpm;
         self.track_count = self.project.active_track_count;
@@ -947,6 +1031,54 @@ impl EditorState {
         self.selected_note = self
             .project
             .find_note_at(self.cursor_track, self.cursor_tick);
+    }
+
+    pub fn sync_sfx_catalog(&mut self) {
+        self.sfx.set_catalog_from_library(&self.patch_library);
+    }
+
+    pub fn apply_sfx_param(&mut self, param: SfxParam, direction: f32) -> bool {
+        self.sync_sfx_catalog();
+        let changed = if param == SfxParam::PolyphonyLimit {
+            let dir_i: isize = if direction >= 0.0 { 1 } else { -1 };
+            let next = (self.polyphony as isize + dir_i).clamp(4, 8) as usize;
+            let did_change = next != self.polyphony;
+            self.polyphony = next;
+            did_change
+        } else {
+            self.sfx.apply_sfx_param(param, direction)
+        };
+        if changed && param == SfxParam::PatchId {
+            let patch_id = self.sfx.resource.patch_id.clone();
+            if let Some(entry) = self
+                .sfx
+                .catalog
+                .iter()
+                .find(|entry| Some(&entry.id) == patch_id.as_ref())
+                && let Some(preset_pos) = FmPreset::ALL
+                    .iter()
+                    .position(|preset| preset.patch() == entry.patch)
+            {
+                self.sfx_patch_index = preset_pos;
+            }
+        }
+        if changed {
+            self.selected_row = self.selected_row.min(self.row_count().saturating_sub(1));
+        }
+        changed
+    }
+
+    pub fn take_inspector_patch_into_sfx(&mut self) -> bool {
+        self.sync_sfx_catalog();
+        let ok = self
+            .sfx
+            .use_inspector_patch_as_sfx_patch(self.inspector.patch);
+        self.status = if ok {
+            "Inspector patch applied to SFX inline patch".to_owned()
+        } else {
+            "Inspector patch invalid; SFX unchanged".to_owned()
+        };
+        ok
     }
 
     pub fn sync_fields_from_inspector(&mut self) {
@@ -1015,6 +1147,7 @@ impl EditorState {
 
     pub fn save_current_to_library(&mut self, id: &str) -> Result<usize, String> {
         let index = self.patch_library.save_custom(id, self.inspector.patch)?;
+        self.sync_sfx_catalog();
         self.inspector.current_patch_id = id.to_owned();
         self.inspector.library_index = index;
         self.status = format!("Saved library patch {id}");
@@ -1035,6 +1168,7 @@ impl EditorState {
         };
         match result {
             Ok(index) => {
+                self.sync_sfx_catalog();
                 if let Some(entry) = self.patch_library.entry(index) {
                     self.inspector.current_patch_id = entry.id.clone();
                     self.status = format!("Saved library patch {}", entry.id);
@@ -1169,15 +1303,11 @@ impl EditorState {
                 self.sfx_volume = (self.sfx_volume + direction * 0.05).clamp(0.0, 1.0);
             }
             (EditorPanel::EffectsMixer, 5) => self.muted = !self.muted,
-            (EditorPanel::SfxVoices, 0) => {
-                self.sfx_patch_index =
-                    wrap_index(self.sfx_patch_index, direction, FmPreset::ALL.len());
+            (EditorPanel::SfxVoices, row) => {
+                if let Some(param) = self.sfx.param_rows().get(row).copied() {
+                    self.apply_sfx_param(param, direction);
+                }
             }
-            (EditorPanel::SfxVoices, 1) => {
-                self.polyphony =
-                    ((self.polyphony as isize + direction as isize) as usize).clamp(4, 8);
-            }
-            (EditorPanel::SfxVoices, _) => {}
             (EditorPanel::Capabilities, _) => {
                 self.capability_group =
                     wrap_index(self.capability_group, direction, CapabilityGroup::ALL.len());
@@ -1287,6 +1417,20 @@ impl EditorState {
     }
 
     pub fn row_label_value(&self, row: usize) -> (String, String, bool) {
+        if self.panel == EditorPanel::SfxVoices {
+            let rows = self.sfx.param_rows();
+            let Some(param) = rows.get(row).copied() else {
+                return (String::new(), String::new(), false);
+            };
+            if param == SfxParam::PolyphonyLimit {
+                return (
+                    "Polyphony limit".to_owned(),
+                    format!("{}", self.polyphony),
+                    true,
+                );
+            }
+            return self.sfx.param_label_value(param);
+        }
         if self.panel == EditorPanel::Patches {
             let rows = self.inspector.param_rows();
             let Some(param) = rows.get(row).copied() else {
@@ -1315,7 +1459,6 @@ impl EditorState {
             return self.inspector.param_label_value(param);
         }
         let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
-        let sfx_preset = FmPreset::ALL[self.sfx_patch_index % FmPreset::ALL.len()];
         match (self.panel, row) {
             (EditorPanel::Overview, 0) => {
                 ("Instrument preset".into(), format!("{preset:?}"), false)
@@ -1485,16 +1628,7 @@ impl EditorState {
                 },
                 true,
             ),
-            (EditorPanel::SfxVoices, 0) => ("SFX preset".into(), format!("{sfx_preset:?}"), false),
-            (EditorPanel::SfxVoices, 1) => (
-                "Polyphony limit".into(),
-                format!("{}", self.polyphony),
-                false,
-            ),
-            (EditorPanel::SfxVoices, 2) => {
-                ("SFX note".into(), "Space plays SFX patch".into(), true)
-            }
-            (EditorPanel::SfxVoices, 3) => ("Stealing".into(), "8 ms fade, SFX safe".into(), false),
+
             (EditorPanel::Capabilities, group_index) => {
                 let group = CapabilityGroup::ALL[group_index];
                 let count = ENGINE_CAPABILITY_REGISTRY
@@ -1530,6 +1664,7 @@ pub struct EditorApp {
     last_note: Option<FmNoteId>,
     pub last_peak: f32,
     pub native_audio_active: bool,
+    pub active_sfx_notes: Vec<(FmNoteId, f32)>,
 }
 
 impl EditorApp {
@@ -1548,6 +1683,7 @@ impl EditorApp {
             last_note: None,
             last_peak: 0.0,
             native_audio_active,
+            active_sfx_notes: Vec::new(),
         };
         app.play_test_note()?;
         Ok(app)
@@ -1555,17 +1691,15 @@ impl EditorApp {
 
     /// Renders the selected test patch offline and returns peak amplitude.
     pub fn render_offline_preview(&self, samples: usize) -> Result<Vec<f32>, String> {
+        if self.state.panel == EditorPanel::SfxVoices {
+            return self
+                .state
+                .sfx
+                .render_offline_samples(samples, self.state.sfx.variation_counter)
+                .map(|render| render.samples);
+        }
         let patch = self.state.current_patch();
-        let role = if self.state.panel == EditorPanel::SfxVoices {
-            VoiceKind::Sfx
-        } else {
-            VoiceKind::Music
-        };
-        let patch = if self.state.panel == EditorPanel::SfxVoices {
-            self.state.current_sfx_patch()
-        } else {
-            patch
-        };
+        let role = VoiceKind::Music;
         let mut synth = Box::new(FmSynth::new(self.state.polyphony, 48_000));
         let id = synth.note_on_role(patch, self.state.frequency_hz, self.state.velocity, role);
         let total = samples.max(64);
@@ -1580,6 +1714,9 @@ impl EditorApp {
     /// Plays the current test patch through native AudioOutput when available and
     /// always verifies the engine synth renders finite non-silent samples.
     pub fn play_test_note(&mut self) -> Result<f32, String> {
+        if self.state.panel == EditorPanel::SfxVoices {
+            return self.play_sfx_audition();
+        }
         let preview = self.render_offline_preview(4_096)?;
         let peak = preview.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
         if !peak.is_finite() || peak <= 0.001 || preview.iter().any(|s| !s.is_finite()) {
@@ -1591,11 +1728,7 @@ impl EditorApp {
             audio
                 .set_muted(self.state.muted)
                 .map_err(|error| error.to_string())?;
-            let patch = if self.state.panel == EditorPanel::SfxVoices {
-                self.state.current_sfx_patch()
-            } else {
-                self.state.current_patch()
-            };
+            let patch = self.state.current_patch();
             let id = audio
                 .start_fm_patch(patch, self.state.frequency_hz, self.state.velocity)
                 .map_err(|error| error.to_string())?;
@@ -1638,6 +1771,106 @@ impl EditorApp {
             }
             EditorCommand::Exit => Ok(true),
         }
+    }
+
+    pub fn render_sfx_audition(
+        &mut self,
+        total_frames: usize,
+    ) -> Result<SfxAuditionRender, String> {
+        self.state.sync_sfx_catalog();
+        let render = self
+            .state
+            .sfx
+            .render_offline_samples(total_frames, self.state.sfx.variation_counter)?;
+        self.state.sfx.variation_counter = self.state.sfx.variation_counter.wrapping_add(1);
+        Ok(render)
+    }
+
+    pub fn render_preview_with_sfx_layer(
+        &self,
+        frames: usize,
+    ) -> Result<SfxLayeredPreview, String> {
+        sfx_lab::render_layered_preview(&self.state.project, &self.state.sfx, frames)
+    }
+
+    pub fn play_sfx_audition(&mut self) -> Result<f32, String> {
+        self.state.sync_sfx_catalog();
+        let render = self.state.sfx.render_offline_samples(
+            sfx_lab::SFX_PREVIEW_FRAMES,
+            self.state.sfx.variation_counter,
+        )?;
+        self.state.sfx.variation_counter = self.state.sfx.variation_counter.wrapping_add(1);
+        if !render.peak.is_finite()
+            || render.peak <= 0.001
+            || render.samples.iter().any(|s| !s.is_finite())
+        {
+            return Err("SFX preview produced silent or non-finite samples".to_owned());
+        }
+        let patch = self.state.sfx.effective_patch()?;
+        let duration_seconds = self.state.sfx.duration_seconds();
+        if let Some(audio) = &mut self.audio {
+            let _ = audio.set_music_volume(self.state.music_volume);
+            let _ = audio.set_sfx_volume(self.state.sfx_volume);
+            let _ = audio.set_muted(self.state.muted);
+            for (old_id, _) in self.active_sfx_notes.drain(..) {
+                let _ = audio.stop_fm(old_id);
+            }
+            let id = audio
+                .start_fm_patch(patch, render.frequency_hz, render.velocity)
+                .map_err(|error| error.to_string())?;
+            self.active_sfx_notes.push((id, duration_seconds));
+            self.last_note = Some(id);
+        }
+        self.last_peak = render.peak;
+        self.state.status = if self.native_audio_active {
+            format!(
+                "Played SFX {} on SFX bus via AudioOutput (peak {:.3})",
+                self.state.sfx.resource.id, render.peak
+            )
+        } else {
+            format!(
+                "Played SFX {} on SFX bus (peak {:.3})",
+                self.state.sfx.resource.id, render.peak
+            )
+        };
+        Ok(render.peak)
+    }
+
+    pub fn try_play_sfx_audition(&mut self, now_seconds: f64) -> Result<bool, String> {
+        self.state.sync_sfx_catalog();
+        if !self.state.sfx.try_audition_sfx(now_seconds)? {
+            return Ok(false);
+        }
+        self.play_sfx_audition()?;
+        Ok(true)
+    }
+
+    pub fn update_sfx_note_timers(&mut self, dt_seconds: f32) {
+        let dt = if dt_seconds.is_finite() {
+            dt_seconds.max(0.0)
+        } else {
+            0.0
+        };
+        if let Some(audio) = &mut self.audio {
+            self.active_sfx_notes.retain_mut(|(id, remaining)| {
+                *remaining -= dt;
+                if *remaining <= 0.0 {
+                    let _ = audio.stop_fm(*id);
+                    false
+                } else {
+                    true
+                }
+            });
+        } else {
+            self.active_sfx_notes.retain_mut(|(_, remaining)| {
+                *remaining -= dt;
+                *remaining > 0.0
+            });
+        }
+    }
+
+    pub fn advance_app_time(&mut self, dt_seconds: f32) {
+        self.update_sfx_note_timers(dt_seconds);
     }
 
     fn audition_inspector_patch(&mut self) {
@@ -1812,6 +2045,26 @@ impl EditorApp {
                 right - left - 0.2,
                 Color::rgba(0.72, 0.8, 0.88, 1.0),
                 "Q/E scope  F operator  Arrows/WASD rows  Space audition  L load  O save  B track  J/N JSON  Y check  V live",
+            );
+            return;
+        }
+
+        if self.state.panel == EditorPanel::SfxVoices {
+            sfx_lab::draw_sfx_panel(
+                font,
+                scene,
+                &self.state,
+                self.last_peak,
+                (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
+            );
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
+                0.2,
+                right - left - 0.2,
+                Color::rgba(0.72, 0.8, 0.88, 1.0),
+                "J save JSON  N load JSON  Y roundtrip  B inspector->SFX  Space audition  T polyphony  M mute  Esc exit",
             );
             return;
         }
