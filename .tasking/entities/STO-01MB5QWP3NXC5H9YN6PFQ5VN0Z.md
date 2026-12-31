@@ -6,8 +6,8 @@ title: 08. Самостоятельный редактор музыки и зв�
 priority: 30
 parent: EPI-01MB5QW48XAP0ZFJP0740T5S04
 created_at: 2026-12-31T09:46:24.7577342Z
-updated_at: 2026-12-31T09:46:24.7577342Z
-completed_at: null
+updated_at: 2026-12-31T21:11:42.951589Z
+completed_at: 2026-12-31T21:11:42.951589Z
 reopened_at: null
 deleted_at: null
 ---

@@ -7,9 +7,40 @@ priority: 30
 parent: TSK-01MB5QZJMHEVSX8XRZ6ZV0CJ45
 depends_on:
     - SUB-01MB6T53QCS8BAJB0D48MR8FYY
+result: |-
+    Выполнено, коммит 8c9f130 (`feat(audio-editor): end-to-end game rebuild resource verification and docs`).
+
+    Что сделано:
+    - Новый публичный модуль `src/resource_e2e.rs`: `run_resource_e2e_verification(options: &ResourceE2eOptions) -> Result<ResourceE2eReport, String>`, `ResourceE2eOptions` (`default_for_workspace_root`/`Default` — `workspace_root`, `out_dir`, `cache_target_dir`, `music_id`, `sfx_id`, `skip_baseline_build`), `ResourceE2eReport` (все пути к WAV/SVG/PNG, хеши, флаги проверок, метрики diff/RMS/correlation/пиков/доминантных частот, stdout игры, `report_path`), чистые хелперы `compare_wav_samples` (`WavComparison`), `hash_f32_samples`, `spectral_centroid_hz`, `package_name_from_manifest`, `replace_workspace_members`, `copy_dir_excluding_target`, `render_direct_sfx` (покрыты 4 быстрыми default unit-тестами).
+    - CLI `EditorRunMode::ResourceE2eSmoke { out_dir, target_music_id, target_sfx_id }`: `--resource-e2e-smoke [<out_dir>] [--music-id <id>] [--sfx-id <id>]` (путь по умолчанию `<root>/target/audio-diagnostics/editor/resource-e2e/`), headless без окна и аудиоустройства; при успехе печатает `Editor resource E2E smoke passed: ...` и exit 0, при ошибке exit 1 с причиной, ошибки парсинга exit 2. Интеграционный тест `tests/resource_e2e.rs` с ровно одним `#[test]` под `#[ignore = "runs nested cargo build of isolated game copy"]` — в default `cargo test` вложенная сборка не запускается, явный прогон выполнен и зелёный.
+    - Документация: обновлён корневой `AGENTS.md` (раздел редактора: `--project`, браузер на `Overview`, `O`/`Ctrl+S`/`Ctrl+R`, строки браузера и геймпад, `--resource-smoke`, `--resource-e2e-smoke`, явный запуск `#[ignore]` теста и правило отдельного `--target-dir` против deadlock cargo) и создан `crates/syringa-audio-editor/README.md` с командами запуска, флагами, горячими клавишами и структурой выходных файлов. В файлах редактора нет запрещённой подстроки имени игры (крейт/пакет игры находится динамически по `content/music`+`content/sfx`+`Cargo.toml` и имени пакета из манифеста). Все `.rs` только LF.
+
+    Как доказан сквозной сценарий «редактирование → сохранение → cargo build игры → игра играет именно встроенный ресурс и не читает с диска в рантайме»:
+    1. Создаётся изолированная копия workspace в `<out_dir>/ws` (`syringa-p`, игровой крейт без `target`, корневые `Cargo.lock` и `Cargo.toml` с обновлённым `members` и временным `crates/embed_probe` — зависит только от игрового крейта path, `syringa-p` и `serde_json` workspace; у probe свой `build.rs` с `/STACK:8388608` на MSVC). Все вложенные сборки используют ОТДЕЛЬНЫЙ `--target-dir <root>/target/editor-resource-e2e-cache` (свой lock — deadlock с внешним cargo исключён) и прошли с `--offline` (`offline_cargo_build_used: true`).
+    2. Базовая сборка с исходными JSON (`cargo build` игры и probe) -> probe из пустого каталога записывает baseline WAV и спектрограммы.
+    3. Редактор (`EditorApp::new(false)` + `ResourceWorkspace`) открывает `level1.json` (`music.biome1`) и `pickup.json` (`sfx.pickup`) в копии `content`, редактирует через реальные модели редактора (частоты 40 нот первой дорожки первого паттерна ×1.25 через `move_note`; SFX `frequency` через `apply_sfx_param` с 680 -> 1005 Hz и `volume` -0.05) и сохраняет через `app.save_active_resource()` (атомарно). Проверено: `id` неизменны, `.tmp-` остатков нет, JSON проходят строгий `from_json` движка.
+    4. Инкрементальная пересборка `cargo build` после сохранения. Затем папка `content` копии ПЕРЕМЕЩЕНА `fs::rename` в `<out_dir>/moved_away_content` (проверено `!content_path.exists()`), а `cwd` процессов — пустой `empty_cwd`. В этих условиях запущены:
+       - настоящий пересобранный бинарник игры `--embedded-audio-smoke` -> exit 0, stdout: `Embedded audio smoke passed: 8 music cues and 19 SFX played from in-memory binary resources` (игра проигрывает все встроенные ресурсы из памяти `include_str!`, `game_binary_embedded_smoke_passed = true`, `ran_with_content_dir_removed_and_empty_cwd = true`);
+       - probe, играющий через игровой `MusicDirector` и `SfxDirector` и напрямую встроенный `SfxResource` — он пишет только свои выходные файлы и не читает файлы ресурсов с диска. Все четыре сборки прошли `--offline` (логи в `<out_dir>/build_logs/`).
+    5. Совпадение с сохранённым файлом и отличие от baseline:
+       - Музыка (`music.biome1` через игровой `MusicDirector`): рендер `Sequencer` из сохранённого `MusicResource` (`to_song_form`, 8 голосов, тот же квантование Pcm16) совпал с записанным из пересобранной игры WAV с **max abs diff = 0.0 и корреляцией 1.0** (`music_matches_saved_resource = true`). От исходного baseline отличается сильно: `max_abs_diff = 0.29841`, `rms_diff = 0.089055`, корреляция 0.562, FNV-1a хеши `16056959537241834280 -> 8577449847005628919`.
+       - SFX: прямой рендер встроенного `SfxResource` из пересобранного бинарника совпал с рендером сохранённого `SfxResource::from_json` файла с **max abs diff = 0.0 и корреляцией 1.0** (`sfx_matches_saved_resource = true`). Игровой `SfxDirector` путь (`embedded_sfx.wav`) изменился относительно baseline: `max_abs_diff = 0.10965`, `rms_diff = 0.01616`, корреляция ~0.0, хеши `16443443029619608176 -> 6201559809311479695`; доминантная частота FFT сдвинулась **667.97 Hz -> 990.23 Hz** (сохранённая частота 680 -> 1005 Hz).
+       - Стабильность `id` и неизменность реального репозитория: `stable_ids_preserved = true`, `source_workspace_content_untouched = true` (побайтово сравнены все файлы реальных `content/music` и `content/sfx` до и после — не изменились). Все 4 SVG спектрограмм валидны XML и различаются (`spectrograms_valid = true`), `png_exported = true` и `png_files_valid = true`. Родитель визуально просмотрел PNG спектрограммы SFX до и после через Read — основная яркая полоса сдвинулась с ~680 Гц (выше 500) ровно на отметку 1k Hz и обертоны с ~2k на ~3k, что наглядно подтверждает результат.
+
+    Пути к результатам (вне git, в `target/`):
+    - CLI прогон: `target/audio-diagnostics/editor/resource-e2e/baseline/{embedded_music.wav,embedded_sfx.wav,direct_sfx.wav,embedded_music_spectrogram.svg/.png,embedded_sfx_spectrogram.svg/.png}` и те же файлы в `target/audio-diagnostics/editor/resource-e2e/edited/`; сводный отчёт `target/audio-diagnostics/editor/resource-e2e/resource_e2e_report.json`, логи в `build_logs/`.
+    - Прогон интеграционного теста: аналогичный набор в `target/audio-diagnostics/editor/resource-e2e-test/baseline/` и `.../edited/`, отчёт `target/audio-diagnostics/editor/resource-e2e-test/resource_e2e_report.json` (все булевы проверки `true`).
+
+    Проверки (независимый финальный прогон родителя включительно):
+    - `cargo fmt --all -- --check` — exit 0.
+    - `cargo clippy --workspace --all-targets -- -D warnings` — exit 0.
+    - Default `cargo test -p syringa-audio-editor` — exit 0 (70 unit passed + 2 integration passed + 1 ignored; вложенная сборка в default тестах не запускается).
+    - `cargo test --workspace` (независимый прогон родителя) — exit 0 (70 unit + 2 integration редактора passed, 1 ignored; 245 unit + 1 integration игры; 170 unit + интеграционные и 4 doc-теста движка — все 0 failed; ни одного access violation и ни одного изменения реальных JSON-файлов контента по `git status`).
+    - `cargo run -p syringa-audio-editor -- --resource-e2e-smoke` — exit 0 (`Editor resource E2E smoke passed: ... music_max_diff_vs_saved=0, sfx_max_diff_vs_saved=0, cargo build game + --embedded-audio-smoke OK without content dir, png_exported=true`).
+    - `cargo test -p syringa-audio-editor --test resource_e2e -- --ignored --nocapture` — exit 0 (1 passed; 0 failed, использует общий прогретый кэш `target/editor-resource-e2e-cache`).
 created_at: 2026-12-31T19:45:12.4281777Z
-updated_at: 2026-12-31T19:45:12.4281777Z
-completed_at: null
+updated_at: 2026-12-31T21:11:42.951589Z
+completed_at: 2026-12-31T21:11:42.951589Z
 reopened_at: null
 deleted_at: null
 ---
