@@ -5,8 +5,11 @@ kind: task
 title: Стабилизировать полифонию, микширование и огибающие звуковых эффектов
 priority: 40
 parent: STO-01MB5QWMRMNFDG6RMD0EC8R30Z
+depends_on:
+    - TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
+    - TSK-01MB5QY19X2RJPQJRSE1DKHE25
 created_at: 2026-12-31T09:47:09.2929773Z
-updated_at: 2026-12-31T09:47:09.2929773Z
+updated_at: 2026-12-31T09:48:25.8692579Z
 completed_at: null
 reopened_at: null
 deleted_at: null
