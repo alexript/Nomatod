@@ -20,7 +20,7 @@ use super::{
     FmPreset, FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
 };
 
-const SCRATCH_SAMPLES: usize = 8192;
+pub(crate) const SCRATCH_SAMPLES: usize = 8192;
 
 #[derive(Debug, Clone)]
 pub(crate) enum AudioCommand {
@@ -128,6 +128,76 @@ impl Error for AudioError {
 struct CallbackMetrics {
     budget_overruns: AtomicU64,
     max_block_ns: AtomicU64,
+    os_callbacks: AtomicU64,
+    callback_samples_total: AtomicU64,
+    callback_min_samples: AtomicU64,
+    callback_max_samples: AtomicU64,
+    callback_last_samples: AtomicU64,
+    pcm_underrun_samples: AtomicU64,
+    pcm_underrun_chunks: AtomicU64,
+}
+
+/// Read-only measurements of real OS callback block sizes and PCM underrun zeros.
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct CallbackBlockStats {
+    pub os_callbacks: u64,
+    pub total_interleaved_samples: u64,
+    pub min_samples: usize,
+    pub max_samples: usize,
+    pub last_samples: usize,
+    pub mean_samples: f64,
+    pub min_frames: usize,
+    pub max_frames: usize,
+    pub last_frames: usize,
+    pub mean_frames: f64,
+    pub min_block_ms: f64,
+    pub max_block_ms: f64,
+    pub mean_block_ms: f64,
+    pub pcm_underrun_samples: u64,
+    pub pcm_underrun_frames: u64,
+    pub pcm_underrun_chunks: u64,
+}
+
+/// Read-only summary of the default output device's supported and default buffer settings.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DefaultOutputConfigProbe {
+    pub device_name: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub sample_format: String,
+    pub supported_buffer_size_debug: String,
+    pub default_stream_buffer_size_debug: String,
+    pub supported_min_frames: Option<u32>,
+    pub supported_max_frames: Option<u32>,
+}
+
+/// Queries the default output configuration without opening or starting a stream.
+pub fn probe_default_output_config() -> Result<DefaultOutputConfigProbe, AudioError> {
+    let host = cpal::default_host();
+    let device = host
+        .default_output_device()
+        .ok_or(AudioError::NoOutputDevice)?;
+    let device_name = device
+        .name()
+        .unwrap_or_else(|_| "unknown output".to_owned());
+    let supported = device
+        .default_output_config()
+        .map_err(AudioError::DefaultConfig)?;
+    let config: cpal::StreamConfig = supported.clone().into();
+    let (supported_min_frames, supported_max_frames) = match supported.buffer_size() {
+        cpal::SupportedBufferSize::Range { min, max } => (Some(*min), Some(*max)),
+        cpal::SupportedBufferSize::Unknown => (None, None),
+    };
+    Ok(DefaultOutputConfigProbe {
+        device_name,
+        sample_rate: config.sample_rate.0,
+        channels: config.channels,
+        sample_format: format!("{:?}", supported.sample_format()),
+        supported_buffer_size_debug: format!("{:?}", supported.buffer_size()),
+        default_stream_buffer_size_debug: format!("{:?}", config.buffer_size),
+        supported_min_frames,
+        supported_max_frames,
+    })
 }
 
 /// Running native audio stream and its game-thread command producer.
@@ -181,6 +251,13 @@ impl AudioOutput {
         let callback_metrics = Arc::new(CallbackMetrics {
             budget_overruns: AtomicU64::new(0),
             max_block_ns: AtomicU64::new(0),
+            os_callbacks: AtomicU64::new(0),
+            callback_samples_total: AtomicU64::new(0),
+            callback_min_samples: AtomicU64::new(u64::MAX),
+            callback_max_samples: AtomicU64::new(0),
+            callback_last_samples: AtomicU64::new(0),
+            pcm_underrun_samples: AtomicU64::new(0),
+            pcm_underrun_chunks: AtomicU64::new(0),
         });
         let stream = match sample_format {
             cpal::SampleFormat::F32 => build_stream(
@@ -503,6 +580,69 @@ impl AudioOutput {
         self.callback_metrics.max_block_ns.load(Ordering::Relaxed)
     }
 
+    /// Read-only OS callback block size and PCM underrun statistics accumulated since open.
+    pub fn callback_block_stats(&self) -> CallbackBlockStats {
+        let channels = usize::from(self.info.channels.max(1));
+        let rate = f64::from(self.info.sample_rate.max(1));
+        let count = self.callback_metrics.os_callbacks.load(Ordering::Relaxed);
+        let total = self
+            .callback_metrics
+            .callback_samples_total
+            .load(Ordering::Relaxed);
+        let min_raw = self
+            .callback_metrics
+            .callback_min_samples
+            .load(Ordering::Relaxed);
+        let min_samples = if count == 0 {
+            0
+        } else {
+            min_raw.min(total) as usize
+        };
+        let max_samples = self
+            .callback_metrics
+            .callback_max_samples
+            .load(Ordering::Relaxed) as usize;
+        let last_samples = self
+            .callback_metrics
+            .callback_last_samples
+            .load(Ordering::Relaxed) as usize;
+        let mean_samples = if count == 0 {
+            0.0
+        } else {
+            total as f64 / count as f64
+        };
+        let underrun_samples = self
+            .callback_metrics
+            .pcm_underrun_samples
+            .load(Ordering::Relaxed);
+        CallbackBlockStats {
+            os_callbacks: count,
+            total_interleaved_samples: total,
+            min_samples,
+            max_samples,
+            last_samples,
+            mean_samples,
+            min_frames: min_samples / channels,
+            max_frames: max_samples / channels,
+            last_frames: last_samples / channels,
+            mean_frames: mean_samples / channels as f64,
+            min_block_ms: (min_samples / channels) as f64 * 1_000.0 / rate,
+            max_block_ms: (max_samples / channels) as f64 * 1_000.0 / rate,
+            mean_block_ms: mean_samples / channels as f64 * 1_000.0 / rate,
+            pcm_underrun_samples: underrun_samples,
+            pcm_underrun_frames: underrun_samples / channels as u64,
+            pcm_underrun_chunks: self
+                .callback_metrics
+                .pcm_underrun_chunks
+                .load(Ordering::Relaxed),
+        }
+    }
+
+    /// Capacity of the `AudioCommand` ring (distinct from the PCM ring capacity).
+    pub fn command_queue_capacity(&self) -> usize {
+        self.producer.capacity().get()
+    }
+
     /// Captures live PCM from a tap source over `duration` (drained on the caller thread).
     pub fn record_tap_for(&mut self, source: TapSource, duration: Duration) -> RecordedAudio {
         <Self as LiveTapRecorder>::record_tap_for(self, source, duration)
@@ -591,6 +731,22 @@ where
         .build_output_stream(
             config,
             move |output: &mut [T], _| {
+                let os_samples = output.len() as u64;
+                callback_metrics
+                    .os_callbacks
+                    .fetch_add(1, Ordering::Relaxed);
+                callback_metrics
+                    .callback_samples_total
+                    .fetch_add(os_samples, Ordering::Relaxed);
+                callback_metrics
+                    .callback_min_samples
+                    .fetch_min(os_samples, Ordering::Relaxed);
+                callback_metrics
+                    .callback_max_samples
+                    .fetch_max(os_samples, Ordering::Relaxed);
+                callback_metrics
+                    .callback_last_samples
+                    .store(os_samples, Ordering::Relaxed);
                 drain_commands(
                     &mut mixer,
                     &mut synth,
@@ -608,7 +764,16 @@ where
                         channels,
                         sample_rate,
                     );
+                    let pcm_available = pcm_consumer.occupied_len();
                     drain_pcm(&mut pcm_consumer, &mut music[..length]);
+                    if pcm_available < length {
+                        callback_metrics
+                            .pcm_underrun_samples
+                            .fetch_add((length - pcm_available) as u64, Ordering::Relaxed);
+                        callback_metrics
+                            .pcm_underrun_chunks
+                            .fetch_add(1, Ordering::Relaxed);
+                    }
                     synth.mix_into(&mut music[..length]);
                     sfx_synth.mix_into(&mut sfx[..length]);
                     effects.process_bus(AudioBus::Music, &mut music[..length], channels);

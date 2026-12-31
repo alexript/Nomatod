@@ -28,6 +28,7 @@ pub mod resources;
 mod score;
 mod sequencer;
 pub mod spectrogram;
+pub mod stutter_sim;
 mod synth;
 pub mod telemetry;
 pub mod viz;

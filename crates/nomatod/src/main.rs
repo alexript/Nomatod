@@ -5,6 +5,8 @@ mod audio_effects_smoke;
 mod audio_performance_smoke;
 mod audio_sfx_smoke;
 mod audio_smoke;
+mod audio_stutter_diagnostic;
+mod audio_stutter_smoke;
 mod biome1_enemies_smoke;
 mod biome2_enemies_smoke;
 mod biome3_enemies_smoke;
@@ -83,6 +85,7 @@ fn main() -> ExitCode {
         [flag] if flag == "--input-smoke" => input_smoke::run(),
         [flag] if flag == "--vector-smoke" => vector_smoke::run(),
         [flag] if flag == "--audio-smoke" => audio_smoke::run(),
+        [flag] if flag == "--audio-stutter-smoke" => audio_stutter_smoke::run(),
         [flag] if flag == "--audio-performance-smoke" => audio_performance_smoke::run(),
         [flag] if flag == "--audio-effects-smoke" => audio_effects_smoke::run(),
         [flag] if flag == "--audio-sfx-smoke" => audio_sfx_smoke::run(),

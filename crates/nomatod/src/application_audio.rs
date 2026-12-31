@@ -308,7 +308,13 @@ impl ApplicationAudio {
     }
 }
 
-fn mix_stereo(music: &[f32], sfx: &[f32], music_volume: f32, sfx_volume: f32, output: &mut [f32]) {
+pub fn mix_stereo(
+    music: &[f32],
+    sfx: &[f32],
+    music_volume: f32,
+    sfx_volume: f32,
+    output: &mut [f32],
+) {
     for (index, frame) in output.chunks_exact_mut(2).enumerate() {
         let sample = music[index] * music_volume + sfx[index] * sfx_volume;
         frame[0] = sample;
@@ -316,7 +322,7 @@ fn mix_stereo(music: &[f32], sfx: &[f32], music_volume: f32, sfx_volume: f32, ou
     }
 }
 
-fn event_sound(event: &VerticalSliceEvent) -> Option<GameSound> {
+pub fn event_sound(event: &VerticalSliceEvent) -> Option<GameSound> {
     match event {
         VerticalSliceEvent::ShotFired => Some(GameSound::Hit),
         VerticalSliceEvent::SpecialUsed(role) => Some(match role {
