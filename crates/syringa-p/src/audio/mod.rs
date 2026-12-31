@@ -22,6 +22,7 @@ mod fm;
 mod mixer;
 mod output;
 pub mod recording;
+pub mod report;
 pub mod resources;
 mod score;
 mod sequencer;

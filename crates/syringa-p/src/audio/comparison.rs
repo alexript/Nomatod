@@ -208,6 +208,7 @@ pub fn analyze_overlay_issues(
             (Some(OverlayIssueKind::VolumeDrop), a_rms / e_rms.max(1e-6))
         } else if e_rms >= tolerances.tail_expected_max_rms
             && clip_count == 0
+            && a_rms > e_rms * 1.05
             && (qualifying_foreign >= tolerances.min_foreign_bands
                 || a_rms > e_rms * tolerances.extra_level_ratio)
         {

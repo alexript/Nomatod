@@ -217,8 +217,7 @@ pub fn draw_audio_frame(
     let frame = normalized_ui_rect(frame_rect);
     let width = (frame.max.x - frame.min.x).max(0.1);
     let height = (frame.max.y - frame.min.y).max(0.1);
-    let unit = height / 4.0;
-    let font_size = (height * 0.085).clamp(0.08, unit * 0.45);
+    let font_size = (height * 0.085).max(0.04);
     let label_style = TextStyle {
         font_size: font_size * 0.86,
         line_height: font_size,
@@ -229,10 +228,10 @@ pub fn draw_audio_frame(
     draw_viz_rect(scene, frame, VIZ_PANEL_BG);
     draw_viz_rect_stroke(scene, frame, VIZ_BORDER, (height * 0.008).max(0.005));
 
-    let left_pad = (width * 0.13).clamp(height * 0.3, width * 0.2);
+    let left_pad = width * 0.13;
     let right_pad = (width * 0.035).max(height * 0.06);
-    let top_pad = (height * 0.26).max(font_size * 2.2);
-    let bottom_pad = (height * 0.2).max(font_size * 1.8);
+    let top_pad = (height * 0.26).max(font_size * 2.2).min(height * 0.34);
+    let bottom_pad = (height * 0.2).max(font_size * 1.8).min(height * 0.3);
     let plot_rect = UiRect::new(
         VectorPoint::new(
             frame.min.x + left_pad,
@@ -1129,6 +1128,8 @@ pub fn draw_spectrum_panel(
         },
     );
 
+    let db_floor = options.min_db.min(options.max_db);
+    let db_ceil = options.min_db.max(options.max_db);
     let mut points = Vec::with_capacity(spectrum.magnitudes_db.len());
     for (bin, &db) in spectrum.magnitudes_db.iter().enumerate() {
         let freq = bin as f32 * spectrum.bin_hz;
@@ -1140,7 +1141,7 @@ pub fn draw_spectrum_panel(
         } else {
             mapping_config.position_for_freq(freq)
         };
-        points.push((x, db.clamp(options.min_db, options.max_db)));
+        points.push((x, db.clamp(db_floor, db_ceil)));
     }
     let points_drawn = area.draw_polyline(
         scene,
