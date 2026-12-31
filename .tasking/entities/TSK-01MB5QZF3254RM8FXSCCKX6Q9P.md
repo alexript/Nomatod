@@ -5,8 +5,10 @@ kind: task
 title: Переаранжировать музыку меню и уровней на 4–8 энергичных инструментальных голосов
 priority: 30
 parent: STO-01MB5QWNRFTHZ5HZ0GYVEN8GKV
+depends_on:
+    - TSK-01MB5QZBSZFQNGYHYNDAGBXCJJ
 created_at: 2026-12-31T09:47:55.8745929Z
-updated_at: 2026-12-31T09:47:55.8745929Z
+updated_at: 2026-12-31T09:48:32.1928919Z
 completed_at: null
 reopened_at: null
 deleted_at: null
