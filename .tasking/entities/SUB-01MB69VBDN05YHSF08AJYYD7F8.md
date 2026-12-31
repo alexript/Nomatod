@@ -7,9 +7,30 @@ priority: 40
 parent: TSK-01MB5R940VBJ8D8MX61MBPKZ24
 depends_on:
     - SUB-01MB69VBDN05YHSF08AHT2Z7ME
-result: Выполнена подзадача 2/4 задачи `TSK-01MB5R940VBJ8D8MX61MBPKZ24`. Коммит — заполню сразу отдельным обновлением с точным хешем (коммит создаётся параллельно).
+result: |-
+    Выполнена подзадача 2/4 задачи `TSK-01MB5R940VBJ8D8MX61MBPKZ24`. Коммит `62bf1cc`.
+
+    Добавлен публичный модуль `syringa_p::audio::comparison` (`crates/syringa-p/src/audio/comparison.rs`, `pub mod comparison;` в `audio/mod.rs` без глобального `pub use`, чтобы избежать коллизий имён; типы доступны через `syringa_p::audio::comparison::*`). Также добавлен тестовый помощник XML-проверки `#[cfg(test)] pub(crate) fn assert_valid_svg_xml` в `graphics/vector.rs` (с учётом кавычек внутри атрибутов, самозакрытия и парности тегов). Всё на векторной `Scene`, без внешних утилит, без зависимости от типов игры.
+
+    Что реализовано:
+    - Типы `OverlayIssueKind` (serde `snake_case`: `LayeredTrack`, `VolumeDrop`, `Click`, `ReverbTail`, `Clipping`, `SpectralMismatch`) с `label()` и `color()`, `OverlayIssue { kind, start_seconds, end_seconds, detail }` (serde) с методом `overlaps_range`, функции `issues_of_kind` и `has_issue_overlapping`.
+    - `analyze_overlay_issues(actual, expected, sample_rate, tolerances: &OverlayIssueTolerances) -> Vec<OverlayIssue>`: разбивает общую временную шкалу на окна `window_seconds` (по умолч. 0.05 с, FFT 2048). Приоритет классификации в окне: `Clipping` (число сэмплов `|s| >= clip_level` выше порога окна — проверяется раньше щелчков, чтобы срезанные пики не уходили в Click) -> `Click` (скачки соседних сэмплов выше `click_jump_threshold`) -> `ReverbTail` (ожидаемое окно тихое ниже `tail_expected_max_rms`, а факт остаётся громче `tail_active_min_rms`) -> `VolumeDrop` (RMS факта ниже `drop_ratio` от ожидаемого) -> `LayeredTrack` (при игре ожидаемого сигнала и без клиппинга — либо новые спектральные полосы с приростом пика полосы выше `foreign_band_excess_db` и не менее `min_foreign_bands` полос, либо сильный рост RMS выше `extra_level_ratio`) -> `SpectralMismatch`. Смежные окна одного `kind` объединяются в один связный интервал `OverlayIssue` с описанием метрики.
+    - 5 векторных панелей в `Scene` с осями, единицами, частотными/временными тиками и легендами (`draw_comparison_frame` с адаптирующей ширину `draw_fitted_text` для всех длинных подписей):
+      1) `draw_waveform_overlay_panel` — кривые expected (зелёная) и actual (cyan) на синхронной временной оси с подсветкой окон;
+      2) `draw_envelope_overlay_panel` — кривые `exp RMS` / `act RMS` / `act peak` и подсветка;
+      3) `draw_spectrum_overlay_panel` — две кривые FFT (expected/actual) на линейной или логарифмической оси частоты (`SpectrumOverlayOptions`) + компактные цветные бейджи присутствующих причин (без временных полос на частотной оси, чтобы не вводить в заблуждение);
+      4) `draw_spectrogram_with_expected_contour` — heatmap фактической спектрограммы (цвета `spectrogram_color`) + зелёный контур изолиний уровня `contour_level_db` ожидаемой спектрограммы поверх + подсветка окон;
+      5) `draw_spectrogram_difference_map` — карта разности `actual - expected` в dB с diverging палитрой `difference_color` (синий за отрицательное, тёмный нейтральный ноль, жёлто-красный за положительное отклонение) и цветовой шкалой в отведённом правом поле + подсветка окон.
+      - Отдельная публичная `draw_issue_highlights` рисует полупрозрачные цветные вертикальные полосы `OverlayIssue` (цвет соответствует причине), верхние маркерные полоски и подписи `kind.label()` с защитой от перекрытия подписей друг с другом (`next_free_x`) и лимитом `max_labels`. Плюс публичный компактный `draw_spectrogram_heatmap_panel` для встраивания в синхронные панели (пригодится подзадаче 3).
+
+    Проверки и визуальная приёмка (Windows):
+    - Чистый детерминированный FM-сигнал (lead 220 Гц + electric piano 329.63 Гц, 6 с) против себя и против второго одинакового прогона даёт ПУСТОЙ список `OverlayIssue` (ноль ложных срабатываний).
+    - Каждый из 5 врезанных дефектов надёжно классифицируется своим `OverlayIssueKind` в своём окне (±0.12 с допуск): тишина 0.4 с -> `VolumeDrop`, добавление тона 1396.91 Гц на 0.8 с -> `LayeredTrack`, серия из 6 импульсных скачков -> `Click`, продолжающееся затухание тона там, где в ожидаемом сигнале вставлена тишина 0.8 с -> `ReverbTail`, клиппинг `x*6` -> `Clipping`; причины не размазываются по остальной длительности.
+    - Для каждого из 5 случаев построена `Scene` (спектрограмма+контур, waveform overlay, FFT overlay log, карта разницы) — тесселяция без ошибок и без NaN, `scene_to_svg` проходит `assert_valid_svg_xml`, offscreen `OffscreenSceneRenderer` (переиспользуется один на все сцены внутри одного теста под общим `offscreen_test_lock`) рендерит PNG 1400x950, независимо декодируемый `png::Decoder` (>15 различных цветов на сэмплировании). Сохранены SVG и PNG в КОРНЕВОМ `target/audio-diagnostics/comparison/overlay-{dropout,second-track,click,reverb-tail,clipping}.{svg,png}`.
+    - Я просмотрел через `Read` файлы `overlay-dropout.png`, `overlay-second-track.png` и `overlay-reverb-tail.png`: полосы подсветки с подписями `level drop`/`2nd track`/`reverb tail` чётко совпадают с провалом/пиком во waveform, видимым пятном в спектрограмме и явным цветным блоком на карте разницы (синий провал для dropout, тёплое пятно на ~1.4 кГц для второго тона, остаточные столбики для хвоста). После просмотра поправил расположение заголовка, легенды и подписи единиц в `draw_comparison_frame`, чтобы заголовок не задевал легенду и подпись единицы не стояла вплотную к верхнему тику — перепроверено на `overlay-second-track.png`.
+    - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` успешны (exit 0).
 created_at: 2026-12-31T15:00:15.4131622Z
-updated_at: 2026-12-31T15:40:57.8342421Z
+updated_at: 2026-12-31T15:41:15.6460213Z
 completed_at: 2026-12-31T15:40:57.8342421Z
 reopened_at: null
 deleted_at: null
