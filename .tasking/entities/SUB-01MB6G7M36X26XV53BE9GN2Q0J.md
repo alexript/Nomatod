@@ -5,8 +5,10 @@ kind: subtask
 title: Привязка всех 49 пунктов реестра возможностей к UI, полная клавиатура/геймпад и приёмочный сценарий без перезапуска
 priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
+depends_on:
+    - SUB-01MB6G7M36X26XV53BE7NVTWWF
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:51:48.9669834Z
+updated_at: 2026-12-31T16:52:29.036413Z
 completed_at: null
 reopened_at: null
 deleted_at: null
