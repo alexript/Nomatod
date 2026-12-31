@@ -23,7 +23,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[test]
 fn drop_oldest_tap_and_note_event_producers_allocate_nothing_even_when_overwriting() {
-    let (pcm_producer, mut pcm_consumer) = signal_tap_channel(64);
+    let (pcm_producer, pcm_consumer) = signal_tap_channel(64);
     let (note_producer, mut note_consumer) = note_event_ring(32);
     let block = [0.5_f32, -0.25, 0.125, 0.75];
     pcm_producer.push_pcm(&block);

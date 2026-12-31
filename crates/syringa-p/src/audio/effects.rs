@@ -1,4 +1,8 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
+
+use super::telemetry::{EffectsSnapshot, EngineTelemetry, SignalSource};
 
 const MAX_DELAY_SECONDS: f32 = 1.5;
 const MAX_DELAY_FEEDBACK: f32 = 0.85;
@@ -100,6 +104,7 @@ pub struct EffectProfile {
 pub struct AudioEffects {
     music: EffectChannel,
     sfx: EffectChannel,
+    telemetry: Option<Arc<EngineTelemetry>>,
 }
 
 impl AudioEffects {
@@ -112,6 +117,7 @@ impl AudioEffects {
         Self {
             music: EffectChannel::new(sample_rate),
             sfx: EffectChannel::new(sample_rate),
+            telemetry: None,
         }
     }
 
@@ -182,8 +188,24 @@ impl AudioEffects {
         }
     }
 
+    /// Attaches a shared telemetry collector for effect input/send/return/output taps.
+    pub fn set_telemetry(&mut self, telemetry: Option<Arc<EngineTelemetry>>) {
+        self.telemetry = telemetry;
+    }
+
+    pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
+        self.telemetry.as_ref()
+    }
+
     pub fn process_bus(&mut self, bus: AudioBus, output: &mut [f32], channels: usize) {
-        self.channel_mut(bus).process(output, channels);
+        let telemetry = self.telemetry.as_deref().filter(|tel| tel.is_enabled());
+        match bus {
+            AudioBus::Music => self.music.process(output, channels, telemetry),
+            AudioBus::Sfx => self.sfx.process(output, channels, telemetry),
+        }
+        if let Some(tel) = telemetry {
+            tel.effects.publish(&EffectsSnapshot::capture(self));
+        }
     }
 
     pub fn profile(&self, bus: AudioBus) -> EffectProfile {
@@ -212,6 +234,7 @@ struct EffectChannel {
     reverb: Reverb,
     distortion: Distortion,
     profile: EffectProfile,
+    tap_scratch: Vec<f32>,
 }
 
 impl EffectChannel {
@@ -222,10 +245,16 @@ impl EffectChannel {
             reverb: Reverb::new(sample_rate),
             distortion: Distortion::default(),
             profile: EffectProfile::default(),
+            tap_scratch: vec![0.0; 8192],
         }
     }
 
-    fn process(&mut self, output: &mut [f32], channels: usize) {
+    fn process(
+        &mut self,
+        output: &mut [f32],
+        channels: usize,
+        telemetry: Option<&EngineTelemetry>,
+    ) {
         if channels == 0 {
             return;
         }
@@ -236,12 +265,51 @@ impl EffectChannel {
                 self.profile.non_finite_inputs += 1;
             }
         }
+        let tap_n = output.len().min(self.tap_scratch.len());
+        if let Some(tel) = telemetry {
+            tel.taps
+                .producer(SignalSource::EffectsInput)
+                .push_pcm(&output[..tap_n]);
+            self.tap_scratch[..tap_n].copy_from_slice(&output[..tap_n]);
+            tel.taps
+                .producer(SignalSource::DistortionSend)
+                .push_scaled(&output[..tap_n], self.sends.distortion);
+        }
         self.distortion
             .process(output, self.sends.distortion, &mut self.profile);
+        if let Some(tel) = telemetry {
+            let tap = tel.taps.producer(SignalSource::DistortionReturn);
+            for index in 0..tap_n {
+                tap.push_sample(output[index] - self.tap_scratch[index]);
+            }
+            self.tap_scratch[..tap_n].copy_from_slice(&output[..tap_n]);
+            tel.taps
+                .producer(SignalSource::DelaySend)
+                .push_scaled(&output[..tap_n], self.sends.delay);
+        }
         self.delay
             .process(output, channels, self.sends.delay, &mut self.profile);
+        if let Some(tel) = telemetry {
+            let tap = tel.taps.producer(SignalSource::DelayReturn);
+            for index in 0..tap_n {
+                tap.push_sample(output[index] - self.tap_scratch[index]);
+            }
+            self.tap_scratch[..tap_n].copy_from_slice(&output[..tap_n]);
+            tel.taps
+                .producer(SignalSource::ReverbSend)
+                .push_scaled(&output[..tap_n], self.sends.reverb);
+        }
         self.reverb
             .process(output, channels, self.sends.reverb, &mut self.profile);
+        if let Some(tel) = telemetry {
+            let tap = tel.taps.producer(SignalSource::ReverbReturn);
+            for index in 0..tap_n {
+                tap.push_sample(output[index] - self.tap_scratch[index]);
+            }
+            tel.taps
+                .producer(SignalSource::EffectOutput)
+                .push_pcm(&output[..tap_n]);
+        }
         for sample in output {
             if *sample > 1.0 {
                 *sample = 1.0;

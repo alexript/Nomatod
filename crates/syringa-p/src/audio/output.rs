@@ -14,6 +14,7 @@ use super::recording::{
     DEFAULT_TAP_CAPACITY_SAMPLES, LiveTapRecorder, RecordedAudio, TapConsumers, TapProducers,
     TapSource, WavFormat, tap_rings,
 };
+use super::telemetry::{EngineTelemetry, OutputMetricsSnapshot, SignalSource};
 use super::{
     AudioBus, AudioEffects, DelayParameters, DistortionParameters, EffectKind, FmNoteId, FmPatch,
     FmPreset, FmSynth, ReverbParameters, StereoMixer, VoiceId, VoiceSpec,
@@ -138,6 +139,7 @@ pub struct AudioOutput {
     errors: Arc<AtomicU64>,
     tap_consumers: Box<TapConsumers>,
     callback_metrics: Arc<CallbackMetrics>,
+    telemetry: Option<Arc<EngineTelemetry>>,
     next_voice_id: u16,
     next_fm_id: u16,
     paused: bool,
@@ -146,6 +148,15 @@ pub struct AudioOutput {
 impl AudioOutput {
     /// Opens the default output device and starts its real-time mixing stream.
     pub fn new(max_voices: usize, queue_capacity: usize) -> Result<Self, AudioError> {
+        Self::new_with_telemetry(max_voices, queue_capacity, None)
+    }
+
+    /// Opens native output with an optional shared telemetry collector attached to the callback.
+    pub fn new_with_telemetry(
+        max_voices: usize,
+        queue_capacity: usize,
+        telemetry: Option<Arc<EngineTelemetry>>,
+    ) -> Result<Self, AudioError> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -182,6 +193,7 @@ impl AudioOutput {
                 errors.clone(),
                 tap_producers,
                 callback_metrics.clone(),
+                telemetry.clone(),
                 |sample| sample,
             )?,
             cpal::SampleFormat::I16 => build_stream(
@@ -194,6 +206,7 @@ impl AudioOutput {
                 errors.clone(),
                 tap_producers,
                 callback_metrics.clone(),
+                telemetry.clone(),
                 to_i16,
             )?,
             cpal::SampleFormat::U16 => build_stream(
@@ -206,6 +219,7 @@ impl AudioOutput {
                 errors.clone(),
                 tap_producers,
                 callback_metrics.clone(),
+                telemetry.clone(),
                 to_u16,
             )?,
             _ => return Err(AudioError::UnsupportedSampleFormat),
@@ -223,6 +237,7 @@ impl AudioOutput {
             errors,
             tap_consumers: Box::new(tap_consumers),
             callback_metrics,
+            telemetry,
             next_voice_id: 0,
             next_fm_id: 0,
             paused: false,
@@ -418,6 +433,32 @@ impl AudioOutput {
         self.tap_consumers.is_enabled()
     }
 
+    pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
+        self.telemetry.as_ref()
+    }
+
+    /// Enables or disables the attached engine telemetry collector.
+    pub fn set_telemetry_enabled(&self, enabled: bool) {
+        if let Some(tel) = &self.telemetry {
+            tel.set_enabled(enabled);
+        }
+    }
+
+    /// Live output metrics snapshot regardless of whether telemetry is attached.
+    pub fn metrics_snapshot(&self) -> OutputMetricsSnapshot {
+        let overruns = self
+            .callback_metrics
+            .budget_overruns
+            .load(Ordering::Relaxed);
+        OutputMetricsSnapshot {
+            underrun_count: overruns,
+            stream_errors: self.stream_errors(),
+            render_block_ns: self.max_callback_block_ns(),
+            budget_ns: 0,
+            budget_overruns: overruns,
+        }
+    }
+
     /// Drains captured tap samples from the lock-free ring into caller-owned storage.
     pub fn drain_tap(&mut self, source: TapSource, out: &mut Vec<f32>) -> usize {
         self.tap_consumers.drain_into(source, out)
@@ -513,6 +554,7 @@ fn build_stream<T, F>(
     errors: Arc<AtomicU64>,
     tap_producers: TapProducers,
     callback_metrics: Arc<CallbackMetrics>,
+    telemetry: Option<Arc<EngineTelemetry>>,
     convert: F,
 ) -> Result<cpal::Stream, AudioError>
 where
@@ -576,6 +618,25 @@ where
                         callback_metrics
                             .budget_overruns
                             .fetch_add(1, Ordering::Relaxed);
+                    }
+                    if let Some(tel) = telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+                        tel.taps
+                            .producer(SignalSource::Master)
+                            .push_pcm(&scratch[..length]);
+                        tel.taps
+                            .producer(SignalSource::MusicBus)
+                            .push_pcm(&music[..length]);
+                        tel.taps
+                            .producer(SignalSource::SfxBus)
+                            .push_pcm(&sfx[..length]);
+                        let overruns = callback_metrics.budget_overruns.load(Ordering::Relaxed);
+                        tel.metrics.publish(&OutputMetricsSnapshot {
+                            underrun_count: overruns,
+                            stream_errors: errors.load(Ordering::Relaxed),
+                            render_block_ns: elapsed_ns,
+                            budget_ns,
+                            budget_overruns: overruns,
+                        });
                     }
                 }
             },

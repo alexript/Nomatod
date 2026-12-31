@@ -37,10 +37,11 @@ pub enum SignalSource {
     DistortionSend,
     DistortionReturn,
     EffectOutput,
+    SequencerOutput,
 }
 
 impl SignalSource {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Master,
         Self::MusicBus,
         Self::SfxBus,
@@ -55,6 +56,7 @@ impl SignalSource {
         Self::DistortionSend,
         Self::DistortionReturn,
         Self::EffectOutput,
+        Self::SequencerOutput,
     ];
 
     pub const fn index(self) -> usize {
@@ -73,14 +75,17 @@ impl SignalSource {
             Self::DistortionSend => 11,
             Self::DistortionReturn => 12,
             Self::EffectOutput => 13,
+            Self::SequencerOutput => 14,
         }
     }
 }
 
+#[derive(Debug)]
 struct PcmTapInner {
     slots: Box<[AtomicU64]>,
     mask: usize,
     write_seq: AtomicU64,
+    next_seq: AtomicU64,
     enabled: AtomicBool,
     lost_samples: AtomicU64,
     overflow_events: AtomicU64,
@@ -100,6 +105,7 @@ impl PcmTapInner {
 }
 
 /// Single-producer handle (intentionally not `Clone`). Pushes never allocate or block.
+#[derive(Debug)]
 pub struct SignalTapProducer {
     inner: Arc<PcmTapInner>,
 }
@@ -134,6 +140,16 @@ impl SignalTapProducer {
         }
     }
 
+    /// Pushes a scaled PCM block (useful for pre-gain effect send levels) without allocation.
+    pub fn push_scaled(&self, samples: &[f32], gain: f32) {
+        if !self.inner.enabled.load(Ordering::Relaxed) {
+            return;
+        }
+        for &sample in samples {
+            self.store_unconditional(sample * gain);
+        }
+    }
+
     /// Pushes left and right channel buffers interleaved without heap allocation.
     pub fn push_stereo_block(&self, left: &[f32], right: &[f32]) {
         if !self.inner.enabled.load(Ordering::Relaxed) {
@@ -162,9 +178,9 @@ impl SignalTapProducer {
 }
 
 /// Consumer handle reading from a `SignalTapProducer` channel. Tracks loss counters.
+#[derive(Debug)]
 pub struct SignalTapConsumer {
     inner: Arc<PcmTapInner>,
-    next_seq: u64,
 }
 
 impl SignalTapConsumer {
@@ -172,10 +188,10 @@ impl SignalTapConsumer {
     ///
     /// Samples overwritten before they could be read are counted in `lost_samples`
     /// (and each episode of cursor overflow increments `overflow_events`).
-    pub fn drain(&mut self, out: &mut Vec<f32>) -> usize {
+    pub fn drain(&self, out: &mut Vec<f32>) -> usize {
         let latest = self.inner.write_seq.load(Ordering::Acquire);
+        let mut cursor = self.inner.next_seq.load(Ordering::Relaxed);
         let capacity = (self.inner.mask + 1) as u64;
-        let mut cursor = self.next_seq;
         if latest < cursor {
             cursor = latest;
         }
@@ -199,7 +215,7 @@ impl SignalTapConsumer {
             }
             cursor += 1;
         }
-        self.next_seq = cursor;
+        self.inner.next_seq.store(cursor, Ordering::Relaxed);
         out.len() - start_len
     }
 
@@ -215,7 +231,7 @@ impl SignalTapConsumer {
     pub fn pending_samples(&self) -> usize {
         let latest = self.inner.write_seq.load(Ordering::Acquire);
         latest
-            .saturating_sub(self.next_seq)
+            .saturating_sub(self.inner.next_seq.load(Ordering::Relaxed))
             .min(self.inner.mask as u64 + 1) as usize
     }
 }
@@ -231,6 +247,7 @@ pub fn signal_tap_channel(capacity_samples: usize) -> (SignalTapProducer, Signal
         slots,
         mask: capacity - 1,
         write_seq: AtomicU64::new(0),
+        next_seq: AtomicU64::new(0),
         enabled: AtomicBool::new(true),
         lost_samples: AtomicU64::new(0),
         overflow_events: AtomicU64::new(0),
@@ -238,14 +255,15 @@ pub fn signal_tap_channel(capacity_samples: usize) -> (SignalTapProducer, Signal
     let producer = SignalTapProducer {
         inner: inner.clone(),
     };
-    let consumer = SignalTapConsumer { inner, next_seq: 0 };
+    let consumer = SignalTapConsumer { inner };
     (producer, consumer)
 }
 
 /// Preallocated multi-source tap hub covering every source in `SignalSource::ALL`.
+#[derive(Debug)]
 pub struct SignalTapHub {
     producers: Vec<SignalTapProducer>,
-    consumers: Vec<std::cell::RefCell<SignalTapConsumer>>,
+    consumers: Vec<SignalTapConsumer>,
 }
 
 impl SignalTapHub {
@@ -259,10 +277,7 @@ impl SignalTapHub {
                 inner: producer.inner.clone(),
             })
             .collect();
-        let consumers = channels
-            .into_iter()
-            .map(|(_, consumer)| std::cell::RefCell::new(consumer))
-            .collect();
+        let consumers = channels.into_iter().map(|(_, consumer)| consumer).collect();
         Self {
             producers,
             consumers,
@@ -282,13 +297,9 @@ impl SignalTapHub {
         self.producer(source).push_stereo_block(left, right);
     }
 
-    /// Drains into caller storage. `RefCell` is only borrowed on the caller thread;
-    /// callback producers never touch it.
+    /// Drains into caller storage on the consumer thread (callback never calls this).
     pub fn drain(&self, source: SignalSource, out: &mut Vec<f32>) -> usize {
-        match self.consumers[source.index()].try_borrow_mut() {
-            Ok(mut consumer) => consumer.drain(out),
-            Err(_) => 0,
-        }
+        self.consumers[source.index()].drain(out)
     }
 
     pub fn set_source_enabled(&self, source: SignalSource, enabled: bool) {
@@ -302,10 +313,7 @@ impl SignalTapHub {
     }
 
     pub fn lost_samples(&self, source: SignalSource) -> u64 {
-        self.consumers[source.index()]
-            .try_borrow()
-            .map(|consumer| consumer.lost_samples())
-            .unwrap_or(0)
+        self.consumers[source.index()].lost_samples()
     }
 }
 
@@ -461,6 +469,7 @@ fn unpack_opt_u32(value: u32) -> Option<u32> {
 
 /// Versioned atomic snapshot slot for fixed scalar layouts. Never blocks or allocates.
 /// Atomic store for `VoiceSnapshot`.
+#[derive(Debug)]
 pub struct VoiceSnapshotStore {
     seq: AtomicU64,
     kind: AtomicU32,
@@ -558,6 +567,7 @@ impl VoiceSnapshotStore {
 }
 
 /// Atomic store for `SequencerSnapshot`.
+#[derive(Debug)]
 pub struct SequencerSnapshotStore {
     seq: AtomicU64,
     active_tracks: AtomicU32,
@@ -689,6 +699,7 @@ impl SequencerSnapshotStore {
 }
 
 /// Atomic store for `SfxEngineSnapshot`.
+#[derive(Debug)]
 pub struct SfxSnapshotStore {
     seq: AtomicU64,
     active: AtomicU32,
@@ -814,6 +825,7 @@ pub struct OutputMetricsSnapshot {
 }
 
 /// Atomic store for `OutputMetricsSnapshot`.
+#[derive(Debug)]
 pub struct OutputMetricsStore {
     seq: AtomicU64,
     underrun: AtomicU64,
@@ -885,7 +897,7 @@ mod tests {
 
     #[test]
     fn pcm_tap_drop_oldest_keeps_newest_samples_and_counts_losses() {
-        let (producer, mut consumer) = signal_tap_channel(64); // power of two = 64
+        let (producer, consumer) = signal_tap_channel(64); // power of two = 64
         let first: Vec<f32> = (0..100).map(|i| i as f32 * 0.125).collect();
         producer.push_pcm(&first);
         let mut out = Vec::new();
@@ -1057,6 +1069,7 @@ pub struct SequencerNoteEvent {
     pub velocity: f32,
 }
 
+#[derive(Debug)]
 struct NoteEventInner {
     guards: Box<[AtomicU64]>,
     word_time: Box<[AtomicU64]>,
@@ -1068,6 +1081,7 @@ struct NoteEventInner {
 }
 
 /// Single-producer lock-free note event ring writer (not `Clone`, no Mutex, no allocations).
+#[derive(Debug)]
 pub struct NoteEventProducer {
     inner: Arc<NoteEventInner>,
 }
@@ -1103,6 +1117,7 @@ impl NoteEventProducer {
 }
 
 /// Consumer handle for the lock-free note event ring. Overwritten events are counted.
+#[derive(Debug)]
 pub struct NoteEventConsumer {
     inner: Arc<NoteEventInner>,
     next_seq: u64,
@@ -1313,5 +1328,192 @@ mod note_ring_tests {
         assert_eq!(kept[0].sample_time, 24);
         assert_eq!(kept[15].sample_time, 39);
         assert_eq!(c.lost_events(), 24);
+    }
+}
+
+/// Atomic lock-free store for `EffectsSnapshot` (updated and read on non-callback or per block).
+#[derive(Debug)]
+pub struct EffectsSnapshotStore {
+    seq: AtomicU64,
+    values: [AtomicU32; 15],
+}
+
+impl Default for EffectsSnapshotStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl EffectsSnapshotStore {
+    pub fn new() -> Self {
+        Self {
+            seq: AtomicU64::new(0),
+            values: [const { AtomicU32::new(0) }; 15],
+        }
+    }
+
+    pub fn publish(&self, s: &EffectsSnapshot) {
+        let words = [
+            s.music_sends.delay.to_bits(),
+            s.music_sends.reverb.to_bits(),
+            s.music_sends.distortion.to_bits(),
+            s.sfx_sends.delay.to_bits(),
+            s.sfx_sends.reverb.to_bits(),
+            s.sfx_sends.distortion.to_bits(),
+            s.delay.time_seconds.to_bits(),
+            s.delay.feedback.to_bits(),
+            s.delay.mix.to_bits(),
+            s.reverb.room_size.to_bits(),
+            s.reverb.damping.to_bits(),
+            s.reverb.mix.to_bits(),
+            s.distortion.drive.to_bits(),
+            s.distortion.mix.to_bits(),
+            u32::from(s.music_bypass[0])
+                | (u32::from(s.music_bypass[1]) << 1)
+                | (u32::from(s.music_bypass[2]) << 2)
+                | (u32::from(s.sfx_bypass[0]) << 3)
+                | (u32::from(s.sfx_bypass[1]) << 4)
+                | (u32::from(s.sfx_bypass[2]) << 5),
+        ];
+        self.seq.fetch_add(1, Ordering::Relaxed);
+        for (index, word) in words.iter().enumerate() {
+            self.values[index].store(*word, Ordering::Relaxed);
+        }
+        self.seq.fetch_add(1, Ordering::Release);
+    }
+
+    pub fn read(&self) -> EffectsSnapshot {
+        let read_words = || {
+            let mut words = [0_u32; 15];
+            for (index, slot) in words.iter_mut().enumerate() {
+                *slot = self.values[index].load(Ordering::Relaxed);
+            }
+            words
+        };
+        for _ in 0..8 {
+            let before = self.seq.load(Ordering::Acquire);
+            if before & 1 != 0 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let w = read_words();
+            if before == self.seq.load(Ordering::Acquire) {
+                return unpack_effects_words(w);
+            }
+        }
+        unpack_effects_words(read_words())
+    }
+}
+
+fn unpack_effects_words(w: [u32; 15]) -> EffectsSnapshot {
+    let flags = w[14];
+    EffectsSnapshot {
+        music_sends: EffectSends {
+            delay: f32::from_bits(w[0]),
+            reverb: f32::from_bits(w[1]),
+            distortion: f32::from_bits(w[2]),
+        },
+        sfx_sends: EffectSends {
+            delay: f32::from_bits(w[3]),
+            reverb: f32::from_bits(w[4]),
+            distortion: f32::from_bits(w[5]),
+        },
+        delay: DelayParameters {
+            time_seconds: f32::from_bits(w[6]),
+            feedback: f32::from_bits(w[7]),
+            mix: f32::from_bits(w[8]),
+        },
+        reverb: ReverbParameters {
+            room_size: f32::from_bits(w[9]),
+            damping: f32::from_bits(w[10]),
+            mix: f32::from_bits(w[11]),
+        },
+        distortion: DistortionParameters {
+            drive: f32::from_bits(w[12]),
+            mix: f32::from_bits(w[13]),
+        },
+        music_bypass: [flags & 1 != 0, flags & 2 != 0, flags & 4 != 0],
+        sfx_bypass: [flags & 8 != 0, flags & 16 != 0, flags & 32 != 0],
+    }
+}
+
+/// Central shareable telemetry collector for engine components (one instance per audio engine).
+///
+/// All fields support `&self` lock-free updates from the audio callback and lock-free reads
+/// or drains from editor/game threads. Attach via `Arc<EngineTelemetry>`.
+#[derive(Debug)]
+pub struct EngineTelemetry {
+    pub taps: SignalTapHub,
+    pub music_voices: VoiceSnapshotStore,
+    pub sfx_voices: VoiceSnapshotStore,
+    pub sequencer: SequencerSnapshotStore,
+    pub sfx: SfxSnapshotStore,
+    pub effects: EffectsSnapshotStore,
+    pub metrics: OutputMetricsStore,
+    enabled: AtomicBool,
+}
+
+impl EngineTelemetry {
+    pub fn new(tap_capacity_samples: usize) -> Self {
+        Self {
+            taps: SignalTapHub::new(tap_capacity_samples),
+            music_voices: VoiceSnapshotStore::new(),
+            sfx_voices: VoiceSnapshotStore::new(),
+            sequencer: SequencerSnapshotStore::new(),
+            sfx: SfxSnapshotStore::new(),
+            effects: EffectsSnapshotStore::new(),
+            metrics: OutputMetricsStore::new(),
+            enabled: AtomicBool::new(true),
+        }
+    }
+
+    /// Master enable/disable switch; when disabled, components skip tap pushes and snapshot work.
+    pub fn set_enabled(&self, enabled: bool) {
+        self.enabled.store(enabled, Ordering::Relaxed);
+        self.taps.set_all_enabled(enabled);
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
+    }
+}
+
+impl SequencerSnapshotStore {
+    /// Updates current and pending cue identifiers without touching the rest of the snapshot.
+    pub fn set_cue_ids(&self, current: Option<u32>, pending: Option<u32>) {
+        self.current_cue
+            .store(pack_opt_u32(current), Ordering::Relaxed);
+        self.pending_cue
+            .store(pack_opt_u32(pending), Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod engine_telemetry_tests {
+    use super::*;
+
+    #[test]
+    fn effects_store_and_master_switch_work() {
+        let telemetry = EngineTelemetry::new(128);
+        assert!(telemetry.is_enabled());
+        let mut fx = AudioEffects::new(48_000);
+        fx.set_send(AudioBus::Music, EffectKind::Delay, 0.33);
+        let snap = EffectsSnapshot::capture(&fx);
+        telemetry.effects.publish(&snap);
+        assert_eq!(telemetry.effects.read(), snap);
+        telemetry.set_enabled(false);
+        assert!(!telemetry.is_enabled());
+        telemetry
+            .taps
+            .producer(SignalSource::Master)
+            .push_pcm(&[0.5; 16]);
+        let mut out = Vec::new();
+        assert_eq!(telemetry.taps.drain(SignalSource::Master, &mut out), 0);
+    }
+
+    #[test]
+    fn engine_telemetry_is_send_and_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<EngineTelemetry>();
     }
 }

@@ -2,6 +2,12 @@
 
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
+
+use super::telemetry::{
+    EngineTelemetry, NoteEventKind, NoteEventProducer, SequencerNoteEvent, SequencerSnapshot,
+    SignalSource,
+};
 
 use super::{
     FmNoteId, FmPatch, FmPreset, FmSynth, FormSection, MAX_TRACK_LANES, MusicInstruction, Score,
@@ -92,6 +98,14 @@ pub struct Sequencer {
     notes_started: u64,
     playing: bool,
     last_marker: Option<u16>,
+    telemetry: Option<Arc<EngineTelemetry>>,
+    note_events: Option<Arc<NoteEventProducer>>,
+    last_note_channel: u8,
+    last_note_is_on: bool,
+    last_note_frequency: f32,
+    last_note_serial: u64,
+    current_cue: Option<u32>,
+    pending_cue: Option<u32>,
 }
 
 impl Sequencer {
@@ -148,6 +162,14 @@ impl Sequencer {
             notes_started: 0,
             playing: true,
             last_marker: None,
+            telemetry: None,
+            note_events: None,
+            last_note_channel: 0,
+            last_note_is_on: false,
+            last_note_frequency: 0.0,
+            last_note_serial: 0,
+            current_cue: None,
+            pending_cue: None,
         };
         sequencer.validate_patch_references(&sequencer.forms[0])?;
         Ok(sequencer)
@@ -192,16 +214,79 @@ impl Sequencer {
         Ok(())
     }
 
+    /// Attaches a shared telemetry collector (publishes snapshots and output PCM).
+    pub fn set_telemetry(&mut self, telemetry: Option<Arc<EngineTelemetry>>) {
+        self.telemetry = telemetry;
+    }
+
+    /// Sets current and pending host cue identifiers reported in snapshots.
+    pub fn set_cue_ids(&mut self, current: Option<u32>, pending: Option<u32>) {
+        self.current_cue = current;
+        self.pending_cue = pending;
+    }
+
+    pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
+        self.telemetry.as_ref()
+    }
+
+    /// Attaches a lock-free note-on/note-off event producer owned by this sequencer.
+    pub fn set_note_event_tap(&mut self, producer: NoteEventProducer) {
+        self.note_events = Some(Arc::new(producer));
+    }
+
+    /// Returns a sample-free snapshot of current playback and form state.
+    pub fn snapshot(&self) -> SequencerSnapshot {
+        let track_count = self.forms[self.active_form].patterns[self.current_pattern_index()]
+            .tracks
+            .len()
+            .min(64);
+        let mut track_mask = 0_u64;
+        for track in self.forms[self.active_form].patterns[self.current_pattern_index()]
+            .tracks
+            .iter()
+            .take(track_count)
+        {
+            track_mask |= 1_u64 << track.channel;
+        }
+        SequencerSnapshot {
+            active_tracks: track_count as u32,
+            track_mask,
+            tick: self.tick,
+            sample_position: self.sample_position,
+            total_samples: self.total_samples,
+            loop_count: self.loops,
+            form_loop_count: self.form_loops,
+            section_index: self.section_index as u32,
+            section_pass: self.section_pass,
+            playing: self.playing,
+            pending_switch: self.pending_switch,
+            pending_section: self.pending_section_jump.map(|i| i as i32).unwrap_or(-1),
+            current_cue: self.current_cue,
+            pending_cue: self.pending_cue,
+            last_marker: self.last_marker,
+            last_note_channel: self.last_note_channel,
+            last_note_is_on: self.last_note_is_on,
+            last_note_frequency: self.last_note_frequency,
+            last_note_serial: self.last_note_serial,
+        }
+    }
+
     /// Replaces `output` with mono samples and advances sample-accurate playback.
     pub fn render(&mut self, output: &mut [f32]) {
         output.fill(0.0);
-        for sample in output {
+        for sample in output.iter_mut() {
             if self.playing {
                 self.process_due_instructions();
             }
             self.synth.mix_into(std::slice::from_mut(sample));
             self.sample_position += 1;
             self.total_samples += 1;
+        }
+        if let Some(tel) = self.telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+            tel.taps
+                .producer(SignalSource::SequencerOutput)
+                .push_pcm(output);
+            tel.sequencer.publish(&self.snapshot());
         }
     }
 
@@ -466,6 +551,7 @@ impl Sequencer {
         let id = self.synth.note_on(patch, frequency, velocity);
         self.active_notes[channel_index][lane_index] = Some(id);
         self.notes_started += 1;
+        self.record_note_event(channel, true, frequency, velocity);
     }
 
     fn stop_lane(&mut self, channel: u8, lane: u8) {
@@ -473,7 +559,29 @@ impl Sequencer {
         if lane_index < MAX_TRACK_LANES
             && let Some(id) = self.active_notes[usize::from(channel)][lane_index].take()
         {
+            let frequency = self.synth.note_frequency(id).unwrap_or(0.0);
             self.synth.note_off(id);
+            self.record_note_event(channel, false, frequency, 0.0);
+        }
+    }
+
+    fn record_note_event(&mut self, channel: u8, is_on: bool, frequency: f32, velocity: f32) {
+        self.last_note_channel = channel;
+        self.last_note_is_on = is_on;
+        self.last_note_frequency = frequency;
+        self.last_note_serial += 1;
+        if let Some(producer) = &self.note_events {
+            producer.push_note_event(SequencerNoteEvent {
+                sample_time: self.total_samples,
+                channel,
+                kind: if is_on {
+                    NoteEventKind::NoteOn
+                } else {
+                    NoteEventKind::NoteOff
+                },
+                frequency,
+                velocity,
+            });
         }
     }
 }

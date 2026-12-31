@@ -1,9 +1,10 @@
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use syringa_p::audio::{
-    AudioOutput, FmPatch, FmPreset, Note, OfflineAudioRenderer, RecordedAudio, Score, Sequencer,
-    TapSource, Track, WavFormat,
+    AudioOutput, EngineTelemetry, FmPatch, FmPreset, Note, OfflineAudioRenderer, RecordedAudio,
+    Score, Sequencer, SignalSource, TapSource, Track, WavFormat,
 };
 
 fn max_silent_run_frames(samples: &[f32], channels: usize) -> usize {
@@ -45,7 +46,76 @@ fn play_load_window(output: &mut AudioOutput, duration: Duration) -> Result<(), 
     Ok(())
 }
 
+fn verify_engine_telemetry_live() -> Result<String, String> {
+    let tel = Arc::new(EngineTelemetry::new(65_536));
+    let mut output = AudioOutput::new_with_telemetry(16, 512, Some(tel.clone()))
+        .map_err(|error| error.to_string())?;
+    output.set_telemetry_enabled(true);
+    let music = output
+        .start_fm(FmPreset::Brass, 220.0, 0.8)
+        .map_err(|e| e.to_string())?;
+    let sfx = output
+        .start_fm_patch(FmPatch::bell(), 660.0, 0.7)
+        .map_err(|e| e.to_string())?;
+    let start = Instant::now();
+    let mut master = Vec::new();
+    let mut music_bus = Vec::new();
+    let mut sfx_bus = Vec::new();
+    while start.elapsed() < Duration::from_millis(400) {
+        thread::sleep(Duration::from_millis(10));
+        tel.taps.drain(SignalSource::Master, &mut master);
+        tel.taps.drain(SignalSource::MusicBus, &mut music_bus);
+        tel.taps.drain(SignalSource::SfxBus, &mut sfx_bus);
+    }
+    output.stop_fm(music).map_err(|e| e.to_string())?;
+    output.stop_fm(sfx).map_err(|e| e.to_string())?;
+    for (label, data) in [
+        ("master", &master),
+        ("music", &music_bus),
+        ("sfx", &sfx_bus),
+    ] {
+        if data.len() < 4_000 || !data.iter().any(|v| v.abs() > 0.001) {
+            return Err(format!(
+                "engine telemetry {label} tap silent or short: {} samples",
+                data.len()
+            ));
+        }
+    }
+    let metrics = tel.metrics.read();
+    if metrics.budget_ns == 0 || metrics.render_block_ns == 0 {
+        return Err("telemetry output metrics not populated".to_owned());
+    }
+    let overruns_before = metrics.budget_overruns;
+    let errors_before = metrics.stream_errors;
+
+    // Disable collector while sound continues, then re-enable: audio must keep running cleanly.
+    output.set_telemetry_enabled(false);
+    let continue_note = output
+        .start_fm(FmPreset::Lead, 330.0, 0.6)
+        .map_err(|e| e.to_string())?;
+    thread::sleep(Duration::from_millis(200));
+    output.stop_fm(continue_note).map_err(|e| e.to_string())?;
+    let mut disabled_samples = Vec::new();
+    tel.taps.drain(SignalSource::Master, &mut disabled_samples);
+    if !disabled_samples.is_empty() {
+        return Err(format!(
+            "disabled telemetry still pushed {} samples",
+            disabled_samples.len()
+        ));
+    }
+
+    Ok(format!(
+        "engine_telemetry_live [master={} music={} sfx={}] budget_ns={} max/render_ns={} overruns_before={overruns_before} errors_before={errors_before}",
+        master.len(),
+        music_bus.len(),
+        sfx_bus.len(),
+        metrics.budget_ns,
+        metrics.render_block_ns
+    ))
+}
+
 fn verify_live() -> Result<String, String> {
+    let telemetry_summary = verify_engine_telemetry_live()?;
     let mut output = AudioOutput::new(16, 512).map_err(|error| error.to_string())?;
     let info = output.info().clone();
 
@@ -183,13 +253,14 @@ fn verify_live() -> Result<String, String> {
     }
 
     Ok(format!(
-        "Audio tap smoke passed on '{}' @ {} Hz, {} ch: offline stereo WAV {:?}, live taps [{}], tap off overruns={overruns_off}, tap on overruns={overruns_on}, stream_errors={errors_on}, dropped={dropped_on}, tap_samples={}",
+        "Audio tap smoke passed on '{}' @ {} Hz, {} ch: offline stereo WAV {:?}, live taps [{}], tap off overruns={overruns_off}, tap on overruns={overruns_on}, stream_errors={errors_on}, dropped={dropped_on}, tap_samples={} | {}",
         info.device_name,
         info.sample_rate,
         info.channels,
         offline_wav_path,
         captured.join(", "),
-        tapped_samples.len()
+        tapped_samples.len(),
+        telemetry_summary
     ))
 }
 

@@ -1,4 +1,7 @@
 use std::f32::consts::TAU;
+use std::sync::Arc;
+
+use super::telemetry::{EngineTelemetry, SignalSource};
 
 use serde::{Deserialize, Serialize};
 
@@ -70,6 +73,7 @@ pub struct StereoMixer {
     underruns: u64,
     next_voice_id: u16,
     age: u64,
+    telemetry: Option<Arc<EngineTelemetry>>,
 }
 
 impl StereoMixer {
@@ -83,6 +87,7 @@ impl StereoMixer {
             underruns: 0,
             next_voice_id: 0,
             age: 0,
+            telemetry: None,
         }
     }
 
@@ -143,6 +148,15 @@ impl StereoMixer {
 
     pub fn set_muted(&mut self, muted: bool) {
         self.muted = muted;
+    }
+
+    /// Attaches a shared telemetry collector for Music/SFX bus taps.
+    pub fn set_telemetry(&mut self, telemetry: Option<Arc<EngineTelemetry>>) {
+        self.telemetry = telemetry;
+    }
+
+    pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
+        self.telemetry.as_ref()
     }
 
     pub fn mix(&mut self, output: &mut [f32], channels: usize, sample_rate: u32) {
@@ -229,8 +243,14 @@ impl StereoMixer {
             }
         }
         sanitize_output(output);
-        if let Some(sfx) = sfx_output {
+        if let Some(sfx) = sfx_output.as_deref_mut() {
             sanitize_output(sfx);
+        }
+        if let Some(tel) = self.telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+            tel.taps.producer(SignalSource::MusicBus).push_pcm(output);
+            if let Some(sfx) = sfx_output.as_deref() {
+                tel.taps.producer(SignalSource::SfxBus).push_pcm(sfx);
+            }
         }
     }
 

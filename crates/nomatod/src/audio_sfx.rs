@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use syringa_p::audio::SfxEngineSnapshot;
 use syringa_p::audio::resources::SfxResource;
 use syringa_p::audio::{AudioError, AudioOutput, FmNoteId, FmPatch, FmSynth};
 
@@ -293,6 +294,19 @@ impl SfxDirector {
         self.voices.len()
     }
 
+    /// Engine-agnostic snapshot of SFX director state for syringa-p telemetry.
+    pub fn engine_snapshot(&self) -> SfxEngineSnapshot {
+        SfxEngineSnapshot {
+            active_instances: self.voices.len() as u32,
+            max_instances: self.max_voices as u32,
+            cooldown_active: self.cooldowns.values().filter(|ticks| **ticks > 0).count() as u32,
+            rate_limited_events: self.stats.suppressed,
+            suppressed_events: self.stats.suppressed,
+            dropped_events: self.stats.stolen,
+            volume: 1.0,
+        }
+    }
+
     pub fn stats(&self) -> SfxStats {
         self.stats
     }
@@ -416,6 +430,21 @@ mod tests {
         assert_eq!(director.active_voices(), 3);
         assert!(director.stats().suppressed >= 1);
         assert!(director.stats().stolen >= 1);
+    }
+
+    #[test]
+    fn director_engine_snapshot_publishes_into_engine_store() {
+        use syringa_p::audio::SfxSnapshotStore;
+        let mut director = SfxDirector::new(4, 7);
+        director.trigger(GameSound::Jump).unwrap();
+        director.trigger(GameSound::Footstep).unwrap();
+        let snapshot = director.engine_snapshot();
+        assert_eq!(snapshot.active_instances, 2);
+        assert_eq!(snapshot.max_instances, 4);
+        assert!(snapshot.cooldown_active >= 2);
+        let store = SfxSnapshotStore::new();
+        store.publish(&snapshot);
+        assert_eq!(store.read(), snapshot);
     }
 
     #[test]

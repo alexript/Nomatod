@@ -1,6 +1,10 @@
 //! Bounded-polyphony FM synthesizer and built-in instrument presets.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
+
+use super::telemetry::{EngineTelemetry, SignalSource, VoiceSlotSnapshot, VoiceSnapshot};
 
 use super::{
     Adsr, EffectSends, FmAlgorithm, FmOperator, FmPatch, FmVoice, LfoSettings, PitchEnvelope,
@@ -102,6 +106,9 @@ pub struct FmSynth {
     polyphony_limit: usize,
     next_id: u16,
     age: u64,
+    stealing_count: u64,
+    telemetry: Option<Arc<EngineTelemetry>>,
+    telemetry_kind: VoiceKind,
 }
 
 impl FmSynth {
@@ -122,6 +129,9 @@ impl FmSynth {
             polyphony_limit: count,
             next_id: 0,
             age: 0,
+            stealing_count: 0,
+            telemetry: None,
+            telemetry_kind: VoiceKind::Music,
         }
     }
 
@@ -199,6 +209,7 @@ impl FmSynth {
             .map(|(_, index)| index);
         if let Some(index) = victim {
             if let Some(mut old) = self.slots[index].voice.take() {
+                self.stealing_count += 1;
                 old.fade_out(STEAL_FADE_SECONDS);
                 self.slots[index].fading = Some(old);
             }
@@ -218,6 +229,79 @@ impl FmSynth {
     /// Returns the configured polyphony limit.
     pub fn polyphony_limit(&self) -> usize {
         self.polyphony_limit
+    }
+
+    /// Total number of voice steals performed since construction.
+    pub fn voice_stealing_count(&self) -> u64 {
+        self.stealing_count
+    }
+
+    /// Sample-free snapshot of voice pool state, limit, and stealing count.
+    pub fn voice_snapshot(&self) -> VoiceSnapshot {
+        let active_voices = self.active_voices() as u32;
+        let slot_count = self.slots.len().min(super::MAX_SNAPSHOT_VOICES);
+        let mut snapshot = VoiceSnapshot {
+            kind: self.telemetry_kind,
+            active_voices,
+            polyphony_limit: self.polyphony_limit as u32,
+            voice_stealing_count: self.stealing_count,
+            slot_count: slot_count as u8,
+            ..VoiceSnapshot::default()
+        };
+        for (index, slot) in self.slots.iter().take(slot_count).enumerate() {
+            let voice = slot.voice.as_ref();
+            snapshot.slots[index] = VoiceSlotSnapshot {
+                kind: slot.role,
+                active: voice.is_some_and(|voice| voice.is_active()),
+                releasing: voice.is_some_and(|voice| voice.is_releasing()),
+                age: slot.age.min(u64::from(u32::MAX)) as u32,
+                priority: if slot.role == VoiceKind::Sfx { 1 } else { 0 },
+            };
+        }
+        snapshot
+    }
+
+    /// Attaches a shared telemetry collector; publishes under `kind` voice group.
+    pub fn set_telemetry(&mut self, kind: VoiceKind, telemetry: Option<Arc<EngineTelemetry>>) {
+        self.telemetry_kind = kind;
+        self.telemetry = telemetry;
+    }
+
+    pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
+        self.telemetry.as_ref()
+    }
+
+    fn emit_mono_telemetry(&self, samples: &[f32]) {
+        if let Some(tel) = self.telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+            let source = if self.telemetry_kind == VoiceKind::Sfx {
+                SignalSource::FmSfxGroup
+            } else {
+                SignalSource::FmMusicGroup
+            };
+            tel.taps.producer(source).push_pcm(samples);
+            self.publish_voice_snapshot(tel);
+        }
+    }
+
+    fn emit_stereo_telemetry(&self, left: &[f32], right: &[f32]) {
+        if let Some(tel) = self.telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+            let source = if self.telemetry_kind == VoiceKind::Sfx {
+                SignalSource::FmSfxGroup
+            } else {
+                SignalSource::FmMusicGroup
+            };
+            tel.taps.producer(source).push_stereo_block(left, right);
+            self.publish_voice_snapshot(tel);
+        }
+    }
+
+    fn publish_voice_snapshot(&self, tel: &EngineTelemetry) {
+        let snapshot = self.voice_snapshot();
+        if self.telemetry_kind == VoiceKind::Sfx {
+            tel.sfx_voices.publish(&snapshot);
+        } else {
+            tel.music_voices.publish(&snapshot);
+        }
     }
 
     /// Starts the release phase for a note if its handle is still active.
@@ -256,7 +340,7 @@ impl FmSynth {
     /// Mixes synthesized mono samples into `output`, clamping to `[-1, 1]`.
     pub fn mix_into(&mut self, output: &mut [f32]) {
         let scale = 1.0 / (self.slots.len() as f32).sqrt();
-        for sample in output {
+        for sample in output.iter_mut() {
             for slot in &mut self.slots {
                 for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
                     *sample += voice.next_sample() * scale;
@@ -265,6 +349,7 @@ impl FmSynth {
             *sample = sanitize(*sample);
         }
         self.prune_inactive();
+        self.emit_mono_telemetry(output);
     }
 
     /// Replaces `left` and `right` with stereo samples using equal-power panning.
@@ -288,6 +373,7 @@ impl FmSynth {
             *right_sample = sanitize(*right_sample);
         }
         self.prune_inactive();
+        self.emit_stereo_telemetry(left, right);
     }
 
     /// Adds stereo dry output and per-voice delay/reverb/distortion send buses.
@@ -333,6 +419,7 @@ impl FmSynth {
             distortion[index] = sanitize(distortion[index]);
         }
         self.prune_inactive();
+        self.emit_stereo_telemetry(buffers.left, buffers.right);
     }
 
     /// Returns the number of currently active voice slots.
