@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-pub const EDITOR_CLI_USAGE: &str = "Usage: syringa-audio-editor [--window-smoke | --scenario-smoke | --ui-snapshot <dir> | --resource-smoke <out_dir> [--music-id <id>] [--sfx-id <id>] | --version | --help] [--project <dir>]";
+use crate::acceptance::default_editor_output_dir;
+
+pub const EDITOR_CLI_USAGE: &str = "Usage: syringa-audio-editor [--window-smoke | --scenario-smoke | --ui-snapshot <dir> | --resource-smoke <out_dir> [--music-id <id>] [--sfx-id <id>] | --resource-e2e-smoke [<out_dir>] [--music-id <id>] [--sfx-id <id>] | --version | --help] [--project <dir>]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorRunMode {
@@ -9,6 +11,11 @@ pub enum EditorRunMode {
     ScenarioSmoke,
     UiSnapshot(PathBuf),
     ResourceSmoke {
+        out_dir: PathBuf,
+        target_music_id: Option<String>,
+        target_sfx_id: Option<String>,
+    },
+    ResourceE2eSmoke {
         out_dir: PathBuf,
         target_music_id: Option<String>,
         target_sfx_id: Option<String>,
@@ -49,6 +56,29 @@ pub fn parse_editor_cli(args: &[String]) -> Result<EditorCliOptions, String> {
                 mode = selected;
                 explicit_mode = Some(arg);
                 i += 1;
+            }
+            "--resource-e2e-smoke" => {
+                if let Some(prev) = explicit_mode {
+                    return Err(format!(
+                        "Conflicting mode flags: {prev} and {arg}. {EDITOR_CLI_USAGE}"
+                    ));
+                }
+                let out_dir = match args.get(i + 1).filter(|v| !v.starts_with("--")) {
+                    Some(value) => {
+                        i += 2;
+                        PathBuf::from(value)
+                    }
+                    None => {
+                        i += 1;
+                        default_editor_output_dir("resource-e2e")
+                    }
+                };
+                mode = EditorRunMode::ResourceE2eSmoke {
+                    out_dir,
+                    target_music_id: None,
+                    target_sfx_id: None,
+                };
+                explicit_mode = Some("--resource-e2e-smoke");
             }
             "--ui-snapshot" | "--resource-smoke" | "--project" | "--music-id" | "--sfx-id" => {
                 let value = args
@@ -108,20 +138,22 @@ pub fn parse_editor_cli(args: &[String]) -> Result<EditorCliOptions, String> {
     }
 
     if music_id.is_some() || sfx_id.is_some() {
-        let EditorRunMode::ResourceSmoke {
-            out_dir,
-            target_music_id: _,
-            target_sfx_id: _,
-        } = mode
-        else {
-            return Err(format!(
-                "--music-id and --sfx-id require --resource-smoke <out_dir>. {EDITOR_CLI_USAGE}"
-            ));
-        };
-        mode = EditorRunMode::ResourceSmoke {
-            out_dir,
-            target_music_id: music_id,
-            target_sfx_id: sfx_id,
+        mode = match mode {
+            EditorRunMode::ResourceSmoke { out_dir, .. } => EditorRunMode::ResourceSmoke {
+                out_dir,
+                target_music_id: music_id,
+                target_sfx_id: sfx_id,
+            },
+            EditorRunMode::ResourceE2eSmoke { out_dir, .. } => EditorRunMode::ResourceE2eSmoke {
+                out_dir,
+                target_music_id: music_id,
+                target_sfx_id: sfx_id,
+            },
+            _ => {
+                return Err(format!(
+                    "--music-id and --sfx-id require --resource-smoke <out_dir> or --resource-e2e-smoke. {EDITOR_CLI_USAGE}"
+                ));
+            }
         };
     }
 
@@ -207,6 +239,35 @@ mod tests {
             parse(&["--ui-snapshot", "shots"]).unwrap().mode,
             EditorRunMode::UiSnapshot(PathBuf::from("shots"))
         );
+
+        let e2e_default = parse(&["--resource-e2e-smoke"]).unwrap();
+        assert_eq!(
+            e2e_default.mode,
+            EditorRunMode::ResourceE2eSmoke {
+                out_dir: default_editor_output_dir("resource-e2e"),
+                target_music_id: None,
+                target_sfx_id: None,
+            }
+        );
+        assert_eq!(e2e_default.project_dir, None);
+
+        let e2e_custom = parse(&[
+            "--resource-e2e-smoke",
+            "out e2e with spaces",
+            "--music-id",
+            "music.menu",
+            "--sfx-id",
+            "sfx.jump",
+        ])
+        .unwrap();
+        assert_eq!(
+            e2e_custom.mode,
+            EditorRunMode::ResourceE2eSmoke {
+                out_dir: PathBuf::from("out e2e with spaces"),
+                target_music_id: Some("music.menu".to_owned()),
+                target_sfx_id: Some("sfx.jump".to_owned()),
+            }
+        );
     }
 
     #[test]
@@ -222,6 +283,8 @@ mod tests {
             &["--window-smoke", "--scenario-smoke"][..],
             &["--window-smoke", "--resource-smoke", "o"][..],
             &["--music-id", "music.a"][..],
+            &["--resource-e2e-smoke", "out", "--bogus"][..],
+            &["--resource-e2e-smoke", "out", "--window-smoke"][..],
         ] {
             assert!(parse(args).is_err(), "expected Err for {args:?}");
         }

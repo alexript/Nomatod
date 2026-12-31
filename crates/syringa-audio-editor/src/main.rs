@@ -5,7 +5,8 @@ use std::process::ExitCode;
 use syringa_audio_editor::acceptance::{default_editor_output_dir, run_editor_acceptance_scenario};
 use syringa_audio_editor::{
     EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, OverviewGraphPage,
-    PatchInspectorScope, PatchParam, ResourceWorkspace, parse_editor_cli, run_resource_smoke,
+    PatchInspectorScope, PatchParam, ResourceE2eOptions, ResourceWorkspace, parse_editor_cli,
+    run_resource_e2e_verification, run_resource_smoke,
 };
 use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowSize, WindowState,
@@ -304,6 +305,50 @@ fn main() -> ExitCode {
                 }
                 Err(error) => {
                     eprintln!("Editor resource smoke failed: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        EditorRunMode::ResourceE2eSmoke {
+            out_dir,
+            target_music_id,
+            target_sfx_id,
+        } => {
+            let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."));
+            let cache_target_dir = workspace_root
+                .join("target")
+                .join(syringa_audio_editor::resource_e2e::E2E_DEFAULT_CACHE_SUBDIR);
+            let opts = ResourceE2eOptions {
+                workspace_root,
+                out_dir,
+                cache_target_dir,
+                music_id: target_music_id,
+                sfx_id: target_sfx_id,
+                skip_baseline_build: false,
+            };
+            match run_resource_e2e_verification(&opts) {
+                Ok(report) => {
+                    println!(
+                        "Editor resource E2E smoke passed: music {} hash {}->{}, sfx {} hash {}->{}, music_max_diff_vs_saved={}, sfx_max_diff_vs_saved={}, cargo build game + --embedded-audio-smoke OK without content dir, png_exported={}, WAV and spectrograms in {}",
+                        report.music_id,
+                        report.baseline_music_hash,
+                        report.edited_music_hash,
+                        report.sfx_id,
+                        report.baseline_sfx_hash,
+                        report.edited_sfx_hash,
+                        report.music_max_abs_diff_vs_saved,
+                        report.sfx_max_abs_diff_vs_saved,
+                        report.png_exported,
+                        opts.out_dir.display(),
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("Editor resource E2E smoke failed: {error}");
                     ExitCode::FAILURE
                 }
             }

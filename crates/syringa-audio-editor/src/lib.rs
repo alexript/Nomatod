@@ -28,6 +28,7 @@ pub mod live_engine;
 pub mod mixer_fx;
 pub mod patch_lab;
 pub mod project;
+pub mod resource_e2e;
 pub mod resource_smoke;
 pub mod resource_store;
 pub mod score_view;
@@ -57,6 +58,10 @@ use project::semitone_shift as shift_semitones;
 pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
     semitone_shift,
+};
+pub use resource_e2e::{
+    ResourceE2eOptions, ResourceE2eReport, WavComparison, compare_wav_samples,
+    run_resource_e2e_verification,
 };
 pub use resource_smoke::{
     ResourceSmokeReport, fnv1a_hash_u64, run_resource_smoke, sample_music_resource_for_smoke,
