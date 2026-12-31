@@ -5,8 +5,11 @@ kind: task
 title: Подключить ресурсные файлы игры к редактору и провести сквозную верификацию
 priority: 30
 parent: STO-01MB5QWP3NXC5H9YN6PFQ5VN0Z
+depends_on:
+    - TSK-01MB5QZBSZFQNGYHYNDAGBXCJJ
+    - TSK-01MB5QZH717SFTYA13H9EGX4WJ
 created_at: 2026-12-31T09:47:59.5058157Z
-updated_at: 2026-12-31T09:47:59.5058157Z
+updated_at: 2026-12-31T09:48:35.0335827Z
 completed_at: null
 reopened_at: null
 deleted_at: null
