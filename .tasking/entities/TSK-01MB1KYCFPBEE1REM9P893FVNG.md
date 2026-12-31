@@ -14,9 +14,11 @@ depends_on:
     - TSK-01MB1KY8EASSFEEEH2P0BEEFMT
     - TSK-01MB1KYANK394BC8DGQX1DJC9S
     - TSK-01MB1KYB4P8NC59EZ9RT8V67JK
+related_to:
+    - TSK-01MB5QZF3254RM8FXSCCKX6Q9P
 result: 'Музыка меню и пяти уровней полностью реализована: шесть оригинальных FM Score как инструкции генератора с разными темпами/мелодиями/тембрами, отдельные маркированные сигналы босса и эвакуации. MusicDirector переключает состояния точно на границах циклов, уровни используют music.biome1–5, повторный cue не создаёт лишний switch. Offline/unit проверки и smoke подтверждают валидацию, уникальность, конечные сэмплы, маркеры, циклы и семь переходов без записанных аудиофайлов. Обе подзадачи закрыты. Проверки: fmt, clippy, 302 unit-теста, sequencer/campaign-music/regression smoke. Коммиты 8707cd1 и 8a0a161.'
 created_at: 2026-12-29T19:20:28.4069205Z
-updated_at: 2026-12-30T13:22:17.5001906Z
+updated_at: 2026-12-31T09:49:03.4783611Z
 completed_at: 2026-12-30T13:22:06.6576224Z
 reopened_at: null
 deleted_at: null
