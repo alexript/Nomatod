@@ -5,8 +5,12 @@ kind: task
 title: Проверить производительность и баланс 4–8 музыкальных голосов с эффектами
 priority: 30
 parent: STO-01MB5QWNEATYJS8FV7D3P4CMNZ
+depends_on:
+    - TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
+    - TSK-01MB5QZC6ZBYD2CXS30DZVX4YH
+    - TSK-01MB5QZD6F39E2YQS9WTZEY4PA
 created_at: 2026-12-31T09:47:54.9420483Z
-updated_at: 2026-12-31T09:47:54.9420483Z
+updated_at: 2026-12-31T09:48:31.2404551Z
 completed_at: null
 reopened_at: null
 deleted_at: null
