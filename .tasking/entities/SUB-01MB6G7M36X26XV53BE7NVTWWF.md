@@ -5,8 +5,10 @@ kind: subtask
 title: Встроенные аудиовизуальные представления движка (Live/Recording), живой спектр и экспорт WAV/SVG/PNG
 priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
+depends_on:
+    - SUB-01MB6G7M36X26XV53BE6FC4KWA
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:51:48.9669834Z
+updated_at: 2026-12-31T16:52:25.1135108Z
 completed_at: null
 reopened_at: null
 deleted_at: null
