@@ -7,9 +7,16 @@ priority: 30
 parent: STO-01MB5QWNEATYJS8FV7D3P4CMNZ
 depends_on:
     - TSK-01MB5QXYK89ZSH28VK0K1CJQBB
+result: |-
+    Расширены score.rs и sequencer.rs в syringa-p (коммит 99d3f9f).
+    - Дорожки и патчи: обратно совместимая структура Score/Track, независимые каналы с собственными пресетами (FmPreset, 14 разных патчей) и ритмами. Новые инструкции NoteOnLane/NoteOffLane (до 8 явных полифонических линий на канал) и конструктор Track::from_polyphonic_notes с жадным распределением аккордов/параллельных нот по свободным линиям и понятной ошибкой при превышении бюджета линий. Старые NoteOn/NoteOff сохраняют одноголосную семантику канала. Бюджет 4–8 суммарных голосов контролируется FmSynth (polyphony limit, плавный stealing без вытеснения SFX).
+    - Ритм и темп: целочисленные тики поддерживают триоли/шестнадцатые/синкопы/dotted через Score::ticks_for_beats(n, d); диапазон энергичной музыки 120–180 BPM зафиксирован константами ENERGETIC_TEMPO_MIN/MAX_BPM и методами is_energetic_tempo() (общий валидатор Score остаётся 1..=400, чтобы не ломать меню 92 BPM). Score, Track, Note, MusicInstruction, SongForm, FormSection получили Serialize/Deserialize.
+    - Форма: SongForm с упорядоченными FormSection (name, pattern_index, repeats, variation_pattern_index для A/A' вариативности повторов с pass 2), loop_form (бесшовный цикл полной формы либо остановка после последней секции), валидацией индексов/повторов и Sequencer::from_form. Sequencer хранит [SongForm; 2], поддерживает switch_at_loop/switch_form_at_loop на границе цикла, switch_section_at_boundary(index) и счётчики loop_count/form_loop_count/section_switch_count/notes_started/active_voices без выделений в render (проверено GlobalAlloc-тестом вместе с Sequencer::render).
+    - Точность: sample offset вычисляется напрямую целочисленной формулой от индекса такта без накопления ошибки; sample_position сбрасывается на точной границе loop_ticks. Unit-тесты: 8 дорожек + 2-голосный аккорд одновременно (пик >=9 голосов) и точное число сыгранных нот без пропусков за цикл; >5 минут непрерывной игры (205 циклов при 163.5 BPM) с бит-в-бит одинаковым выводом при разных размерах чанков и точной позицией такта; порядок секций intro → main(×2 с A' на повторе) → chorus → bridge → solo и бесшовный цикл полной формы; точное переключение секции и формы на границе цикла и незацикленная форма.
+    Проверки: cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace (238 тестов nomatod, 122 unit + 2 интеграционных в syringa-p, doctest — все зелёные). Smoke: --sequencer-smoke и --campaign-music-smoke пройдены.
 created_at: 2026-12-31T09:47:53.9351563Z
-updated_at: 2026-12-31T09:48:30.684176Z
-completed_at: null
+updated_at: 2026-12-31T10:23:17.2470432Z
+completed_at: 2026-12-31T10:23:17.2470432Z
 reopened_at: null
 deleted_at: null
 ---
