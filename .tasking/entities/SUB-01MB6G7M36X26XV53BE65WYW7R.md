@@ -5,8 +5,10 @@ kind: subtask
 title: Редактор SFX-инструкций с валидацией, JSON-форматом и послойным прослушиванием
 priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
+depends_on:
+    - SUB-01MB6G7M36X26XV53BE49HW0ZH
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:51:48.9669834Z
+updated_at: 2026-12-31T16:52:13.6795234Z
 completed_at: null
 reopened_at: null
 deleted_at: null
