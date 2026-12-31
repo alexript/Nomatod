@@ -2018,6 +2018,8 @@ dependencies = [
 name = "syringa-audio-editor"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "syringa-p",
 ]
 

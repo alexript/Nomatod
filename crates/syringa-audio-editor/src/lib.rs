@@ -13,6 +13,15 @@ use syringa_p::graphics::vector::{
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
+pub mod project;
+pub mod score_view;
+
+use project::semitone_shift as shift_semitones;
+pub use project::{
+    EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
+    semitone_shift,
+};
+
 /// Group of engine capabilities tracked by the editor coverage checklist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CapabilityGroup {
@@ -359,6 +368,28 @@ pub enum EditorAction {
     Audition,
     ToggleMute,
     Exit,
+    ToggleGridFocus,
+    CursorUp,
+    CursorDown,
+    CursorLeft,
+    CursorRight,
+    ToggleNoteAtCursor,
+    DeleteNoteAtCursor,
+    PitchUp,
+    PitchDown,
+    NextNoteDuration,
+    PrevNoteDuration,
+    VelocityUp,
+    VelocityDown,
+    Undo,
+    Redo,
+}
+
+/// Focus mode inside the Sequencer panel: parameter rows or score grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SequencerFocus {
+    Params,
+    Grid,
 }
 
 /// Side effect requested from UI state to host audio layer.
@@ -392,10 +423,20 @@ pub struct EditorState {
     pub capability_group: usize,
     pub audition_count: u64,
     pub status: String,
+    pub project: EditorProject,
+    pub sequencer_focus: SequencerFocus,
+    pub cursor_track: usize,
+    pub cursor_tick: u32,
+    pub cursor_pitch_hz: f32,
+    pub selected_note: Option<usize>,
+    pub playhead_tick: u32,
 }
 
 impl Default for EditorState {
     fn default() -> Self {
+        let project = EditorProject::default_project();
+        let tempo_bpm = project.tempo_bpm;
+        let track_count = project.active_track_count;
         Self {
             panel: EditorPanel::Overview,
             selected_row: 0,
@@ -405,8 +446,8 @@ impl Default for EditorState {
             velocity: 0.7,
             pan: 0.0,
             lfo_vibrato_cents: 0.0,
-            tempo_bpm: 140.0,
-            track_count: 4,
+            tempo_bpm,
+            track_count,
             delay_send: 0.15,
             reverb_send: 0.25,
             distortion_send: 0.0,
@@ -416,17 +457,26 @@ impl Default for EditorState {
             polyphony: 8,
             capability_group: 0,
             audition_count: 0,
-            status: "Empty project ready; test note loaded".to_owned(),
+            status: "Project loaded; G in Sequencer toggles grid".to_owned(),
+            project,
+            sequencer_focus: SequencerFocus::Params,
+            cursor_track: 0,
+            cursor_tick: 0,
+            cursor_pitch_hz: 261.63,
+            selected_note: Some(0),
+            playhead_tick: 0,
         }
     }
 }
+
+pub const SEQUENCER_PARAM_ROWS: usize = 16;
 
 impl EditorState {
     pub fn row_count(&self) -> usize {
         match self.panel {
             EditorPanel::Overview => 3,
             EditorPanel::Patches => 5,
-            EditorPanel::Sequencer => 3,
+            EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
             EditorPanel::EffectsMixer => 6,
             EditorPanel::SfxVoices => 4,
             EditorPanel::Capabilities => CapabilityGroup::ALL.len(),
@@ -456,8 +506,26 @@ impl EditorState {
         if just_pressed(input, Key::Escape, GamepadButton::East) {
             return self.handle_action(EditorAction::Exit);
         }
+        let ctrl = input.key(Key::ControlLeft).is_down();
+        if ctrl && input.key(Key::Z) == ButtonState::JustPressed {
+            let action = if input.key(Key::ShiftLeft).is_down() {
+                EditorAction::Redo
+            } else {
+                EditorAction::Undo
+            };
+            return self.handle_action(action);
+        }
+        if ctrl && input.key(Key::Y) == ButtonState::JustPressed {
+            return self.handle_action(EditorAction::Redo);
+        }
+        if input.key(Key::G) == ButtonState::JustPressed && self.panel == EditorPanel::Sequencer {
+            return self.handle_action(EditorAction::ToggleGridFocus);
+        }
+
+        let grid_active = self.is_grid_focus();
         if input.key(Key::Tab) == ButtonState::JustPressed
-            || input.any_gamepad_button(GamepadButton::DPadRight) == ButtonState::JustPressed
+            || (!grid_active
+                && input.any_gamepad_button(GamepadButton::DPadRight) == ButtonState::JustPressed)
             || input.any_gamepad_button(GamepadButton::RightShoulder) == ButtonState::JustPressed
         {
             let forward = !input.key(Key::ShiftLeft).is_down();
@@ -466,9 +534,6 @@ impl EditorState {
             } else {
                 EditorAction::PrevPanel
             });
-        }
-        if input.any_gamepad_button(GamepadButton::DPadLeft) == ButtonState::JustPressed {
-            return self.handle_action(EditorAction::PrevPanel);
         }
         for digit in 0..6 {
             let key = match digit {
@@ -482,6 +547,68 @@ impl EditorState {
             if input.key(key) == ButtonState::JustPressed {
                 return self.handle_action(EditorAction::SelectPanel(digit));
             }
+        }
+
+        if grid_active {
+            let left = input.key(Key::ArrowLeft) == ButtonState::JustPressed
+                || input.key(Key::A) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::DPadLeft) == ButtonState::JustPressed;
+            if left {
+                return self.handle_action(EditorAction::CursorLeft);
+            }
+            let right = input.key(Key::ArrowRight) == ButtonState::JustPressed
+                || input.key(Key::D) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::DPadRight) == ButtonState::JustPressed;
+            if right {
+                return self.handle_action(EditorAction::CursorRight);
+            }
+            let up = input.key(Key::ArrowUp) == ButtonState::JustPressed
+                || input.key(Key::W) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::DPadUp) == ButtonState::JustPressed;
+            if up {
+                return self.handle_action(EditorAction::CursorUp);
+            }
+            let down = input.key(Key::ArrowDown) == ButtonState::JustPressed
+                || input.key(Key::S) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::DPadDown) == ButtonState::JustPressed;
+            if down {
+                return self.handle_action(EditorAction::CursorDown);
+            }
+            if just_pressed(input, Key::R, GamepadButton::West) {
+                return self.handle_action(EditorAction::ToggleNoteAtCursor);
+            }
+            if input.key(Key::Backspace) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::DeleteNoteAtCursor);
+            }
+            if input.key(Key::Q) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::PitchUp);
+            }
+            if input.key(Key::E) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::PitchDown);
+            }
+            if input.key(Key::F) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::RightTrigger) == ButtonState::JustPressed
+                || input.any_gamepad_button(GamepadButton::North) == ButtonState::JustPressed
+            {
+                return self.handle_action(EditorAction::NextNoteDuration);
+            }
+            if input.any_gamepad_button(GamepadButton::LeftTrigger) == ButtonState::JustPressed {
+                return self.handle_action(EditorAction::PrevNoteDuration);
+            }
+            if input.key(Key::U) == ButtonState::JustPressed {
+                let action = if input.key(Key::ShiftLeft).is_down() {
+                    EditorAction::VelocityDown
+                } else {
+                    EditorAction::VelocityUp
+                };
+                return self.handle_action(action);
+            }
+        }
+
+        if !grid_active
+            && input.any_gamepad_button(GamepadButton::DPadLeft) == ButtonState::JustPressed
+        {
+            return self.handle_action(EditorAction::PrevPanel);
         }
         if input.key(Key::ArrowDown) == ButtonState::JustPressed
             || input.key(Key::S) == ButtonState::JustPressed
@@ -522,6 +649,39 @@ impl EditorState {
         EditorCommand::None
     }
 
+    pub fn is_grid_focus(&self) -> bool {
+        self.panel == EditorPanel::Sequencer && self.sequencer_focus == SequencerFocus::Grid
+    }
+
+    pub fn is_energetic_tempo(&self) -> bool {
+        self.project.is_energetic_tempo()
+    }
+
+    pub fn toggle_note_at_cursor(&mut self) -> bool {
+        let duration = self.project.step_ticks.max(1);
+        let changed = self.project.toggle_note_at(
+            self.cursor_track,
+            self.cursor_tick,
+            self.cursor_pitch_hz,
+            duration,
+            self.velocity,
+        );
+        self.sync_after_project_change();
+        changed
+    }
+
+    pub fn delete_note_at_cursor(&mut self) -> bool {
+        let changed = match self
+            .project
+            .find_note_at(self.cursor_track, self.cursor_tick)
+        {
+            Some(index) => self.project.remove_note(self.cursor_track, index),
+            None => false,
+        };
+        self.sync_after_project_change();
+        changed
+    }
+
     pub fn handle_action(&mut self, action: EditorAction) -> EditorCommand {
         let row_count = self.row_count().max(1);
         match action {
@@ -529,17 +689,20 @@ impl EditorState {
                 let next = (self.panel_index() + 1) % EditorPanel::ALL.len();
                 self.panel = EditorPanel::ALL[next];
                 self.selected_row = 0;
+                self.sequencer_focus = SequencerFocus::Params;
             }
             EditorAction::PrevPanel => {
                 let next =
                     (self.panel_index() + EditorPanel::ALL.len() - 1) % EditorPanel::ALL.len();
                 self.panel = EditorPanel::ALL[next];
                 self.selected_row = 0;
+                self.sequencer_focus = SequencerFocus::Params;
             }
             EditorAction::SelectPanel(index) => {
                 if let Some(panel) = EditorPanel::ALL.get(index) {
                     self.panel = *panel;
                     self.selected_row = 0;
+                    self.sequencer_focus = SequencerFocus::Params;
                 }
             }
             EditorAction::NextRow => self.selected_row = (self.selected_row + 1) % row_count,
@@ -554,8 +717,121 @@ impl EditorState {
             }
             EditorAction::ToggleMute => self.muted = !self.muted,
             EditorAction::Exit => return EditorCommand::Exit,
+            EditorAction::ToggleGridFocus => {
+                self.sequencer_focus = match self.sequencer_focus {
+                    SequencerFocus::Params => SequencerFocus::Grid,
+                    SequencerFocus::Grid => SequencerFocus::Params,
+                };
+            }
+            EditorAction::CursorUp => self.move_cursor_steps(-1, 0),
+            EditorAction::CursorDown => self.move_cursor_steps(1, 0),
+            EditorAction::CursorLeft => self.move_cursor_steps(0, -1),
+            EditorAction::CursorRight => self.move_cursor_steps(0, 1),
+            EditorAction::ToggleNoteAtCursor => {
+                self.toggle_note_at_cursor();
+            }
+            EditorAction::DeleteNoteAtCursor => {
+                self.delete_note_at_cursor();
+            }
+            EditorAction::PitchUp => self.adjust_cursor_pitch(1),
+            EditorAction::PitchDown => self.adjust_cursor_pitch(-1),
+            EditorAction::NextNoteDuration | EditorAction::PrevNoteDuration => {
+                if let Some(index) = self
+                    .project
+                    .find_note_at(self.cursor_track, self.cursor_tick)
+                {
+                    let direction = if action == EditorAction::NextNoteDuration {
+                        1
+                    } else {
+                        -1
+                    };
+                    self.project
+                        .step_note_duration(self.cursor_track, index, direction);
+                }
+                self.sync_after_project_change();
+            }
+            EditorAction::VelocityUp | EditorAction::VelocityDown => {
+                let delta = if action == EditorAction::VelocityUp {
+                    0.1
+                } else {
+                    -0.1
+                };
+                if let Some(index) = self
+                    .project
+                    .find_note_at(self.cursor_track, self.cursor_tick)
+                {
+                    self.project.nudge_velocity(self.cursor_track, index, delta);
+                } else {
+                    self.velocity = (self.velocity + delta).clamp(0.05, 1.0);
+                }
+                self.sync_after_project_change();
+            }
+            EditorAction::Undo => {
+                if self.project.undo() {
+                    self.status = "Undo applied".to_owned();
+                } else {
+                    self.status = "Nothing to undo".to_owned();
+                }
+                self.sync_after_project_change();
+            }
+            EditorAction::Redo => {
+                if self.project.redo() {
+                    self.status = "Redo applied".to_owned();
+                } else {
+                    self.status = "Nothing to redo".to_owned();
+                }
+                self.sync_after_project_change();
+            }
         }
+        self.tempo_bpm = self.project.tempo_bpm;
+        self.track_count = self.project.active_track_count;
         EditorCommand::None
+    }
+
+    pub fn move_cursor_steps(&mut self, dtrack: i32, dsteps: i32) {
+        let track_len = self.project.tracks.len().max(1) as i64;
+        self.cursor_track =
+            (self.cursor_track as i64 + i64::from(dtrack)).rem_euclid(track_len) as usize;
+        let loop_ticks = self.project.current_pattern_ref().loop_ticks.max(1);
+        let step = self.project.step_ticks.clamp(1, loop_ticks);
+        let total_steps = (loop_ticks / step).max(1) as i64;
+        let current_step = (self.cursor_tick / step).min(total_steps as u32 - 1) as i64;
+        let next_step = (current_step + i64::from(dsteps)).rem_euclid(total_steps) as u32;
+        self.cursor_tick = next_step * step;
+        self.sync_after_project_change();
+    }
+
+    fn adjust_cursor_pitch(&mut self, semitones: i32) {
+        if let Some(index) = self
+            .project
+            .find_note_at(self.cursor_track, self.cursor_tick)
+        {
+            self.project
+                .nudge_selected_note(self.cursor_track, index, 0, semitones);
+            if let Some(note) = self.project.track_notes(self.cursor_track).get(index) {
+                self.cursor_pitch_hz = note.frequency;
+            }
+        } else {
+            self.cursor_pitch_hz = shift_semitones(self.cursor_pitch_hz, semitones);
+        }
+        self.sync_after_project_change();
+    }
+
+    fn sync_after_project_change(&mut self) {
+        self.tempo_bpm = self.project.tempo_bpm;
+        self.track_count = self.project.active_track_count;
+        self.cursor_track = self
+            .cursor_track
+            .min(self.project.tracks.len().saturating_sub(1));
+        let loop_ticks = self.project.current_pattern_ref().loop_ticks.max(1);
+        let step = self.project.step_ticks.clamp(1, loop_ticks);
+        let max_cursor = ((loop_ticks - 1) / step) * step;
+        if self.cursor_tick > max_cursor {
+            self.cursor_tick = (self.cursor_tick.min(max_cursor) / step) * step;
+        }
+        self.selected_note = self
+            .project
+            .find_note_at(self.cursor_track, self.cursor_tick);
     }
 
     fn panel_index(&self) -> usize {
@@ -565,7 +841,7 @@ impl EditorState {
             .unwrap_or(0)
     }
 
-    fn adjust(&mut self, direction: f32) {
+    pub fn adjust(&mut self, direction: f32) {
         match (self.panel, self.selected_row) {
             (EditorPanel::Patches, 0) => {
                 self.patch_index = wrap_index(self.patch_index, direction, FmPreset::ALL.len());
@@ -583,14 +859,11 @@ impl EditorState {
                 self.lfo_vibrato_cents =
                     (self.lfo_vibrato_cents + direction * 10.0).clamp(0.0, 200.0);
             }
-            (EditorPanel::Sequencer, 0) => {
-                self.tempo_bpm = (self.tempo_bpm + direction * 5.0).clamp(120.0, 180.0);
+            (EditorPanel::Sequencer, row) => {
+                self.adjust_sequencer_row(row, direction);
+                self.sync_after_project_change();
             }
-            (EditorPanel::Sequencer, 1) => {
-                self.track_count =
-                    ((self.track_count as isize + direction as isize) as usize).clamp(4, 8);
-            }
-            (EditorPanel::Sequencer, _) | (EditorPanel::Overview, 2) => {}
+            (EditorPanel::Overview, 2) => {}
             (EditorPanel::EffectsMixer, 0) => {
                 self.delay_send = (self.delay_send + direction * 0.05).clamp(0.0, 1.0);
             }
@@ -630,7 +903,94 @@ impl EditorState {
         }
     }
 
-    fn row_label_value(&self, row: usize) -> (String, String, bool) {
+    fn adjust_sequencer_row(&mut self, row: usize, direction: f32) {
+        use syringa_p::audio::FmPreset as Preset;
+        let dir_i = if direction >= 0.0 { 1 } else { -1 };
+        let current_section = self.project.current_section;
+        match row {
+            0 => {
+                let next = (self.project.tempo_bpm + direction * 5.0).clamp(60.0, 240.0);
+                self.project.set_tempo_bpm(next);
+            }
+            1 => {
+                let next = (self.project.active_track_count as isize + dir_i as isize).clamp(4, 8)
+                    as usize;
+                self.project.set_active_track_count(next);
+            }
+            2 => {
+                self.project.step_pattern(dir_i);
+            }
+            3 => {
+                let tpb = self.project.ticks_per_beat.max(1) as f32;
+                let next = (self.project.current_pattern_ref().loop_ticks as f32 + direction * tpb)
+                    .clamp(tpb, tpb * 64.0) as u32;
+                self.project.set_current_loop_ticks(next);
+            }
+            4 => {
+                self.project.step_section(dir_i);
+            }
+            5 => {
+                self.project.cycle_section_pattern(current_section, dir_i);
+            }
+            6 => {
+                let repeats = self.project.sections[current_section].repeats;
+                let next = (repeats as i32 + dir_i).clamp(1, 16) as u32;
+                self.project.set_section_repeats(current_section, next);
+            }
+            7 => {
+                self.project.cycle_section_variation(current_section, dir_i);
+            }
+            8 => {
+                self.project.toggle_loop_form();
+            }
+            9 => {
+                self.project.cycle_transition_boundary(dir_i);
+            }
+            10 => {
+                let next = self.project.transitions.crossfade_seconds + direction * 0.25;
+                self.project.set_transition_crossfade(next);
+            }
+            11 => {
+                self.project.toggle_preserve_timing();
+            }
+            12 => {
+                let tpb = self.project.ticks_per_beat.max(1);
+                let mut steps = vec![tpb / 4, tpb / 8, tpb / 3, tpb / 2];
+                steps.retain(|s| *s >= 1);
+                steps.sort_unstable();
+                steps.dedup();
+                if !steps.is_empty() {
+                    let current = steps
+                        .iter()
+                        .position(|s| *s == self.project.step_ticks)
+                        .unwrap_or(0) as i64;
+                    let next = (current + i64::from(dir_i)).rem_euclid(steps.len() as i64) as usize;
+                    self.project.set_step_ticks(steps[next]);
+                }
+            }
+            13 => {
+                let track = self.cursor_track.min(self.project.tracks.len() - 1);
+                let current_preset = self.project.tracks[track].preset_index;
+                let pos = current_preset.unwrap_or(0) as i64;
+                let len = Preset::ALL.len() as i64;
+                let next = if current_preset.is_some() {
+                    (pos + i64::from(dir_i)).rem_euclid(len) as usize
+                } else {
+                    0
+                };
+                self.project.set_track_preset(track, Preset::ALL[next]);
+            }
+            14 => {
+                self.project.toggle_track_muted(self.cursor_track);
+            }
+            15 => {
+                self.project.toggle_track_solo(self.cursor_track);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn row_label_value(&self, row: usize) -> (String, String, bool) {
         let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
         let sfx_preset = FmPreset::ALL[self.sfx_patch_index % FmPreset::ALL.len()];
         match (self.panel, row) {
@@ -662,8 +1022,120 @@ impl EditorState {
                 format!("{}", self.track_count),
                 false,
             ),
-            (EditorPanel::Sequencer, 2) => {
-                ("Audition".into(), "Space plays current patch".into(), true)
+            (EditorPanel::Sequencer, 2) => (
+                "Pattern".into(),
+                format!(
+                    "{}:{}",
+                    self.project.current_pattern,
+                    self.project.current_pattern_ref().id
+                ),
+                false,
+            ),
+            (EditorPanel::Sequencer, 3) => (
+                "Pattern loop".into(),
+                format!("{}", self.project.current_pattern_ref().loop_ticks),
+                false,
+            ),
+            (EditorPanel::Sequencer, 4) => (
+                "Section".into(),
+                format!(
+                    "{}:{}",
+                    self.project.current_section,
+                    self.project.current_section_ref().name
+                ),
+                false,
+            ),
+            (EditorPanel::Sequencer, 5) => {
+                let section = self.project.current_section_ref();
+                (
+                    "Section pattern".into(),
+                    format!("{}", section.pattern_index),
+                    false,
+                )
+            }
+            (EditorPanel::Sequencer, 6) => {
+                let section = self.project.current_section_ref();
+                (
+                    "Section repeats".into(),
+                    format!("{}", section.repeats),
+                    false,
+                )
+            }
+            (EditorPanel::Sequencer, 7) => {
+                let section = self.project.current_section_ref();
+                let value = match section.variation_pattern_index {
+                    Some(index) => format!("{index}"),
+                    None => "off".to_owned(),
+                };
+                ("Section variation".into(), value, false)
+            }
+            (EditorPanel::Sequencer, 8) => (
+                "Loop form".into(),
+                if self.project.loop_form { "ON" } else { "OFF" }.into(),
+                true,
+            ),
+            (EditorPanel::Sequencer, 9) => {
+                use syringa_p::audio::resources::TransitionBoundary as Tb;
+                let value = match self.project.transitions.boundary {
+                    Tb::LoopBoundary => "Loop",
+                    Tb::SectionBoundary => "Section",
+                    Tb::Immediate => "Immediate",
+                };
+                ("Transition".into(), value.into(), false)
+            }
+            (EditorPanel::Sequencer, 10) => (
+                "Crossfade s".into(),
+                format!("{:.2}", self.project.transitions.crossfade_seconds),
+                false,
+            ),
+            (EditorPanel::Sequencer, 11) => (
+                "Preserve timing".into(),
+                if self.project.transitions.preserve_timing {
+                    "ON"
+                } else {
+                    "OFF"
+                }
+                .into(),
+                true,
+            ),
+            (EditorPanel::Sequencer, 12) => (
+                "Grid step".into(),
+                format!("{}", self.project.step_ticks),
+                false,
+            ),
+            (EditorPanel::Sequencer, 13) => {
+                let track = self.cursor_track.min(self.project.tracks.len() - 1);
+                (
+                    "Track patch".into(),
+                    format!("{}:{}", track + 1, self.project.tracks[track].patch_label),
+                    false,
+                )
+            }
+            (EditorPanel::Sequencer, 14) => {
+                let track = self.cursor_track.min(self.project.tracks.len() - 1);
+                (
+                    "Track mute".into(),
+                    if self.project.tracks[track].muted {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }
+                    .into(),
+                    true,
+                )
+            }
+            (EditorPanel::Sequencer, 15) => {
+                let track = self.cursor_track.min(self.project.tracks.len() - 1);
+                (
+                    "Track solo".into(),
+                    if self.project.tracks[track].solo {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }
+                    .into(),
+                    true,
+                )
             }
             (EditorPanel::EffectsMixer, 0) => (
                 "Delay send".into(),
@@ -840,7 +1312,14 @@ impl EditorApp {
     }
 
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
-        match self.state.handle_input(input) {
+        let was_muted = self.state.muted;
+        let command = self.state.handle_input(input);
+        if self.state.muted != was_muted
+            && let Some(audio) = &mut self.audio
+        {
+            let _ = audio.set_muted(self.state.muted);
+        }
+        match command {
             EditorCommand::None => Ok(false),
             EditorCommand::Audition => {
                 self.play_test_note()?;
@@ -900,6 +1379,42 @@ impl EditorApp {
                 Color::rgba(0.92, 0.95, 0.98, 1.0),
                 panel.title(),
             );
+        }
+
+        if self.state.panel == EditorPanel::Sequencer {
+            let params_w = (right - left) * 0.32;
+            let box_top = height * 0.5 - 2.05;
+            let box_bottom = -height * 0.5 + 1.05;
+            score_view::draw_sequencer_params(
+                font,
+                scene,
+                &self.state,
+                (left, box_bottom, left + params_w, box_top),
+            );
+            score_view::draw_score_grid(
+                font,
+                scene,
+                &self.state,
+                (left + params_w + 0.25, box_bottom, right, box_top),
+            );
+            let footer = match self.state.sequencer_focus {
+                SequencerFocus::Params => {
+                    "G grid focus  Tab/1-6 panels  Arrows/DPad rows  Space audition  Ctrl+Z/Y undo  Esc exit"
+                }
+                SequencerFocus::Grid => {
+                    "G params  Arrows/WASD/DPad cursor  R/West note  Backspace del  Q/E pitch  F dur  U vel  Ctrl+Z/Y"
+                }
+            };
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
+                0.2,
+                right - left - 0.2,
+                Color::rgba(0.72, 0.8, 0.88, 1.0),
+                footer,
+            );
+            return;
         }
 
         let split_x = left + (right - left) * 0.56;
@@ -1046,7 +1561,7 @@ fn draw_text(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use syringa_p::input::Input;
+    use syringa_p::input::{GamepadId, Input};
 
     #[test]
     fn capability_registry_covers_all_required_groups() {
@@ -1178,5 +1693,261 @@ mod tests {
                     .all(|v| v.position.iter().all(|c| c.is_finite()))
             );
         }
+    }
+
+    fn tap_key(app: &mut EditorApp, input: &mut Input, key: Key) {
+        input.set_key(key, true);
+        let down = input.snapshot();
+        assert_eq!(down.key(key), ButtonState::JustPressed);
+        app.handle_input(&down).unwrap();
+        input.set_key(key, false);
+        input.snapshot();
+    }
+
+    fn tap_pad(app: &mut EditorApp, input: &mut Input, id: GamepadId, button: GamepadButton) {
+        input.set_gamepad_button(id, button, true);
+        let down = input.snapshot();
+        assert_eq!(down.gamepad_button(id, button), ButtonState::JustPressed);
+        app.handle_input(&down).unwrap();
+        input.set_gamepad_button(id, button, false);
+        input.snapshot();
+    }
+
+    #[test]
+    fn sequencer_param_rows_sync_project_and_clamps() {
+        let mut app = EditorApp::new(false).unwrap();
+        app.handle_action(EditorAction::SelectPanel(2)).unwrap();
+        assert_eq!(app.state.panel, EditorPanel::Sequencer);
+        assert_eq!(app.state.row_count(), SEQUENCER_PARAM_ROWS);
+
+        assert_eq!(app.state.row_label_value(0).0, "Tempo BPM");
+        assert_eq!(app.state.row_label_value(1).0, "Music tracks");
+
+        app.state.selected_row = 0;
+        let before_tempo = app.state.tempo_bpm;
+        app.handle_action(EditorAction::Increase).unwrap();
+        assert_eq!(app.state.tempo_bpm, before_tempo + 5.0);
+        assert_eq!(app.state.project.tempo_bpm, app.state.tempo_bpm);
+
+        app.state.project.tempo_bpm = 239.0;
+        app.handle_action(EditorAction::Increase).unwrap();
+        assert_eq!(app.state.tempo_bpm, 240.0);
+        app.state.project.tempo_bpm = 61.0;
+        app.handle_action(EditorAction::Decrease).unwrap();
+        assert_eq!(app.state.tempo_bpm, 60.0);
+        assert!(!app.state.project.is_energetic_tempo());
+
+        app.state.selected_row = 1;
+        app.state.project.active_track_count = 8;
+        app.state.track_count = 8;
+        app.handle_action(EditorAction::Increase).unwrap();
+        assert_eq!(app.state.track_count, 8);
+        app.handle_action(EditorAction::Decrease).unwrap();
+        assert_eq!(app.state.track_count, 7);
+        assert_eq!(app.state.project.active_track_count, 7);
+        for _ in 0..10 {
+            app.handle_action(EditorAction::Decrease).unwrap();
+        }
+        assert_eq!(app.state.track_count, 4);
+        assert_eq!(app.state.project.active_track_count, 4);
+
+        for row in 0..SEQUENCER_PARAM_ROWS {
+            app.state.selected_row = row;
+            app.handle_action(EditorAction::Increase).unwrap();
+            app.handle_action(EditorAction::Decrease).unwrap();
+            let (label, value, _) = app.state.row_label_value(row);
+            assert!(!label.is_empty(), "row {row} label empty");
+            assert!(!value.is_empty(), "row {row} value empty");
+            assert_eq!(app.state.tempo_bpm, app.state.project.tempo_bpm);
+            assert_eq!(app.state.track_count, app.state.project.active_track_count);
+        }
+        assert!(app.state.project.build_song_form(true).is_ok());
+    }
+
+    #[test]
+    fn sequencer_grid_keyboard_and_gamepad_input() {
+        use syringa_p::input::{GamepadButton as B, Key as K};
+
+        let mut app = EditorApp::new(false).unwrap();
+        let mut input = Input::new();
+        let pad = GamepadId(7);
+
+        tap_key(&mut app, &mut input, K::Digit3);
+        assert_eq!(app.state.panel, EditorPanel::Sequencer);
+        assert_eq!(app.state.sequencer_focus, SequencerFocus::Params);
+
+        tap_key(&mut app, &mut input, K::G);
+        assert_eq!(app.state.sequencer_focus, SequencerFocus::Grid);
+
+        tap_key(&mut app, &mut input, K::ArrowRight);
+        assert_eq!(app.state.cursor_tick, 24);
+        tap_key(&mut app, &mut input, K::ArrowDown);
+        assert_eq!(app.state.cursor_track, 1);
+        tap_key(&mut app, &mut input, K::D);
+        tap_key(&mut app, &mut input, K::S);
+        assert_eq!(app.state.cursor_tick, 48);
+        assert_eq!(app.state.cursor_track, 2);
+        tap_key(&mut app, &mut input, K::A);
+        tap_key(&mut app, &mut input, K::W);
+        assert_eq!(app.state.cursor_tick, 24);
+        assert_eq!(app.state.cursor_track, 1);
+
+        let track = 3;
+        while app.state.cursor_track != track {
+            tap_key(&mut app, &mut input, K::ArrowDown);
+        }
+        let existing = app.state.project.track_notes(track).len();
+        for i in (0..existing).rev() {
+            assert!(app.state.project.remove_note(track, i));
+        }
+        app.state.cursor_tick = 96;
+        app.state.handle_action(EditorAction::CursorLeft);
+        app.state.handle_action(EditorAction::CursorRight);
+        assert_eq!(app.state.cursor_tick, 96);
+        assert_eq!(app.state.selected_note, None);
+
+        tap_key(&mut app, &mut input, K::R);
+        assert_eq!(app.state.project.track_notes(track).len(), 1);
+        assert_eq!(app.state.selected_note, Some(0));
+        let freq0 = app.state.project.track_notes(track)[0].frequency;
+        tap_key(&mut app, &mut input, K::Q);
+        let freq_up = app.state.project.track_notes(track)[0].frequency;
+        assert!(
+            freq_up > freq0 * 1.03,
+            "Q raised pitch {freq0} -> {freq_up}"
+        );
+        tap_key(&mut app, &mut input, K::E);
+        let freq_back = app.state.project.track_notes(track)[0].frequency;
+        assert!((freq_back - freq0).abs() < 0.1);
+
+        let dur0 = app.state.project.track_notes(track)[0].duration_ticks;
+        tap_key(&mut app, &mut input, K::F);
+        assert_ne!(app.state.project.track_notes(track)[0].duration_ticks, dur0);
+
+        let vel0 = app.state.project.track_notes(track)[0].velocity;
+        tap_key(&mut app, &mut input, K::U);
+        assert!(app.state.project.track_notes(track)[0].velocity > vel0);
+
+        // Undo with ControlLeft+Z held in one snapshot, then redo with ControlLeft+Y.
+        input.set_key(K::ControlLeft, true);
+        input.set_key(K::Z, true);
+        let undo_snap = input.snapshot();
+        app.handle_input(&undo_snap).unwrap();
+        assert_eq!(app.state.project.track_notes(track)[0].velocity, vel0);
+        input.set_key(K::ControlLeft, false);
+        input.set_key(K::Z, false);
+        input.snapshot();
+
+        input.set_key(K::ControlLeft, true);
+        input.set_key(K::Y, true);
+        let redo_snap = input.snapshot();
+        app.handle_input(&redo_snap).unwrap();
+        assert!(app.state.project.track_notes(track)[0].velocity > vel0);
+        input.set_key(K::ControlLeft, false);
+        input.set_key(K::Y, false);
+        input.snapshot();
+
+        tap_key(&mut app, &mut input, K::Backspace);
+        assert!(app.state.project.track_notes(track).is_empty());
+
+        // Gamepad cursor and toggle in Grid.
+        let cursor_before = app.state.cursor_tick;
+        tap_pad(&mut app, &mut input, pad, B::DPadRight);
+        assert_eq!(app.state.panel, EditorPanel::Sequencer);
+        assert_ne!(app.state.cursor_tick, cursor_before);
+
+        let tick_now = app.state.cursor_tick;
+        tap_pad(&mut app, &mut input, pad, B::West);
+        assert_eq!(app.state.project.track_notes(track).len(), 1);
+        assert!(app.state.project.find_note_at(track, tick_now).is_some());
+
+        let track_before = app.state.cursor_track;
+        tap_pad(&mut app, &mut input, pad, B::DPadDown);
+        assert_ne!(app.state.cursor_track, track_before);
+        tap_pad(&mut app, &mut input, pad, B::DPadUp);
+        assert_eq!(app.state.cursor_track, track_before);
+        tap_pad(&mut app, &mut input, pad, B::DPadLeft);
+        assert_eq!(app.state.panel, EditorPanel::Sequencer);
+
+        let muted_before = app.state.muted;
+        tap_pad(&mut app, &mut input, pad, B::North);
+        assert_eq!(
+            app.state.muted, muted_before,
+            "North in Grid edits duration, not mute"
+        );
+
+        // Ctrl+Z works outside Grid too; North outside Grid toggles global mute.
+        tap_key(&mut app, &mut input, K::G);
+        assert_eq!(app.state.sequencer_focus, SequencerFocus::Params);
+        let before_undo = serde_json::to_string(&app.state.project).unwrap();
+        assert!(!app.handle_action(EditorAction::Undo).unwrap());
+        let after_undo = serde_json::to_string(&app.state.project).unwrap();
+        assert_ne!(before_undo, after_undo);
+        assert!(!app.handle_action(EditorAction::Redo).unwrap());
+        assert_eq!(
+            serde_json::to_string(&app.state.project).unwrap(),
+            before_undo
+        );
+        tap_pad(&mut app, &mut input, pad, B::North);
+        assert_ne!(app.state.muted, muted_before);
+    }
+
+    #[test]
+    fn all_panels_and_sequencer_states_tessellate_finite() {
+        let font = VectorFont::roboto().unwrap();
+        let mut app = EditorApp::new(false).unwrap();
+        let camera = syringa_p::graphics::vector::Camera2 {
+            center: VectorPoint::default(),
+            viewport: VectorPoint::new(1280.0, 720.0),
+            world_height: 12.0,
+        };
+
+        for panel in EditorPanel::ALL {
+            app.handle_action(EditorAction::SelectPanel(
+                EditorPanel::ALL.iter().position(|p| *p == panel).unwrap(),
+            ))
+            .unwrap();
+            let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+            app.draw(&font, &mut scene);
+            let mesh = scene.tessellate().unwrap();
+            assert!(!mesh.indices.is_empty());
+            assert!(mesh.vertices.iter().all(|v| {
+                v.position.iter().all(|c| c.is_finite()) && v.color.iter().all(|c| c.is_finite())
+            }));
+        }
+
+        app.handle_action(EditorAction::SelectPanel(2)).unwrap();
+        let positions = [
+            (0_usize, 0_u32, 0_usize, 0_u32),
+            (7, 744, SEQUENCER_PARAM_ROWS - 1, 96),
+            (4, 360, 11, 240),
+        ];
+        for focus in [SequencerFocus::Params, SequencerFocus::Grid] {
+            app.state.sequencer_focus = focus;
+            for (track, tick, row, playhead) in positions {
+                app.state.cursor_track = track;
+                app.state.cursor_tick = tick;
+                app.state.selected_row = row;
+                app.state.playhead_tick = playhead;
+                app.state.handle_action(EditorAction::CursorRight);
+                let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+                app.draw(&font, &mut scene);
+                let mesh = scene.tessellate().unwrap();
+                assert!(!mesh.indices.is_empty());
+                assert!(mesh.vertices.iter().all(|v| {
+                    v.position.iter().all(|c| c.is_finite())
+                        && v.color.iter().all(|c| c.is_finite())
+                }));
+            }
+        }
+
+        // Large loop window scrolling with cursor near the end.
+        app.state.project.patterns[0].loop_ticks = 3_072;
+        app.state.cursor_track = 7;
+        app.state.cursor_tick = 3_048;
+        app.state.sequencer_focus = SequencerFocus::Grid;
+        let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+        app.draw(&font, &mut scene);
+        assert!(scene.tessellate().is_ok());
     }
 }
