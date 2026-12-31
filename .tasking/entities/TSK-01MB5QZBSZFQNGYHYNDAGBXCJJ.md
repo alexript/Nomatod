@@ -5,8 +5,10 @@ kind: task
 title: Внедрить ресурсы в исполняемый файл при компиляции и убрать чтение/хардкод в рантайме
 priority: 30
 parent: STO-01MB5QWN47V5JJRKJHMQFHRY5Y
+depends_on:
+    - TSK-01MB5QZBF6M23VYY7EVNZWJS0J
 created_at: 2026-12-31T09:47:52.5112473Z
-updated_at: 2026-12-31T09:47:52.5112473Z
+updated_at: 2026-12-31T09:48:29.1830161Z
 completed_at: null
 reopened_at: null
 deleted_at: null
