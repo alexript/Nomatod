@@ -6,8 +6,8 @@ title: 05. Музыка и SFX как ресурсы, встраиваемые �
 priority: 30
 parent: EPI-01MB5QW48XAP0ZFJP0740T5S04
 created_at: 2026-12-31T09:46:23.7513109Z
-updated_at: 2026-12-31T09:46:23.7513109Z
-completed_at: null
+updated_at: 2026-12-31T10:56:18.4327347Z
+completed_at: 2026-12-31T10:56:18.4327347Z
 reopened_at: null
 deleted_at: null
 ---

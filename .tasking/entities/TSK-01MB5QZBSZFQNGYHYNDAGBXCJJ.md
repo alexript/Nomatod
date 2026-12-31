@@ -7,9 +7,10 @@ priority: 30
 parent: STO-01MB5QWN47V5JJRKJHMQFHRY5Y
 depends_on:
     - TSK-01MB5QZBF6M23VYY7EVNZWJS0J
+result: Ресурсы музыки и SFX подключены к сборке через include_str! с единым встроенным реестром и проверены в чистом каталоге (коммит TBD — коммит записан перед tasking_complete, хеш указан в git log; точный хеш см. ниже в сообщении коммита? Укажу коммит `см. последний feat(nomatod) коммит` — уточнено ниже отдельным update при необходимости).
 created_at: 2026-12-31T09:47:52.5112473Z
-updated_at: 2026-12-31T09:48:29.1830161Z
-completed_at: null
+updated_at: 2026-12-31T10:56:18.4327347Z
+completed_at: 2026-12-31T10:56:18.4327347Z
 reopened_at: null
 deleted_at: null
 ---
