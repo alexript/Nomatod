@@ -5,9 +5,24 @@ kind: subtask
 title: 'Векторные панели: каркас осей/режимов Live/Recording, waveform, огибающие, FFT-спектр, стереофаза'
 priority: 40
 parent: TSK-01MB5R93PBXS8E8AY6QE2W6MA7
+result: |-
+    Выполнена подзадача 1/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит `5e5df30`.
+
+    Создан публичный модуль `syringa_p::audio::viz` (`crates/syringa-p/src/audio/viz.rs`, подключён `pub mod viz` и `pub use viz::*` в `audio/mod.rs`, имя игры в файлах пакета не упоминается, внешних зависимостей нет, только векторные `VectorPath`/`Scene`/`TextRun`).
+
+    Что реализовано:
+    - Общие строительные блоки панелей: `draw_audio_frame(font, scene, frame_rect: UiRect, spec: AudioAxesSpec)` — рамка панели с заголовком, легендой (`AudioLegendItem`), сеткой 5x5, подписями тиков и единиц по осям X/Y, возвращающая `PlotArea` с методами `map_point`, `map_unit`, `unit_point`, `draw_polyline` (ограничение по числу точек, защита от NaN/inf), `draw_vertical_marker`, `draw_horizontal_marker`; публичные помощники `draw_viz_rect`, `draw_viz_rect_stroke`, `draw_viz_line`, `normalized_ui_rect` и различимая палитра констант `VIZ_CYAN`/`VIZ_AMBER`/`VIZ_GREEN`/`VIZ_RED`/`VIZ_MAGENTA`/`VIZ_VIOLET` и т.д. Эти примитивы и `AudioAxesSpec` используются подзадачами 2–3.
+    - Режимы `GraphViewMode::{Live { window_seconds }, Recording { cursor: RecordingCursor }}` и `RecordingCursor { start_seconds, window_seconds }` с `sanitized`, `seek_seconds`, `zoom`, `pan_seconds`. Накопитель `LiveAudioBuffer` (предвыделенная ёмкость в секундах, `push_mono`/`push_stereo`/`push_interleaved` с вытеснением старых сэмплов и учётом `first_sample_index`/`total_pushed_samples`) выбирает окно через `window(mode)` -> `AudioGraphWindow` без копирования PCM. Единый срез `AudioGraphFrame` содержит PCM L/R/mono и опциональные снимки телеметрии (`VoiceSnapshot`, `SequencerSnapshot`, `SfxEngineSnapshot`, `EffectsSnapshot`, `OutputMetricsSnapshot`) для подзадач 2–3.
+    - Представления 1–4 (каждое рисует оси, единицы измерения, легенду и возвращает сводную структуру с метриками):
+      (1) `draw_waveform_panel` — осциллограмма с триггером `TriggeredWaveform::capture` и маркерами дефектов `detect_defects` (жёлтые линии щелчков, красные области клиппинга, фиолетовые области провалов, ограничение числа рисуемых маркеров, прореживание точек).
+      (2) `draw_envelope_panel` — кривые RMS и peak из `EnvelopeSeries`, индикаторы-столбики уровня/пика с пороговой линией и флагом `clipping`, подпись peak в dBFS и `CLIP`.
+      (3) `draw_spectrum_panel` — FFT кривая `SpectrumAnalyzer` с `SpectrogramFrequencyScale::{Linear, Logarithmic}`, шкалой dB, частотными тиками Гц/кГц и подписями локальных пиковых частот (сортировка по силе, разнесение по бинам, лимит `peak_label_count`).
+      (4) `draw_phase_panel` — Lissajous/вектороскоп полилиния по L/R, опорные диагонали и круг, шкала корреляции L/R от -1 до +1 с цветовыми зонами, маркером и подписью значения (`stereo_correlation` по полному окну).
+
+    Проверки (Windows): 4 unit-теста модуля проверяют маркеры щелчка и клиппинга и флаг перегрузки, отсутствие ложного клиппинга на чистом FM-сигнале, нахождение частоты 1000 Гц на линейной и логарифмической осях, корреляцию >0.99 для in-phase и <-0.99 для anti-phase, идентичную геометрию для Live и Recording окон на одном буфере и работу курсора перемотки/зума/переполнения. Каждый график тесселируется `Scene::tessellate()` с конечными координатами и ограниченным числом команд. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` успешны.
 created_at: 2026-12-31T13:44:33.1806121Z
-updated_at: 2026-12-31T13:44:33.1806121Z
-completed_at: null
+updated_at: 2026-12-31T13:56:26.9699849Z
+completed_at: 2026-12-31T13:56:26.9699849Z
 reopened_at: null
 deleted_at: null
 ---
