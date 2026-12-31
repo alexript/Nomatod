@@ -1,0 +1,17 @@
+[package]
+name = "syringa-audio-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+syringa-p.workspace = true
+
+[lib]
+name = "syringa_audio_editor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "syringa-audio-editor"
+path = "src/main.rs"

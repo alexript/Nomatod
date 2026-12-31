@@ -1924,6 +1924,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "syringa-audio-editor"
+version = "0.1.0"
+dependencies = [
+ "syringa-p",
+]
+
+[[package]]
 name = "syringa-p"
 version = "0.1.0"
 dependencies = [

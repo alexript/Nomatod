@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nomatod", "crates/syringa-p"]
+members = ["crates/nomatod", "crates/syringa-p", "crates/syringa-audio-editor"]
 resolver = "3"
 
 [workspace.package]
