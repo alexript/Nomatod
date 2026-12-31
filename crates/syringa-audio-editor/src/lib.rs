@@ -22,15 +22,20 @@ use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
 
 pub mod acceptance;
 pub mod capabilities;
+pub mod cli;
 pub mod export;
 pub mod live_engine;
 pub mod mixer_fx;
 pub mod patch_lab;
 pub mod project;
+pub mod resource_smoke;
 pub mod resource_store;
 pub mod score_view;
 pub mod sfx_lab;
 pub mod visualization;
+
+#[cfg(test)]
+mod resource_ui_tests;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -41,6 +46,7 @@ pub use acceptance::{AcceptanceReport, run_editor_acceptance_scenario};
 pub use capabilities::{
     CAPABILITY_BINDINGS, CAPABILITY_COUNT, CapabilityBinding, capability_binding, panel_key_hints,
 };
+pub use cli::{EDITOR_CLI_USAGE, EditorCliOptions, EditorRunMode, parse_editor_cli};
 pub use export::{EditorExportOptions, EditorExportPaths, ExportRenderResult};
 pub use live_engine::{
     BarPosition, LiveAudioCore, LiveRenderChunk, StealDemoKind, StealDemoResult, TransportStatus,
@@ -52,7 +58,12 @@ pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
     semitone_shift,
 };
-pub use resource_store::{ResourceDocument, ResourceKind, ResourceValue, ResourceWorkspace};
+pub use resource_smoke::{
+    ResourceSmokeReport, fnv1a_hash_u64, run_resource_smoke, sample_music_resource_for_smoke,
+};
+pub use resource_store::{
+    ResourceDocument, ResourceKind, ResourceValue, ResourceWorkspace, atomic_write_bytes,
+};
 pub use sfx_lab::{SfxAuditionRender, SfxEditorModel, SfxLayeredPreview, SfxParam};
 pub use visualization::{GraphViewState, OverviewGraphPage};
 
@@ -457,6 +468,7 @@ pub enum EditorAction {
     AddChordNoteAtCursor,
     PrevCapabilityGroup,
     NextCapabilityGroup,
+    ToggleResourceBrowser,
 }
 
 /// Focus mode inside the Sequencer panel: parameter rows or score grid.
@@ -483,6 +495,18 @@ pub enum AppCommandKind {
     SfxProtectDemo,
     JumpSection,
     ExportWav,
+    OpenSelectedResource,
+    SaveActiveResource,
+    RevertActiveResource,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResourceBrowserItem {
+    pub kind: ResourceKind,
+    pub file_name: String,
+    pub id: String,
+    pub dirty: bool,
+    pub validation_errors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -537,6 +561,13 @@ pub struct EditorState {
     pub capability_activation_count: u64,
     pub demo_counter: u64,
     pub live_demo_summary: Option<String>,
+    pub resource_browser: bool,
+    pub resource_browser_workspace_loaded: bool,
+    pub resource_browser_items: Vec<ResourceBrowserItem>,
+    pub resource_load_errors: Vec<String>,
+    pub active_resource_id: Option<String>,
+    pub active_resource_dirty: bool,
+    pub last_resource_errors: Vec<String>,
 }
 
 impl Default for EditorState {
@@ -585,6 +616,13 @@ impl Default for EditorState {
             capability_activation_count: 0,
             demo_counter: 0,
             live_demo_summary: None,
+            resource_browser: false,
+            resource_browser_workspace_loaded: false,
+            resource_browser_items: Vec::new(),
+            resource_load_errors: Vec::new(),
+            active_resource_id: None,
+            active_resource_dirty: false,
+            last_resource_errors: Vec::new(),
         };
         state.sync_fields_from_inspector();
         state
@@ -592,11 +630,18 @@ impl Default for EditorState {
 }
 
 pub const SEQUENCER_PARAM_ROWS: usize = 16;
-pub const OVERVIEW_ROW_COUNT: usize = 15;
+pub const OVERVIEW_ROW_COUNT: usize = 16;
+pub const RESOURCE_BROWSER_ACTION_ROWS: usize = 3;
+pub const RESOURCE_BROWSER_SAVE_ACTION_OFFSET: usize = 0;
+pub const RESOURCE_BROWSER_REVERT_ACTION_OFFSET: usize = 1;
+pub const RESOURCE_BROWSER_CLOSE_ACTION_OFFSET: usize = 2;
 
 impl EditorState {
     pub fn row_count(&self) -> usize {
         match self.panel {
+            EditorPanel::Overview if self.resource_browser => {
+                self.resource_browser_items.len() + RESOURCE_BROWSER_ACTION_ROWS
+            }
             EditorPanel::Overview => OVERVIEW_ROW_COUNT,
             EditorPanel::Patches => self.inspector.param_rows().len(),
             EditorPanel::Sequencer => SEQUENCER_PARAM_ROWS,
@@ -637,6 +682,12 @@ impl EditorState {
             return self.handle_action(EditorAction::Exit);
         }
         let ctrl = input.key(Key::ControlLeft).is_down();
+        if ctrl
+            && (input.key(Key::S) == ButtonState::JustPressed
+                || input.key(Key::R) == ButtonState::JustPressed)
+        {
+            return EditorCommand::None;
+        }
         if ctrl && input.key(Key::Z) == ButtonState::JustPressed {
             let action = if input.key(Key::ShiftLeft).is_down() {
                 EditorAction::Redo
@@ -666,6 +717,18 @@ impl EditorState {
         }
         if input.key(Key::G) == ButtonState::JustPressed && self.panel == EditorPanel::Sequencer {
             return self.handle_action(EditorAction::ToggleGridFocus);
+        }
+        if self.panel == EditorPanel::Overview
+            && !ctrl
+            && input.key(Key::O) == ButtonState::JustPressed
+        {
+            return self.handle_action(EditorAction::ToggleResourceBrowser);
+        }
+        if self.panel == EditorPanel::Overview
+            && self.resource_browser
+            && input.key(Key::Backspace) == ButtonState::JustPressed
+        {
+            return self.handle_action(EditorAction::ToggleResourceBrowser);
         }
 
         let grid_active = self.is_grid_focus();
@@ -888,6 +951,7 @@ impl EditorState {
                 self.panel = EditorPanel::ALL[next];
                 self.selected_row = 0;
                 self.sequencer_focus = SequencerFocus::Params;
+                self.resource_browser = false;
             }
             EditorAction::PrevPanel => {
                 let next =
@@ -895,12 +959,14 @@ impl EditorState {
                 self.panel = EditorPanel::ALL[next];
                 self.selected_row = 0;
                 self.sequencer_focus = SequencerFocus::Params;
+                self.resource_browser = false;
             }
             EditorAction::SelectPanel(index) => {
                 if let Some(panel) = EditorPanel::ALL.get(index) {
                     self.panel = *panel;
                     self.selected_row = 0;
                     self.sequencer_focus = SequencerFocus::Params;
+                    self.resource_browser = false;
                 }
             }
             EditorAction::NextRow => self.selected_row = (self.selected_row + 1) % row_count,
@@ -931,6 +997,18 @@ impl EditorState {
                     SequencerFocus::Params => SequencerFocus::Grid,
                     SequencerFocus::Grid => SequencerFocus::Params,
                 };
+            }
+            EditorAction::ToggleResourceBrowser => {
+                self.resource_browser = !self.resource_browser;
+                self.selected_row = 0;
+                if self.resource_browser {
+                    self.status = if self.resource_browser_workspace_loaded {
+                        "Resource browser: Right opens file, Save/Revert rows act on active resource"
+                            .to_owned()
+                    } else {
+                        "Load resources with --project <dir>".to_owned()
+                    };
+                }
             }
             EditorAction::CursorUp => self.move_cursor_steps(-1, 0),
             EditorAction::CursorDown => self.move_cursor_steps(1, 0),
@@ -1255,7 +1333,24 @@ impl EditorState {
     }
 
     pub fn sync_sfx_catalog(&mut self) {
+        let extras: Vec<PatchResource> = self
+            .sfx
+            .catalog
+            .iter()
+            .filter(|entry| {
+                !self
+                    .patch_library
+                    .catalog()
+                    .iter()
+                    .any(|lib| lib.id == entry.id)
+            })
+            .cloned()
+            .collect();
         self.sfx.set_catalog_from_library(&self.patch_library);
+        for extra in extras {
+            self.sfx.catalog.push(extra);
+        }
+        self.sfx.sync_patch_catalog_index();
     }
 
     pub fn apply_sfx_param(&mut self, param: SfxParam, direction: f32) -> bool {
@@ -1494,6 +1589,19 @@ impl EditorState {
     }
 
     fn app_command_for_row(&self) -> Option<AppCommandKind> {
+        if self.panel == EditorPanel::Overview && self.resource_browser {
+            let files = self.resource_browser_items.len();
+            return match self.selected_row {
+                row if row < files => Some(AppCommandKind::OpenSelectedResource),
+                row if row == files + RESOURCE_BROWSER_SAVE_ACTION_OFFSET => {
+                    Some(AppCommandKind::SaveActiveResource)
+                }
+                row if row == files + RESOURCE_BROWSER_REVERT_ACTION_OFFSET => {
+                    Some(AppCommandKind::RevertActiveResource)
+                }
+                _ => None,
+            };
+        }
         match self.panel {
             EditorPanel::Capabilities => Some(AppCommandKind::ApplyCapability),
             EditorPanel::EffectsMixer => {
@@ -1609,6 +1717,16 @@ impl EditorState {
     }
 
     fn adjust_overview_row(&mut self, row: usize, direction: f32) {
+        if self.resource_browser {
+            let files = self.resource_browser_items.len();
+            if row >= files + RESOURCE_BROWSER_CLOSE_ACTION_OFFSET
+                && row < files + RESOURCE_BROWSER_ACTION_ROWS
+            {
+                self.resource_browser = false;
+                self.selected_row = 0;
+            }
+            return;
+        }
         let dir_i = if direction >= 0.0 { 1_i64 } else { -1_i64 };
         match row {
             0 => {
@@ -1667,6 +1785,9 @@ impl EditorState {
             12 => self
                 .graph_view
                 .zoom_recording(if direction >= 0.0 { 1.25 } else { 0.8 }),
+            15 => {
+                self.handle_action(EditorAction::ToggleResourceBrowser);
+            }
             _ => {}
         }
     }
@@ -1829,6 +1950,36 @@ impl EditorState {
             }
             return (String::new(), String::new(), false);
         }
+        if self.panel == EditorPanel::Overview && self.resource_browser {
+            let files = self.resource_browser_items.len();
+            if let Some(item) = self.resource_browser_items.get(row) {
+                let dirty_mark = if item.dirty { " *" } else { "" };
+                let err_mark = if item.validation_errors.is_empty() {
+                    ""
+                } else {
+                    " !ERR"
+                };
+                return (
+                    format!("[{}] {}", item.kind.tag(), item.file_name),
+                    format!("{}{}{}", item.id, dirty_mark, err_mark),
+                    true,
+                );
+            }
+            return match row.checked_sub(files) {
+                Some(RESOURCE_BROWSER_SAVE_ACTION_OFFSET) if row >= files => {
+                    ("Save active resource".into(), "Ctrl+S".into(), true)
+                }
+                Some(RESOURCE_BROWSER_REVERT_ACTION_OFFSET) if row >= files => {
+                    ("Revert unsaved changes".into(), "Ctrl+R".into(), true)
+                }
+                Some(RESOURCE_BROWSER_CLOSE_ACTION_OFFSET) if row >= files => (
+                    "Close resource browser".into(),
+                    "Back to Overview".into(),
+                    true,
+                ),
+                _ => (String::new(), String::new(), false),
+            };
+        }
         if self.panel == EditorPanel::Overview {
             let preset = FmPreset::ALL[self.patch_index % FmPreset::ALL.len()];
             return match row {
@@ -1883,6 +2034,15 @@ impl EditorState {
                 ),
                 13 => ("Export WAV".into(), "WAV+SVG/PNG".into(), true),
                 14 => ("Section jump".into(), "jump +2 sec".into(), true),
+                15 => (
+                    "Resource browser".into(),
+                    if self.resource_browser_workspace_loaded {
+                        format!("{} files loaded", self.resource_browser_items.len())
+                    } else {
+                        "O / open".to_owned()
+                    },
+                    true,
+                ),
                 12 => (
                     "Rec zoom s".into(),
                     format!("{:.2}", self.graph_view.cursor.window_seconds),
@@ -2133,6 +2293,7 @@ pub struct EditorApp {
     pub last_render_block_ns: u64,
     pub render_ratio_history: Vec<(f32, f32)>,
     pub queue_history: Vec<(f32, f32)>,
+    pub resource_workspace: Option<ResourceWorkspace>,
     pub export_dir: PathBuf,
     pub last_export: Option<EditorExportPaths>,
     spectrogram_analyzer: SpectrogramAnalyzer,
@@ -2185,6 +2346,7 @@ impl EditorApp {
             last_render_block_ns: 0,
             render_ratio_history: Vec::new(),
             queue_history: Vec::new(),
+            resource_workspace: None,
             export_dir: PathBuf::from("target/audio-diagnostics/editor/default-export"),
             last_export: None,
             spectrogram_analyzer: SpectrogramAnalyzer::new(),
@@ -2202,6 +2364,191 @@ impl EditorApp {
                 Some(app.spectrogram_analyzer.from_samples(&initial_pcm, &config));
         }
         Ok(app)
+    }
+
+    pub fn new_with_workspace(
+        use_native_audio: bool,
+        workspace: ResourceWorkspace,
+    ) -> Result<Self, String> {
+        let mut app = Self::new(use_native_audio)?;
+        app.set_resource_workspace(workspace);
+        Ok(app)
+    }
+
+    pub fn set_resource_workspace(&mut self, workspace: ResourceWorkspace) {
+        self.state.sfx.set_catalog(workspace.patch_catalog.clone());
+        self.resource_workspace = Some(workspace);
+        self.state.last_resource_errors.clear();
+        self.state.resource_browser = true;
+        self.state.panel = EditorPanel::Overview;
+        self.state.selected_row = 0;
+        self.state.sequencer_focus = SequencerFocus::Params;
+        self.refresh_resource_ui_cache();
+        self.state.status = format!(
+            "Resource workspace loaded: {} file(s), {} load warning(s)",
+            self.state.resource_browser_items.len(),
+            self.state.resource_load_errors.len()
+        );
+    }
+
+    pub fn refresh_resource_ui_cache(&mut self) {
+        let Some(ws) = self.resource_workspace.as_mut() else {
+            self.state.resource_browser_workspace_loaded = false;
+            self.state.resource_browser_items.clear();
+            self.state.resource_load_errors.clear();
+            self.state.active_resource_id = None;
+            self.state.active_resource_dirty = false;
+            return;
+        };
+        ws.sync_active_from_editor(&self.state);
+        self.state.resource_browser_workspace_loaded = true;
+        self.state.resource_load_errors = ws.load_errors.clone();
+        let mut items = Vec::with_capacity(ws.documents.len());
+        for (index, doc) in ws.documents.iter().enumerate() {
+            let errors = ws.document_validation_errors(index, None);
+            items.push(ResourceBrowserItem {
+                kind: doc.kind,
+                file_name: doc.file_name.clone(),
+                id: doc.id().to_owned(),
+                dirty: doc.is_dirty(),
+                validation_errors: errors,
+            });
+        }
+        self.state.active_resource_id = ws
+            .active_document
+            .and_then(|i| ws.document_id(i))
+            .map(str::to_owned);
+        self.state.active_resource_dirty = ws
+            .active_document
+            .and_then(|i| ws.documents.get(i))
+            .is_some_and(ResourceDocument::is_dirty);
+        self.state.resource_browser_items = items;
+        if self.state.panel == EditorPanel::Overview && self.state.resource_browser {
+            let max_row = self.state.row_count().saturating_sub(1);
+            self.state.selected_row = self.state.selected_row.min(max_row);
+        }
+    }
+
+    pub fn active_resource_is_dirty(&self) -> bool {
+        self.state.active_resource_dirty
+    }
+
+    pub fn open_resource_document(&mut self, doc_index: usize) -> Result<(), Vec<String>> {
+        let Some(ws) = self.resource_workspace.as_mut() else {
+            let errors = vec!["No resource workspace loaded (pass --project <dir>)".to_owned()];
+            self.state.last_resource_errors = errors.clone();
+            return Err(errors);
+        };
+        if let Err(errors) = ws.open_document(doc_index, &mut self.state) {
+            self.state.last_resource_errors = errors.clone();
+            self.state.status = format!("Open resource failed: {}", errors.join(" | "));
+            self.refresh_resource_ui_cache();
+            return Err(errors);
+        }
+        self.state.resource_browser = false;
+        self.state.last_resource_errors.clear();
+        if let Err(error) = self.sync_live_from_state() {
+            self.state.status = format!("Opened resource (live sync note: {error})");
+        } else {
+            let id = self
+                .resource_workspace
+                .as_ref()
+                .and_then(|ws| ws.active_document)
+                .and_then(|i| self.resource_workspace.as_ref()?.document_id(i))
+                .unwrap_or("resource")
+                .to_owned();
+            self.state.status = format!("Opened resource {id}");
+        }
+        self.refresh_resource_ui_cache();
+        Ok(())
+    }
+
+    pub fn open_selected_resource(&mut self) {
+        if !self.state.resource_browser {
+            return;
+        }
+        let row = self.state.selected_row;
+        if row < self.state.resource_browser_items.len()
+            && let Err(errors) = self.open_resource_document(row)
+        {
+            self.state.last_resource_errors = errors;
+        }
+    }
+
+    pub fn save_active_resource(&mut self) -> Result<PathBuf, Vec<String>> {
+        let result = match self.resource_workspace.as_mut() {
+            None => Err(vec![
+                "No resource workspace loaded (pass --project <dir>)".to_owned(),
+            ]),
+            Some(ws) => match ws.active_document {
+                None => Err(vec![
+                    "No active resource document open in editor".to_owned(),
+                ]),
+                Some(doc_index) => ws.save_document(doc_index, &mut self.state),
+            },
+        };
+        match result {
+            Ok(path) => {
+                let id = self
+                    .resource_workspace
+                    .as_ref()
+                    .and_then(|ws| ws.active_document)
+                    .and_then(|i| self.resource_workspace.as_ref()?.document_id(i))
+                    .unwrap_or("resource")
+                    .to_owned();
+                self.state.status = format!("Saved resource {id} to {}", path.display());
+                self.state.last_resource_errors.clear();
+                self.refresh_resource_ui_cache();
+                Ok(path)
+            }
+            Err(errors) => {
+                self.state.status = format!("Save failed: {}", errors.join(" | "));
+                self.state.last_resource_errors = errors.clone();
+                self.refresh_resource_ui_cache();
+                Err(errors)
+            }
+        }
+    }
+
+    pub fn revert_active_resource(&mut self) -> Result<(), String> {
+        let result = match self.resource_workspace.as_mut() {
+            None => Err(vec![
+                "No resource workspace loaded (pass --project <dir>)".to_owned(),
+            ]),
+            Some(ws) => match ws.active_document {
+                None => Err(vec![
+                    "No active resource document open in editor".to_owned(),
+                ]),
+                Some(doc_index) => ws
+                    .revert_document(doc_index, &mut self.state)
+                    .map(|()| doc_index),
+            },
+        };
+        match result {
+            Ok(doc_index) => {
+                let id = self
+                    .resource_workspace
+                    .as_ref()
+                    .and_then(|ws| ws.document_id(doc_index))
+                    .unwrap_or("resource")
+                    .to_owned();
+                self.state.last_resource_errors.clear();
+                let live_note = match self.sync_live_from_state() {
+                    Ok(()) => String::new(),
+                    Err(error) => format!(" (live sync note: {error})"),
+                };
+                self.state.status = format!("Reverted unsaved changes for {id}{live_note}");
+                self.refresh_resource_ui_cache();
+                Ok(())
+            }
+            Err(errors) => {
+                let message = errors.join(" | ");
+                self.state.status = format!("Revert failed: {message}");
+                self.state.last_resource_errors = errors;
+                self.refresh_resource_ui_cache();
+                Err(message)
+            }
+        }
     }
 
     /// Renders the selected test patch offline and returns peak amplitude.
@@ -2296,6 +2643,7 @@ impl EditorApp {
                 if self.state.graph_view != graph_view_before {
                     self.refresh_visualizations();
                 }
+                self.refresh_resource_ui_cache();
                 Ok(false)
             }
             EditorCommand::Audition => {
@@ -2304,6 +2652,7 @@ impl EditorApp {
             }
             EditorCommand::RunAppCommand(kind) => {
                 self.run_app_command(kind)?;
+                self.refresh_resource_ui_cache();
                 Ok(false)
             }
             EditorCommand::Exit => Ok(true),
@@ -2724,7 +3073,16 @@ impl EditorApp {
     }
 
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
-        if input.key(Key::X) == ButtonState::JustPressed {
+        let ctrl_down = input.key(Key::ControlLeft).is_down();
+        if ctrl_down && input.key(Key::S) == ButtonState::JustPressed {
+            let _ = self.save_active_resource();
+            return Ok(false);
+        }
+        if ctrl_down && input.key(Key::R) == ButtonState::JustPressed {
+            let _ = self.revert_active_resource();
+            return Ok(false);
+        }
+        if !ctrl_down && input.key(Key::X) == ButtonState::JustPressed {
             return self.handle_action(EditorAction::ExportWavAndGraphs);
         }
         let graph_view_before = self.state.graph_view;
@@ -2755,6 +3113,7 @@ impl EditorApp {
                 if self.state.graph_view != graph_view_before {
                     self.refresh_visualizations();
                 }
+                self.refresh_resource_ui_cache();
                 Ok(false)
             }
             EditorCommand::Audition => {
@@ -2763,6 +3122,7 @@ impl EditorApp {
             }
             EditorCommand::RunAppCommand(kind) => {
                 self.run_app_command(kind)?;
+                self.refresh_resource_ui_cache();
                 Ok(false)
             }
             EditorCommand::Exit => Ok(true),
@@ -2919,6 +3279,337 @@ impl EditorApp {
 
     fn state_ref(&self) -> &EditorState {
         &self.state
+    }
+
+    fn draw_resource_browser(
+        &self,
+        font: &VectorFont<'_>,
+        scene: &mut Scene,
+        rect: (f32, f32, f32, f32),
+    ) {
+        let (x0, y0, x1, y1) = rect;
+        let left_w = (x1 - x0) * 0.44;
+        let px1 = x0 + left_w;
+        score_view::fill_rect(scene, x0, y0, px1, y1, Color::rgba(0.065, 0.09, 0.14, 1.0));
+        score_view::stroke_rect(
+            scene,
+            x0,
+            y0,
+            px1,
+            y1,
+            Color::rgba(0.22, 0.32, 0.44, 1.0),
+            0.02,
+        );
+
+        let items = &self.state.resource_browser_items;
+        let rows = self.state.row_count();
+        let selected = self.state.selected_row.min(rows.saturating_sub(1));
+        let start_row = score_view::param_scroll_start(selected, rows, 12);
+        let end_row = (start_row + 12).min(rows);
+
+        let title = if self.state.resource_browser_workspace_loaded {
+            format!(
+                "Resources ({} files)  Row {}/{} ({}-{})",
+                items.len(),
+                selected + 1,
+                rows,
+                start_row + 1,
+                end_row
+            )
+        } else {
+            "Resources  (no --project loaded)".to_owned()
+        };
+        score_view::draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(x0 + 0.18, y1 - 0.44),
+            0.23,
+            left_w - 0.32,
+            Color::rgba(0.45, 0.92, 0.85, 1.0),
+            &title,
+        );
+
+        let label_x = x0 + 0.2;
+        let value_x = x0 + 3.75;
+        let mut row_y = y1 - 1.12;
+        for row in start_row..end_row {
+            let (label, value, _) = self.state.row_label_value(row);
+            if row == selected {
+                score_view::fill_rect(
+                    scene,
+                    x0 + 0.08,
+                    row_y - 0.14,
+                    px1 - 0.08,
+                    row_y + 0.36,
+                    Color::rgba(0.16, 0.24, 0.34, 1.0),
+                );
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(label_x, row_y + 0.06),
+                0.2,
+                value_x - label_x - 0.16,
+                if row == selected {
+                    Color::rgba(0.45, 0.92, 0.85, 1.0)
+                } else {
+                    Color::rgba(0.85, 0.88, 0.92, 1.0)
+                },
+                &label,
+            );
+            let value_color = match items.get(row) {
+                Some(item) if !item.validation_errors.is_empty() => {
+                    Color::rgba(0.98, 0.45, 0.42, 1.0)
+                }
+                Some(item) if item.dirty => Color::rgba(1.0, 0.76, 0.35, 1.0),
+                _ => Color::rgba(0.95, 0.82, 0.52, 1.0),
+            };
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(value_x, row_y + 0.06),
+                0.2,
+                (px1 - 0.16 - value_x).max(0.5),
+                value_color,
+                &value,
+            );
+            row_y -= 0.54;
+        }
+
+        let active_idx = self
+            .resource_workspace
+            .as_ref()
+            .and_then(|ws| ws.active_document);
+        let active_label = active_idx
+            .and_then(|i| items.get(i))
+            .map(|it| it.id.as_str())
+            .unwrap_or("none");
+        for (offset, line) in [
+            (0.64, format!("Active in editor: {active_label}")),
+            (0.3, "Arrows/D-Pad: select | Right: open/run".to_owned()),
+        ] {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(x0 + 0.2, y0 + offset),
+                0.18,
+                left_w - 0.34,
+                Color::rgba(0.78, 0.86, 0.94, 1.0),
+                &line,
+            );
+        }
+
+        let rx0 = px1 + 0.08;
+        let rw = (x1 - rx0).max(1.0);
+        score_view::fill_rect(scene, rx0, y0, x1, y1, Color::rgba(0.055, 0.075, 0.12, 1.0));
+        score_view::stroke_rect(
+            scene,
+            rx0,
+            y0,
+            x1,
+            y1,
+            Color::rgba(0.22, 0.32, 0.44, 1.0),
+            0.02,
+        );
+
+        let detail_item: Option<&ResourceBrowserItem> = match items.get(selected) {
+            Some(item) => Some(item),
+            None => active_idx.and_then(|i| items.get(i)),
+        };
+        let tx = rx0 + 0.2;
+        let tw = rw - 0.4;
+        if let Some(item) = detail_item {
+            let is_selected_file = selected < items.len();
+            let heading = if is_selected_file {
+                "Selected resource file"
+            } else {
+                "Active resource file"
+            };
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y1 - 0.46),
+                0.24,
+                tw,
+                Color::rgba(0.45, 0.92, 0.85, 1.0),
+                heading,
+            );
+            let rel_path = format!("{}/{}", item.kind.directory_name(), item.file_name);
+            let in_editor = if active_idx.and_then(|i| items.get(i)) == Some(item) {
+                "yes"
+            } else {
+                "no"
+            };
+            for (dy, line, color) in [
+                (
+                    1.08,
+                    format!("File: {rel_path}"),
+                    Color::rgba(0.88, 0.92, 0.96, 1.0),
+                ),
+                (
+                    1.5,
+                    format!("Resource id: {}", item.id),
+                    Color::rgba(0.88, 0.92, 0.96, 1.0),
+                ),
+                (
+                    1.92,
+                    format!("Kind: {}   In editor: {in_editor}", item.kind.label()),
+                    Color::rgba(0.88, 0.92, 0.96, 1.0),
+                ),
+            ] {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(tx, y1 - dy),
+                    0.21,
+                    tw,
+                    color,
+                    &line,
+                );
+            }
+
+            if item.dirty {
+                score_view::fill_rect(
+                    scene,
+                    tx - 0.06,
+                    y1 - 2.58,
+                    tx + 3.55,
+                    y1 - 2.16,
+                    Color::rgba(0.32, 0.21, 0.08, 1.0),
+                );
+            }
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y1 - 2.44),
+                0.21,
+                tw,
+                if item.dirty {
+                    Color::rgba(1.0, 0.78, 0.32, 1.0)
+                } else {
+                    Color::rgba(0.42, 0.95, 0.58, 1.0)
+                },
+                if item.dirty {
+                    "State: UNSAVED CHANGES (*)"
+                } else {
+                    "State: Saved"
+                },
+            );
+
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y1 - 3.08),
+                0.21,
+                tw,
+                if item.validation_errors.is_empty() {
+                    Color::rgba(0.42, 0.95, 0.58, 1.0)
+                } else {
+                    Color::rgba(1.0, 0.38, 0.36, 1.0)
+                },
+                &if item.validation_errors.is_empty() {
+                    "Validation: OK".to_owned()
+                } else {
+                    format!(
+                        "Validation: ERR ({} issue(s))",
+                        item.validation_errors.len()
+                    )
+                },
+            );
+            let mut ey = y1 - 3.54;
+            for err in item.validation_errors.iter().take(6) {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(tx, ey),
+                    0.2,
+                    tw,
+                    Color::rgba(1.0, 0.48, 0.45, 1.0),
+                    err,
+                );
+                ey -= 0.4;
+            }
+        } else {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y1 - 0.5),
+                0.22,
+                tw,
+                Color::rgba(0.45, 0.92, 0.85, 1.0),
+                "Resource browser",
+            );
+            for (i, line) in [
+                "No resource files found.",
+                "Pass --project <dir> with music/, sfx/, patches/ JSON files.",
+                "O closes browser; Save/Revert rows act on active resource.",
+            ]
+            .iter()
+            .enumerate()
+            {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(tx, y1 - 1.2 - i as f32 * 0.5),
+                    0.2,
+                    tw,
+                    Color::rgba(0.85, 0.88, 0.92, 1.0),
+                    line,
+                );
+            }
+        }
+
+        if !self.state.last_resource_errors.is_empty() {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y0 + 1.95),
+                0.2,
+                tw,
+                Color::rgba(1.0, 0.48, 0.45, 1.0),
+                &format!(
+                    "Last action error: {} ({} total)",
+                    self.state.last_resource_errors[0],
+                    self.state.last_resource_errors.len()
+                ),
+            );
+        }
+
+        if !self.state.resource_load_errors.is_empty() {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y0 + 1.34),
+                0.2,
+                tw,
+                Color::rgba(1.0, 0.76, 0.35, 1.0),
+                &format!(
+                    "Load warnings ({} file(s) skipped or invalid):",
+                    self.state.resource_load_errors.len()
+                ),
+            );
+            for (i, err) in self.state.resource_load_errors.iter().take(2).enumerate() {
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(tx, y0 + 0.96 - i as f32 * 0.36),
+                    0.18,
+                    tw,
+                    Color::rgba(0.96, 0.72, 0.42, 1.0),
+                    err,
+                );
+            }
+        } else {
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(tx, y0 + 0.56),
+                0.19,
+                tw,
+                Color::rgba(0.72, 0.8, 0.88, 1.0),
+                "Keys: Ctrl+S save, Ctrl+R revert, O close, Tab switch panel",
+            );
+        }
     }
 
     fn draw_overview_with_engine_graphs(
@@ -3173,6 +3864,54 @@ impl EditorApp {
             );
         }
 
+        if self.resource_workspace.is_some() {
+            let text = match self.state.active_resource_id.as_deref() {
+                Some(id) => format!(
+                    "Resource: {id} [{}]",
+                    if self.state.active_resource_dirty {
+                        "*unsaved"
+                    } else {
+                        "saved"
+                    }
+                ),
+                None => format!(
+                    "Resources: {} files (row 15 / O)",
+                    self.state.resource_browser_items.len()
+                ),
+            };
+            let color = if self.state.active_resource_dirty {
+                Color::rgba(1.0, 0.78, 0.32, 1.0)
+            } else {
+                Color::rgba(0.45, 0.92, 0.85, 1.0)
+            };
+            score_view::draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(right - 6.1, height * 0.5 - 0.72),
+                0.2,
+                6.0,
+                color,
+                &text,
+            );
+
+            if self.state.panel != EditorPanel::Overview || !self.state.resource_browser {
+                let status_color = if self.state.last_resource_errors.is_empty() {
+                    Color::rgba(0.82, 0.88, 0.94, 1.0)
+                } else {
+                    Color::rgba(1.0, 0.52, 0.48, 1.0)
+                };
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(left + 0.1, -height * 0.5 + 0.78),
+                    0.2,
+                    right - left - 0.2,
+                    status_color,
+                    &self.state.status,
+                );
+            }
+        }
+
         if self.state.panel == EditorPanel::Sequencer {
             let params_w = (right - left) * 0.32;
             let box_top = height * 0.5 - 2.05;
@@ -3406,11 +4145,38 @@ impl EditorApp {
         }
 
         if self.state.panel == EditorPanel::Overview {
-            self.draw_overview_with_engine_graphs(
-                font,
-                scene,
-                (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
-            );
+            if self.state.resource_browser {
+                self.draw_resource_browser(
+                    font,
+                    scene,
+                    (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
+                );
+                let footer = if self.state.last_resource_errors.is_empty() {
+                    "Arrows/D-Pad select | Right/D/RightTrigger open or run | Ctrl+S save | Ctrl+R revert | O close"
+                        .to_owned()
+                } else {
+                    format!("Error: {}", self.state.last_resource_errors.join(" | "))
+                };
+                score_view::draw_fitted_text(
+                    font,
+                    scene,
+                    VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),
+                    0.2,
+                    right - left - 0.2,
+                    if self.state.last_resource_errors.is_empty() {
+                        Color::rgba(0.72, 0.8, 0.88, 1.0)
+                    } else {
+                        Color::rgba(1.0, 0.5, 0.46, 1.0)
+                    },
+                    &footer,
+                );
+            } else {
+                self.draw_overview_with_engine_graphs(
+                    font,
+                    scene,
+                    (left, -height * 0.5 + 1.05, right, height * 0.5 - 2.05),
+                );
+            }
             return;
         }
 

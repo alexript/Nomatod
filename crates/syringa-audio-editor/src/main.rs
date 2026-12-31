@@ -1,10 +1,11 @@
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use syringa_audio_editor::acceptance::{default_editor_output_dir, run_editor_acceptance_scenario};
 use syringa_audio_editor::{
-    EditorAction, EditorApp, EditorPanel, OverviewGraphPage, PatchInspectorScope, PatchParam,
+    EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, OverviewGraphPage,
+    PatchInspectorScope, PatchParam, ResourceWorkspace, parse_editor_cli, run_resource_smoke,
 };
 use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowSize, WindowState,
@@ -70,9 +71,14 @@ impl Game for EditorWindow {
     }
 }
 
-fn run_editor(window_smoke: bool) -> Result<(), Box<dyn Error>> {
+fn run_editor(window_smoke: bool, project_dir: Option<&Path>) -> Result<(), Box<dyn Error>> {
     let font = VectorFont::roboto().map_err(|error| error.to_string())?;
     let mut app = EditorApp::new(true).map_err(|error| error.to_string())?;
+    if let Some(dir) = project_dir {
+        let workspace = ResourceWorkspace::open(dir)
+            .map_err(|error| format!("Failed to open --project {}: {error}", dir.display()))?;
+        app.set_resource_workspace(workspace);
+    }
     if window_smoke {
         app.transport_play_pause();
     }
@@ -136,7 +142,7 @@ fn run_scenario_smoke() -> Result<(), String> {
     Ok(())
 }
 
-fn run_ui_snapshot(dir: &str) -> Result<(), String> {
+fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
     let out_dir = PathBuf::from(dir);
     std::fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
     let font = VectorFont::roboto().map_err(|error| error.to_string())?;
@@ -224,29 +230,20 @@ fn run_ui_snapshot(dir: &str) -> Result<(), String> {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    match arguments.as_slice() {
-        [flag] if flag == "--window-smoke" => match run_editor(true) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("Editor window smoke failed: {error}");
-                ExitCode::FAILURE
-            }
-        },
-        [flag] if flag == "--scenario-smoke" => match run_scenario_smoke() {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("Editor scenario smoke failed: {error}");
-                ExitCode::FAILURE
-            }
-        },
-        [flag, dir] if flag == "--ui-snapshot" => match run_ui_snapshot(dir) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("Editor UI snapshot failed: {error}");
-                ExitCode::FAILURE
-            }
-        },
-        [flag] if flag == "--version" => {
+    let options = match parse_editor_cli(&arguments) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(2);
+        }
+    };
+
+    match options.mode {
+        EditorRunMode::Help => {
+            println!("{EDITOR_CLI_USAGE}");
+            ExitCode::SUCCESS
+        }
+        EditorRunMode::Version => {
             println!(
                 "syringa-audio-editor {} ({})",
                 env!("CARGO_PKG_VERSION"),
@@ -254,18 +251,69 @@ fn main() -> ExitCode {
             );
             ExitCode::SUCCESS
         }
-        [] => match run_editor(false) {
+        EditorRunMode::WindowSmoke => match run_editor(true, options.project_dir.as_deref()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Editor window smoke failed: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        EditorRunMode::ScenarioSmoke => match run_scenario_smoke() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Editor scenario smoke failed: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        EditorRunMode::UiSnapshot(dir) => match run_ui_snapshot(&dir) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Editor UI snapshot failed: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        EditorRunMode::ResourceSmoke {
+            out_dir,
+            target_music_id,
+            target_sfx_id,
+        } => {
+            match run_resource_smoke(
+                options.project_dir.as_deref(),
+                &out_dir,
+                target_music_id.as_deref(),
+                target_sfx_id.as_deref(),
+            ) {
+                Ok(report) => {
+                    println!(
+                        "Editor resource smoke passed: music={} changed={} peak={:.3} frames={}, sfx={} changed={} peak={:.3} frames={}, wav=[{}, {}], svg=[{}, {}], manifest={}",
+                        report.music_id,
+                        report.music_changed,
+                        report.music_peak,
+                        report.music_frames,
+                        report.sfx_id,
+                        report.sfx_changed,
+                        report.sfx_peak,
+                        report.sfx_frames,
+                        report.music_wav.display(),
+                        report.sfx_wav.display(),
+                        report.music_svg.display(),
+                        report.sfx_svg.display(),
+                        report.manifest_path.display(),
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("Editor resource smoke failed: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        EditorRunMode::Interactive => match run_editor(false, options.project_dir.as_deref()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("Editor failed: {error}");
                 ExitCode::FAILURE
             }
         },
-        _ => {
-            eprintln!(
-                "Usage: syringa-audio-editor [--window-smoke | --scenario-smoke | --ui-snapshot <dir> | --version]"
-            );
-            ExitCode::from(2)
-        }
     }
 }

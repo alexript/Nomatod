@@ -923,6 +923,12 @@ impl ResourceWorkspace {
         self.documents.get(index).map(ResourceDocument::id)
     }
 
+    pub fn document_is_dirty(&self, index: usize) -> bool {
+        self.documents
+            .get(index)
+            .is_some_and(ResourceDocument::is_dirty)
+    }
+
     pub fn is_dirty(&self, doc_index: usize, current: Option<&ResourceValue>) -> bool {
         let Some(doc) = self.documents.get(doc_index) else {
             return false;
@@ -1083,9 +1089,7 @@ impl ResourceWorkspace {
                 state.sfx.catalog = self.patch_catalog.clone();
                 state.sfx.resource = resource.clone();
                 state.sfx.sync_patch_catalog_index();
-                if let Some(env) = resource.envelope {
-                    state.sfx.draft_envelope = env;
-                }
+                state.sfx.draft_envelope = resource.envelope.unwrap_or_default();
                 state.panel = EditorPanel::SfxVoices;
                 state.sequencer_focus = SequencerFocus::Params;
             }

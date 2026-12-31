@@ -1280,6 +1280,15 @@ impl EditorApp {
             crate::AppCommandKind::ExportWav => {
                 self.handle_action(EditorAction::ExportWavAndGraphs)?;
             }
+            crate::AppCommandKind::OpenSelectedResource => {
+                self.open_selected_resource();
+            }
+            crate::AppCommandKind::SaveActiveResource => {
+                let _ = self.save_active_resource();
+            }
+            crate::AppCommandKind::RevertActiveResource => {
+                let _ = self.revert_active_resource();
+            }
         }
         Ok(())
     }
