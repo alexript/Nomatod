@@ -5,8 +5,10 @@ kind: task
 title: Вынести музыку и SFX из Rust-кода в ресурсные файлы
 priority: 30
 parent: STO-01MB5QWN47V5JJRKJHMQFHRY5Y
+depends_on:
+    - TSK-01MB5QZB4CD4V0VEWDT27060YT
 created_at: 2026-12-31T09:47:52.1664925Z
-updated_at: 2026-12-31T09:47:52.1664925Z
+updated_at: 2026-12-31T09:48:27.8866493Z
 completed_at: null
 reopened_at: null
 deleted_at: null
