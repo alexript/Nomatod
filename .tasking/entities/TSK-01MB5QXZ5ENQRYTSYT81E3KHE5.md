@@ -7,8 +7,9 @@ priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
 depends_on:
     - TSK-01MB5QXYWKCNTH50HBQHEY4ZQV
+    - TSK-01MB5R8HCZ5AS80MZF1XR534G4
 created_at: 2026-12-31T09:47:06.7986669Z
-updated_at: 2026-12-31T09:52:52.2695264Z
+updated_at: 2026-12-31T09:53:30.4897645Z
 completed_at: null
 reopened_at: null
 deleted_at: null
