@@ -12,6 +12,7 @@ pub struct DiagnosticsConfig {
     pub show_metrics: bool,
     pub show_collisions: bool,
     pub show_ai: bool,
+    pub show_audio: bool,
 }
 
 impl Default for DiagnosticsConfig {
@@ -21,6 +22,7 @@ impl Default for DiagnosticsConfig {
             show_metrics: true,
             show_collisions: false,
             show_ai: false,
+            show_audio: false,
         }
     }
 }
@@ -36,6 +38,7 @@ impl DiagnosticsConfig {
                     config.show_metrics = false;
                     config.show_collisions = false;
                     config.show_ai = false;
+                    config.show_audio = false;
                 }
                 "--metrics" => {
                     config.enabled = true;
@@ -48,6 +51,10 @@ impl DiagnosticsConfig {
                 "--debug-ai" => {
                     config.enabled = true;
                     config.show_ai = true;
+                }
+                "--audio-debug-overlay" => {
+                    config.enabled = true;
+                    config.show_audio = true;
                 }
                 _ => return Err(format!("unknown diagnostics flag `{argument}`")),
             }
@@ -296,6 +303,7 @@ mod tests {
             show_metrics: true,
             show_collisions: true,
             show_ai: true,
+            show_audio: false,
         });
         overlay.collision(
             &mut scene,
@@ -317,5 +325,17 @@ mod tests {
         let disabled = DiagnosticsConfig::from_args(&["--no-diagnostics".to_owned()]).unwrap();
         assert!(!disabled.enabled && !disabled.show_metrics);
         assert!(DiagnosticsConfig::from_args(&["--unknown".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn audio_overlay_flag_parses_and_resets_with_diagnostics() {
+        let config = DiagnosticsConfig::from_args(&["--audio-debug-overlay".to_owned()]).unwrap();
+        assert!(config.enabled && config.show_audio);
+        let cleared = DiagnosticsConfig::from_args(&[
+            "--audio-debug-overlay".to_owned(),
+            "--no-diagnostics".to_owned(),
+        ])
+        .unwrap();
+        assert!(!cleared.enabled && !cleared.show_audio);
     }
 }

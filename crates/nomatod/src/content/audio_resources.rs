@@ -83,6 +83,14 @@ pub fn music_resource_by_id(id: &str) -> Option<&'static MusicResource> {
 
 /// Re-validates every embedded patch, music, and SFX resource already loaded in memory.
 pub fn validate_embedded_audio_resources() -> Result<(), Vec<String>> {
+    static VALIDATION: std::sync::OnceLock<Result<(), Vec<String>>> = std::sync::OnceLock::new();
+    match VALIDATION.get_or_init(validate_embedded_audio_resources_uncached) {
+        Ok(()) => Ok(()),
+        Err(errors) => Err(errors.clone()),
+    }
+}
+
+fn validate_embedded_audio_resources_uncached() -> Result<(), Vec<String>> {
     let mut errors = Vec::new();
     let catalog = embedded_patch_catalog();
     if let Err(issues) = validate_patch_catalog(catalog) {

@@ -8,7 +8,7 @@ use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
 };
 use syringa_p::graphics::text::VectorFont;
-use syringa_p::input::InputSnapshot;
+use syringa_p::input::{ButtonState, InputSnapshot, Key};
 use syringa_p::physics::Vec2;
 use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
 
@@ -124,8 +124,11 @@ impl NomatodApplication {
             .map_err(|error| ApplicationError(format!("English UI localization: {error}")))?;
         let font = VectorFont::roboto()
             .map_err(|error| ApplicationError(format!("embedded vector font: {error}")))?;
-        let audio = ApplicationAudio::new(&operators[0], 0, settings.clone())
+        let mut audio = ApplicationAudio::new(&operators[0], 0, settings.clone())
             .map_err(|error| ApplicationError(format!("audio initialization: {error}")))?;
+        if std::env::args().any(|argument| argument == "--audio-debug-overlay") {
+            audio.set_audio_overlay_enabled(true);
+        }
         Ok(Self {
             menu,
             settings,
@@ -193,9 +196,14 @@ impl NomatodApplication {
                         .map_err(|error| ApplicationError(format!("gameplay start: {error}")))?,
                     );
                     let level_order = self.gameplay.as_ref().unwrap().room().level().order;
-                    self.audio =
+                    let overlay_enabled = self.audio.audio_overlay_enabled();
+                    let mut next_audio =
                         ApplicationAudio::new(&operator, level_order, self.settings.clone())
                             .map_err(|error| ApplicationError(format!("level audio: {error}")))?;
+                    if overlay_enabled {
+                        next_audio.set_audio_overlay_enabled(true);
+                    }
+                    self.audio = next_audio;
                 }
                 if events.contains(&MenuEvent::RestartAttempt) {
                     let session = self.gameplay.as_mut().unwrap();
@@ -247,6 +255,12 @@ impl NomatodApplication {
 
 impl Game for NomatodApplication {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        if input.key(Key::F3) == ButtonState::JustPressed {
+            self.audio.toggle_audio_overlay();
+        }
+        if self.audio.audio_overlay_enabled() && input.key(Key::F4) == ButtonState::JustPressed {
+            self.audio.toggle_audio_overlay_mode();
+        }
         self.last_input = input.clone();
         let events =
             match self
@@ -295,6 +309,7 @@ impl Game for NomatodApplication {
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
+        let mut drew_gameplay = false;
         if self.menu.view() == MenuView::Gameplay {
             if let Some(session) = self.gameplay.as_mut() {
                 if let Err(error) = session.render(
@@ -305,18 +320,21 @@ impl Game for NomatodApplication {
                 ) {
                     return self.fail("gameplay rendering failed", error);
                 }
-                return WindowAction::Continue;
+                drew_gameplay = true;
             }
         }
-        if let Err(error) = draw_menu(
-            frame.scene_mut(),
-            &self.font,
-            &self.localizer,
-            &self.menu,
-            &self.inventory,
-        ) {
+        if !drew_gameplay
+            && let Err(error) = draw_menu(
+                frame.scene_mut(),
+                &self.font,
+                &self.localizer,
+                &self.menu,
+                &self.inventory,
+            )
+        {
             return self.fail("menu rendering failed", error);
         }
+        self.audio.draw_audio_overlay(&self.font, frame.scene_mut());
         WindowAction::Continue
     }
 
@@ -332,6 +350,9 @@ impl Game for NomatodApplication {
 }
 
 pub fn run() -> Result<(), ApplicationError> {
+    crate::content::audio_resources::validate_embedded_audio_resources().map_err(|errors| {
+        ApplicationError(format!("embedded audio validation: {}", errors.join("; ")))
+    })?;
     let application = NomatodApplication::new()?;
     let failure = Rc::clone(&application.failure);
     run_game(
@@ -1865,5 +1886,43 @@ mod tests {
             application.event(PlatformEvent::CloseRequested, &window_state()),
             WindowAction::Exit
         );
+    }
+
+    #[test]
+    fn f3_and_f4_keys_toggle_audio_overlay_and_recording_mode() {
+        use syringa_p::audio::OverlayMode;
+
+        let mut application = test_application();
+        let mut input = Input::new();
+        let mut tick = 0;
+        assert!(!application.audio.audio_overlay_enabled());
+        tap_key(&mut application, &mut input, &mut tick, Key::F3);
+        assert!(application.audio.audio_overlay_enabled());
+        assert_eq!(application.audio.audio_overlay_mode(), OverlayMode::Live);
+        tap_key(&mut application, &mut input, &mut tick, Key::F4);
+        assert_eq!(
+            application.audio.audio_overlay_mode(),
+            OverlayMode::Recording
+        );
+
+        for _ in 0..40 {
+            update(&mut application, &mut input, &mut tick);
+        }
+        let mut scene = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Camera2 {
+                center: VectorPoint::default(),
+                viewport: VectorPoint::new(1280.0, 720.0),
+                world_height: 12.0,
+            },
+        );
+        let summary = application
+            .audio
+            .draw_audio_overlay(&application.font, &mut scene);
+        assert_eq!(summary.sections_drawn, 9);
+        assert!(scene.commands.len() > 1000);
+
+        tap_key(&mut application, &mut input, &mut tick, Key::F3);
+        assert!(!application.audio.audio_overlay_enabled());
     }
 }

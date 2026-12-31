@@ -1,4 +1,7 @@
-use syringa_p::audio::{AudioError, AudioOutput, FmSynth};
+use syringa_p::audio::{
+    AudioError, AudioOutput, FmSynth, NoteEventProducer, SequencerSnapshot, SfxEngineSnapshot,
+    VoiceKind, VoiceSnapshot,
+};
 use syringa_p::graphics::camera::GameCamera;
 use syringa_p::graphics::shadows::{ShadowSettings, draw_dynamic_shadow};
 use syringa_p::graphics::vector::{Scene, Transform2};
@@ -45,6 +48,8 @@ impl GameFeedback {
         };
         let mut particles = ParticleSystem::new(0xfeed, ParticleBudget::default());
         particles.set_intensity(settings.preferences.effect_intensity);
+        let mut synth = FmSynth::new(4, sample_rate);
+        synth.set_telemetry(VoiceKind::Sfx, None);
         Ok(Self {
             settings,
             level_order,
@@ -54,7 +59,7 @@ impl GameFeedback {
             )),
             particles,
             sfx: SfxDirector::new(4, 0x5eed),
-            synth: FmSynth::new(4, sample_rate),
+            synth,
             music: MusicDirector::new(cue, sample_rate)?,
             attack_ticks: 0,
             hit_ticks: 0,
@@ -219,6 +224,26 @@ impl GameFeedback {
 
     pub fn particle_count(&self, space: ParticleSpace) -> usize {
         self.particles.len(space)
+    }
+
+    pub fn set_music_note_tap(&mut self, producer: NoteEventProducer) {
+        self.music.set_note_event_tap(producer);
+    }
+
+    pub fn music_voice_snapshot(&self) -> VoiceSnapshot {
+        self.music.voice_snapshot()
+    }
+
+    pub fn music_sequencer_snapshot(&self) -> SequencerSnapshot {
+        self.music.sequencer_snapshot()
+    }
+
+    pub fn sfx_voice_snapshot(&self) -> VoiceSnapshot {
+        self.synth.voice_snapshot()
+    }
+
+    pub fn sfx_engine_snapshot(&self) -> SfxEngineSnapshot {
+        self.sfx.engine_snapshot()
     }
 
     pub fn sfx_stats(&self) -> SfxStats {

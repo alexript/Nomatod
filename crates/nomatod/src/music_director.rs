@@ -1,7 +1,9 @@
 use std::error::Error;
 use std::fmt;
 
-use syringa_p::audio::{Sequencer, SequencerError};
+use syringa_p::audio::{
+    NoteEventProducer, Sequencer, SequencerError, SequencerSnapshot, VoiceSnapshot,
+};
 
 use crate::campaign_music::{MusicCue, song_form};
 use crate::content::Id;
@@ -50,8 +52,10 @@ impl MusicDirector {
         validate_cue(cue)?;
         crate::content::audio_resources::validate_embedded_audio_resources()
             .map_err(|errors| MusicDirectorError::InvalidEmbeddedResources(errors.join("; ")))?;
+        let mut sequencer = Sequencer::from_form(song_form(cue).clone(), 8, sample_rate)?;
+        sequencer.set_cue_ids(Some(cue_numeric_id(cue)), None);
         Ok(Self {
-            sequencer: Sequencer::from_form(song_form(cue).clone(), 8, sample_rate)?,
+            sequencer,
             cue,
             pending_cue: None,
             music_id: music_id(cue),
@@ -69,6 +73,8 @@ impl MusicDirector {
         }
         self.sequencer.switch_form_at_loop(song_form(cue).clone())?;
         self.pending_cue = Some(cue);
+        self.sequencer
+            .set_cue_ids(Some(cue_numeric_id(self.cue)), Some(cue_numeric_id(cue)));
         Ok(())
     }
 
@@ -80,7 +86,23 @@ impl MusicDirector {
                 self.cue = cue;
                 self.music_id = music_id(cue);
             }
+            self.sequencer.set_cue_ids(
+                Some(cue_numeric_id(self.cue)),
+                self.pending_cue.map(cue_numeric_id),
+            );
         }
+    }
+
+    pub fn set_note_event_tap(&mut self, producer: NoteEventProducer) {
+        self.sequencer.set_note_event_tap(producer);
+    }
+
+    pub fn voice_snapshot(&self) -> VoiceSnapshot {
+        self.sequencer.voice_snapshot()
+    }
+
+    pub fn sequencer_snapshot(&self) -> SequencerSnapshot {
+        self.sequencer.snapshot()
     }
 
     pub fn cue(&self) -> MusicCue {
@@ -140,6 +162,15 @@ fn music_id(cue: MusicCue) -> Id {
         MusicCue::Level(level) => level_music_id(level).expect("validated music level"),
         MusicCue::Boss => Id("music.boss_signal".to_owned()),
         MusicCue::Evacuation => Id("music.evacuation_signal".to_owned()),
+    }
+}
+
+fn cue_numeric_id(cue: MusicCue) -> u32 {
+    match cue {
+        MusicCue::Menu => 0,
+        MusicCue::Boss => 1,
+        MusicCue::Evacuation => 2,
+        MusicCue::Level(level) => 10 + level,
     }
 }
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::telemetry::{
     EngineTelemetry, NoteEventKind, NoteEventProducer, SequencerNoteEvent, SequencerSnapshot,
-    SignalSource,
+    SignalSource, VoiceSnapshot,
 };
 
 use super::{
@@ -223,6 +223,11 @@ impl Sequencer {
     pub fn set_cue_ids(&mut self, current: Option<u32>, pending: Option<u32>) {
         self.current_cue = current;
         self.pending_cue = pending;
+    }
+
+    /// Snapshot of the sequencer's FM voice pool (slots, limit, and steals).
+    pub fn voice_snapshot(&self) -> VoiceSnapshot {
+        self.synth.voice_snapshot()
     }
 
     pub fn telemetry(&self) -> Option<&Arc<EngineTelemetry>> {
