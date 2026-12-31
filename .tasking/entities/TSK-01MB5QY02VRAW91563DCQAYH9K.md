@@ -5,8 +5,10 @@ kind: task
 title: Провести нагрузочные тесты музыки и сверку спектрограмм под скачками нагрузки
 priority: 40
 parent: STO-01MB5QWM47BA6SZ167578QKY1S
+depends_on:
+    - TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
 created_at: 2026-12-31T09:47:07.7395008Z
-updated_at: 2026-12-31T09:47:07.7395008Z
+updated_at: 2026-12-31T09:48:22.2607432Z
 completed_at: null
 reopened_at: null
 deleted_at: null
