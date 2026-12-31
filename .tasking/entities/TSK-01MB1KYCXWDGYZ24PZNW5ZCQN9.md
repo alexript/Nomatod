@@ -14,9 +14,10 @@ depends_on:
     - TSK-01MB1KYCFPBEE1REM9P893FVNG
 related_to:
     - TSK-01MB5QY1KC889EMWFHH5S2HH30
+    - TSK-01MB5QZE5YR4P0H7SGSWZAGS97
 result: 'Аудиодвижок оптимизирован: FM routing, carriers, master level и phase increments четырёх операторов вычисляются один при создании FmVoice, а не на каждом сэмпле. Существующие fixed-slot voice stealing, приоритеты, cooldowns, bypass и настройки качества сохранены. Добавлен --audio-performance-smoke: 8 голосов + delay/reverb/distortion, 48000 кадров за ~0.47s CPU при 1s аудио (0.47x realtime при бюджете <=2x), 0 аллокаций в callback после warmup, 0 underruns и отсутствие аллокаций при bypass. Feedback-smoke ранее подтвердил неизменность игрового результата при отключении эффектов. Сценарий добавлен в regression (28 headless scenarios). Проверки: fmt, clippy -D warnings, cargo test --workspace (305 тестов), итоговый regression. Коммит 59a35a4.'
 created_at: 2026-12-29T19:20:28.8601527Z
-updated_at: 2026-12-31T09:49:01.2713655Z
+updated_at: 2026-12-31T09:49:02.0495696Z
 completed_at: 2026-12-30T13:44:51.2824788Z
 reopened_at: null
 deleted_at: null
