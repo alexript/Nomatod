@@ -5,8 +5,10 @@ kind: task
 title: Диагностировать причины повсеместных заиканий музыки
 priority: 40
 parent: STO-01MB5QWM47BA6SZ167578QKY1S
+depends_on:
+    - TSK-01MB5QXZ5ENQRYTSYT81E3KHE5
 created_at: 2026-12-31T09:47:07.1029339Z
-updated_at: 2026-12-31T09:47:07.1029339Z
+updated_at: 2026-12-31T09:48:21.5704848Z
 completed_at: null
 reopened_at: null
 deleted_at: null
