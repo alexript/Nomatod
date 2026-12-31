@@ -5,8 +5,11 @@ kind: task
 title: Исправить жизненный цикл и переключение музыки без наслоений, шумов и пропаданий
 priority: 40
 parent: STO-01MB5QWME4TXPRJ66BB3HN2Q4F
+depends_on:
+    - TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
+    - TSK-01MB5QY0C8SGTQYBSBE9R61G4K
 created_at: 2026-12-31T09:47:08.3577354Z
-updated_at: 2026-12-31T09:47:08.3577354Z
+updated_at: 2026-12-31T09:48:23.0722413Z
 completed_at: null
 reopened_at: null
 deleted_at: null
