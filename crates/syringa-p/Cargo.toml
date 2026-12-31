@@ -17,5 +17,8 @@ ttf-parser.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lib]
 path = "src/lib.rs"

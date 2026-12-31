@@ -1,20 +1,25 @@
+use serde::{Deserialize, Serialize};
+
 const MAX_DELAY_SECONDS: f32 = 1.5;
 const MAX_DELAY_FEEDBACK: f32 = 0.85;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum AudioBus {
     Music,
     Sfx,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EffectKind {
     Delay,
     Reverb,
     Distortion,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct EffectSends {
     pub delay: f32,
     pub reverb: f32,
@@ -31,7 +36,8 @@ impl Default for EffectSends {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct DelayParameters {
     pub time_seconds: f32,
     pub feedback: f32,
@@ -48,7 +54,8 @@ impl Default for DelayParameters {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct ReverbParameters {
     pub room_size: f32,
     pub damping: f32,
@@ -65,7 +72,8 @@ impl Default for ReverbParameters {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct DistortionParameters {
     pub drive: f32,
     pub mix: f32,

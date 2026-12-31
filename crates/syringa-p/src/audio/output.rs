@@ -490,7 +490,7 @@ fn drain_commands(
                 frequency,
                 velocity,
             } => {
-                sfx_synth.note_on_with_id(id, *patch, frequency, velocity);
+                sfx_synth.note_on_with_role(id, super::VoiceKind::Sfx, *patch, frequency, velocity);
             }
             AudioCommand::StopFm { id } => {
                 synth.note_off(id);
