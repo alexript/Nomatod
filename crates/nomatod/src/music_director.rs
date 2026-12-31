@@ -10,6 +10,7 @@ use crate::content::Id;
 pub enum MusicDirectorError {
     InvalidLevel(u32),
     Sequencer(SequencerError),
+    InvalidEmbeddedResources(String),
 }
 
 impl fmt::Display for MusicDirectorError {
@@ -17,6 +18,12 @@ impl fmt::Display for MusicDirectorError {
         match self {
             Self::InvalidLevel(level) => write!(formatter, "invalid music level {level}"),
             Self::Sequencer(error) => error.fmt(formatter),
+            Self::InvalidEmbeddedResources(errors) => {
+                write!(
+                    formatter,
+                    "embedded music resource validation failed: {errors}"
+                )
+            }
         }
     }
 }
@@ -41,6 +48,8 @@ pub struct MusicDirector {
 impl MusicDirector {
     pub fn new(cue: MusicCue, sample_rate: u32) -> Result<Self, MusicDirectorError> {
         validate_cue(cue)?;
+        crate::content::audio_resources::validate_embedded_audio_resources()
+            .map_err(|errors| MusicDirectorError::InvalidEmbeddedResources(errors.join("; ")))?;
         Ok(Self {
             sequencer: Sequencer::new(score(cue), 8, sample_rate)?,
             cue,

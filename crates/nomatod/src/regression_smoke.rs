@@ -3,7 +3,8 @@ use std::process::ExitCode;
 type Scenario = (&'static str, fn() -> ExitCode);
 
 pub fn run() -> ExitCode {
-    let scenarios: [Scenario; 31] = [
+    let scenarios: [Scenario; 32] = [
+        ("embedded audio", crate::embedded_audio_smoke::run),
         ("artifact catalog", crate::artifact_catalog_smoke::run),
         ("campaign enemies", crate::campaign_enemies_smoke::run),
         ("campaign routes", crate::campaign_routes_smoke::run),

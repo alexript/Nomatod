@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use syringa_p::audio::resources::SfxResource;
 use syringa_p::audio::{AudioError, AudioOutput, FmNoteId, FmPatch, FmSynth};
 
-use crate::content::audio_resources::{embedded_builtin_patches, embedded_sfx_resources};
+use crate::content::audio_resources::{embedded_patch_catalog, embedded_sfx_resources};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GameSound {
@@ -52,22 +52,42 @@ impl GameSound {
     ];
 
     pub fn resource(self) -> &'static SfxResource {
-        let index = GameSound::ALL
+        let id = self.resource_id();
+        embedded_sfx_resources()
             .iter()
-            .position(|candidate| *candidate == self)
-            .unwrap_or(0);
-        &embedded_sfx_resources()[index]
+            .find(|resource| resource.id == id)
+            .expect("every GameSound ID has an embedded SFX resource")
     }
 
     pub fn resource_id(self) -> &'static str {
-        self.resource().id.as_str()
+        match self {
+            Self::Footstep => "sfx.footstep",
+            Self::Land => "sfx.land",
+            Self::Jump => "sfx.jump",
+            Self::MarksmanAttack => "sfx.marksman_attack",
+            Self::MageAttack => "sfx.mage_attack",
+            Self::BombardierAttack => "sfx.bombardier_attack",
+            Self::FighterAttack => "sfx.fighter_attack",
+            Self::RoboticistAttack => "sfx.roboticist_attack",
+            Self::GeneralistAttack => "sfx.generalist_attack",
+            Self::Hit => "sfx.hit",
+            Self::Explosion => "sfx.explosion",
+            Self::Pickup => "sfx.pickup",
+            Self::Equip => "sfx.equip",
+            Self::Death => "sfx.death",
+            Self::Boss => "sfx.boss",
+            Self::Evacuation => "sfx.evacuation",
+            Self::UiMove => "sfx.ui_move",
+            Self::UiConfirm => "sfx.ui_confirm",
+            Self::UiCancel => "sfx.ui_cancel",
+        }
     }
 
     pub fn definition(self) -> SoundDefinition {
         let resource = self.resource();
         SoundDefinition {
             patch: resource
-                .effective_patch(embedded_builtin_patches())
+                .effective_patch(embedded_patch_catalog())
                 .expect("embedded SFX patch is valid"),
             frequency: resource.frequency,
             velocity: resource.velocity,

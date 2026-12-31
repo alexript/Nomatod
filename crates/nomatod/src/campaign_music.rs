@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use syringa_p::audio::Score;
 
-use crate::content::audio_resources::{embedded_builtin_patches, embedded_music_resources};
+use crate::content::audio_resources::{embedded_music_resources, embedded_patch_catalog};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MusicCue {
@@ -48,7 +48,7 @@ pub fn cue_resource_id(cue: MusicCue) -> &'static str {
 fn cached_scores() -> &'static BTreeMap<String, Score> {
     static CACHE: OnceLock<BTreeMap<String, Score>> = OnceLock::new();
     CACHE.get_or_init(|| {
-        let catalog = embedded_builtin_patches();
+        let catalog = embedded_patch_catalog();
         embedded_music_resources()
             .iter()
             .map(|resource| {
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn cached_scores_match_json_resources_and_validate() {
-        let catalog = embedded_builtin_patches();
+        let catalog = embedded_patch_catalog();
         for resource in crate::content::audio_resources::embedded_music_resources() {
             let expected = resource.to_score(catalog).unwrap();
             assert_eq!(cached_scores().get(&resource.id), Some(&expected));
