@@ -7,9 +7,29 @@ priority: 40
 parent: TSK-01MB5R93PBXS8E8AY6QE2W6MA7
 depends_on:
     - SUB-01MB65GQMWA2VC1V27VZ243DF1
+result: |-
+    Выполнена подзадача 4/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит `1e69fc7`.
+
+    1) Отображение панели через штатный `Renderer` движка в окне syringa-p:
+       - Бинарник `crates/syringa-p/src/bin/audio_graphs_smoke.rs` генерирует реальный звук движка (`FmSynth` с `VoiceKind::Music` и `VoiceKind::Sfx` под `EngineTelemetry`, `Sequencer` с партитурой/формой и `note_event_ring`, `AudioEffects` с посылами на delay/reverb, реальные PCM шины/мастера и `OutputMetricsSnapshot`), создаёт `AudioDebugOverlay`, рисует 24 кадра через `run_game` -> `Frame::scene_mut()` (`Renderer::render_scene`): кадры 0–9 в `Live`, с 10-го кадра переходит в `Recording` (`seek_seconds`/`zoom`, смена курсора на 18-м кадре) на одном коде отрисовки. Перед окном строит standalone `to_scene` и проверяет непустой mesh. Имя игры в файлах syringa-p не упоминается (`package_boundaries` зелёный).
+       - Локально на Windows прошёл и вручную, и автотестом: `Audio graphs Renderer smoke passed: presented=24 frames, live_sections=9, recording_sections=9, last_commands=2163`.
+       - Интеграционный автотест `crates/syringa-p/tests/audio_graphs_renderer.rs` запускает бинарник дочерним процессом (на Linux без display — через `xvfb-run`, при отсутствии и того — чистый skip) и проверяет код выхода 0 и маркер успеха. Локально прошёл (12.6 с с GPU инициализацией).
+       - Команда `cargo run -p syringa-p --release --bin audio_graphs_smoke` добавлена в платформенные smoke-шаги `.github/workflows/ci.yml` (на Linux под `xvfb-run`).
+
+    2) Интеграция в диагностический оверлей игры по переключателю (`crates/nomatod`):
+       - Переключатели: CLI-флаг `--audio-debug-overlay` (обрабатывается в `main.rs` как запуск интерактивного приложения с включённым оверлеем, флаг также добавлен в `DiagnosticsConfig` (`show_audio`) и `--diagnostics-smoke` парсер в syringa-p); в игре клавиша `F3` переключает панель, а при активной панели `F4` переключает `Live`/`Recording` (`Key::F3`/`F4` добавлены в `syringa_p::input::Key` и `map_key`, свободны от всех биндингов игры). При пересоздании `ApplicationAudio` на уровне состояние включённого оверлея сохраняется.
+       - `NomatodApplication::render` рисует `audio.draw_audio_overlay(&font, frame.scene_mut())` поверх игровой или меню-сцены в координатах её камеры (камера смещена в мире — `draw_overlay` корректно размещает панель в видимом clip-диапазоне, проверено тестами).
+       - `ApplicationAudio` использует `AudioOutput::new_with_telemetry` с общим `Arc<EngineTelemetry>` (по умолчанию телеметрия выключена — нулевой overhead, когда оверлей закрыт). Когда включён, в `stream_audio` копит реальные `stereo` сэмплы в оверлей, публикует метрики `output.metrics_snapshot()` и `queue_fill_ratio()`, записывает фактические уровни шин `music`/`sfx`, снимки голосов (`MusicDirector::voice_snapshot` из нового `Sequencer::voice_snapshot` и `FmSynth` SFX), `SfxEngineSnapshot` из `SfxDirector` и `SequencerSnapshot` (с числовыми `current_cue`/`pending_cue` через `set_cue_ids` в `MusicDirector`), а также нотные события из `note_event_ring` с пересчётом времени относительно старта окна оверлея.
+
+    3) Найденный и исправленный при реальном smoke баг стека Windows:
+       - Живой запуск `nomatod.exe` вскрыл переполнение стека главного потока (`0xc00000fd` в `__chkstk`): на Windows резерв стека главного потока по умолчанию 1 МБ (на Linux/macOS — 8 МБ), а в debug-сборке вложенные конструкторы `with_save_store -> ApplicationAudio::new -> GameFeedback::new -> MusicDirector::new` потребляли ~800+ КБ, и добавление полей оверлея/телеметрии перевесило порог. Проверено через `git stash`, что чистый HEAD впритык помещался.
+       - Исправлено двумя мерами: в `crates/nomatod/build.rs` бинарям MSVC выставляется `/STACK:8388608` (8 МБ, выравнивание с Linux/macOS; проверено чтением `SizeOfStackReserve` в PE = 8.0 МБ) и `validate_embedded_audio_resources` кэширует детерминированный результат статической проверки через `OnceLock` с прогревом в начале `application::run()` на мелком стеке (устраняет и лишнее повторное валидирование 27 ресурсов при каждом рестарте уровня).
+       - После исправления `nomatod.exe` и `nomatod.exe --audio-debug-overlay` отработали по 8 секунд каждый без переполнения стека, паник и ошибок аудио (`exit=124` от timeout, stderr пуст).
+
+    4) Проверки: автотесты игры `audio_overlay_toggle_draws_live_and_recording_panels_and_disables_cleanly` (переключатель, Live/Recording с перемоткой/масштабом, тесселяция, 0 команд при выключении) и `f3_and_f4_keys_toggle_audio_overlay_and_recording_mode` (реальные нажатия F3/F4 через `Input`/`update`), тест парсинга `--audio-debug-overlay` в `DiagnosticsConfig`, оба новых renderer smoke теста. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` (включая `content_audit` 44 ресурса и все GlobalAlloc-тесты) успешны. `AGENTS.md` обновлён описанием `audio::viz`, оконного smoke и переключателей оверлея игры.
 created_at: 2026-12-31T13:44:33.1806121Z
-updated_at: 2026-12-31T13:44:33.1806121Z
-completed_at: null
+updated_at: 2026-12-31T14:56:42.3404756Z
+completed_at: 2026-12-31T14:56:42.3404756Z
 reopened_at: null
 deleted_at: null
 ---
