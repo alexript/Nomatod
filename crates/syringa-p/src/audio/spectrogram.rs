@@ -732,7 +732,7 @@ fn draw_spectrogram_into(
     .draw(font, scene, title);
 
     TextRun {
-        origin: VectorPoint::new(plot.px0 - 0.95 * plot.unit, plot.py1 + 0.08 * plot.unit),
+        origin: VectorPoint::new(plot.px0 - 0.95 * plot.unit, plot.py1 + 0.32 * plot.unit),
         color: options.text_color,
         style: label_style,
     }

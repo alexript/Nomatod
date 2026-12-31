@@ -420,6 +420,135 @@ fn lyon_point(point: VectorPoint) -> lyon::math::Point {
     lyon::math::point(point.x, point.y)
 }
 
+/// Serializes a vector `Scene` to a self-contained SVG document using its camera mapping.
+pub fn scene_to_svg(scene: &Scene, width_px: u32, height_px: u32) -> String {
+    let width = width_px.max(1) as f32;
+    let height = height_px.max(1) as f32;
+    let mut svg = String::with_capacity(scene.commands.len() * 160 + 512);
+    svg.push_str(&format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width_px}\" height=\"{height_px}\" viewBox=\"0 0 {width_px} {height_px}\">\n<title>syringa-p vector scene</title>\n"
+    ));
+    svg.push_str(&format!(
+        "<rect x=\"0\" y=\"0\" width=\"{width:.2}\" height=\"{height:.2}\" fill=\"{}\"/>\n",
+        svg_color(scene.clear, false)
+    ));
+
+    let pixels_per_unit = if scene.camera.world_height > 0.0 {
+        scene.camera.viewport.y / scene.camera.world_height
+    } else {
+        1.0
+    };
+    let map_point = |point: VectorPoint, transform: Transform2| -> (f32, f32) {
+        let world = transform.apply(VectorPoint::new(svg_finite(point.x), svg_finite(point.y)));
+        let clip = scene.camera.world_to_clip(world);
+        (
+            (svg_finite(clip.x) + 1.0) * 0.5 * width,
+            (1.0 - svg_finite(clip.y)) * 0.5 * height,
+        )
+    };
+
+    for command in &scene.commands {
+        let transform = command.transform;
+        let mut path_data = String::new();
+        for cmd in &command.path.commands {
+            match cmd {
+                PathCommand::MoveTo(point) => {
+                    let (x, y) = map_point(*point, transform);
+                    path_data.push_str(&format!("M {x:.2} {y:.2} "));
+                }
+                PathCommand::LineTo(point) => {
+                    let (x, y) = map_point(*point, transform);
+                    path_data.push_str(&format!("L {x:.2} {y:.2} "));
+                }
+                PathCommand::QuadraticTo(control, to) => {
+                    let (cx, cy) = map_point(*control, transform);
+                    let (x, y) = map_point(*to, transform);
+                    path_data.push_str(&format!("Q {cx:.2} {cy:.2} {x:.2} {y:.2} "));
+                }
+                PathCommand::CubicTo(c1, c2, to) => {
+                    let (x1, y1) = map_point(*c1, transform);
+                    let (x2, y2) = map_point(*c2, transform);
+                    let (x, y) = map_point(*to, transform);
+                    path_data
+                        .push_str(&format!("C {x1:.2} {y1:.2} {x2:.2} {y2:.2} {x:.2} {y:.2} "));
+                }
+                PathCommand::Close => {
+                    path_data.push_str("Z ");
+                }
+            }
+        }
+        let path_data = path_data.trim_end();
+        if path_data.is_empty() {
+            continue;
+        }
+        let scale = ((transform.scale.x.abs() + transform.scale.y.abs()) * 0.5).max(0.01);
+        let scale_factor = scale.max(0.01)
+            * if pixels_per_unit.is_finite() {
+                pixels_per_unit.abs().max(0.01)
+            } else {
+                1.0
+            };
+        match command.paint {
+            Paint::Fill(fill) => {
+                let opacity = svg_opacity_attr(fill.color, "fill-opacity");
+                svg.push_str(&format!(
+                    "<path d=\"{path_data}\" fill=\"{}\"{opacity}/>\n",
+                    svg_color(fill.color, false)
+                ));
+            }
+            Paint::Stroke(stroke) => {
+                let stroke_width = (svg_finite(stroke.width).abs() * scale_factor).max(0.1);
+                let opacity = svg_opacity_attr(stroke.color, "stroke-opacity");
+                svg.push_str(&format!(
+                    "<path d=\"{path_data}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{stroke_width:.3}\"{opacity} stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n",
+                    svg_color(stroke.color, false)
+                ));
+            }
+        }
+    }
+    svg.push_str("</svg>\n");
+    svg
+}
+
+fn svg_finite(value: f32) -> f32 {
+    if value.is_finite() { value } else { 0.0 }
+}
+
+fn svg_opacity_attr(color: Color, attr: &str) -> String {
+    let alpha = svg_finite(color.a).clamp(0.0, 1.0);
+    if alpha < 0.999 {
+        format!(" {attr}=\"{alpha:.3}\"")
+    } else {
+        String::new()
+    }
+}
+
+fn svg_color(color: Color, _stroke: bool) -> String {
+    let channel = |value: f32| (svg_finite(value).clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        channel(color.r),
+        channel(color.g),
+        channel(color.b)
+    )
+}
+
+/// Writes `scene_to_svg` output to `path`, creating parent directories if needed.
+pub fn save_scene_svg(
+    scene: &Scene,
+    width_px: u32,
+    height_px: u32,
+    path: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
+    let path = path.as_ref();
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, scene_to_svg(scene, width_px, height_px))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

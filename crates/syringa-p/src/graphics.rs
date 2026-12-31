@@ -8,6 +8,7 @@
 pub mod camera;
 pub mod effects;
 pub mod layers;
+pub mod offscreen;
 pub mod parallax;
 mod postprocess;
 pub mod shadows;
@@ -28,8 +29,10 @@ use winit::window::Window;
 use crate::app::WindowSize;
 use effects::ScreenEffects;
 use layers::BatchedScene;
+pub use offscreen::{OffscreenFrame, OffscreenSceneRenderer};
 use postprocess::PostProcessGpu;
 use vector::{Camera2, Scene, VectorMesh, VectorPoint};
+pub use vector::{save_scene_svg, scene_to_svg};
 use vector_gpu::VectorGpu;
 
 /// Linear RGBA color used by vector vertices and render targets.
@@ -84,6 +87,8 @@ pub enum GraphicsError {
         operation: &'static str,
         source: SurfaceError,
     },
+    /// Offscreen rendering, readback, or PNG encoding failure.
+    Offscreen(String),
 }
 
 impl fmt::Display for GraphicsError {
@@ -100,6 +105,7 @@ impl fmt::Display for GraphicsError {
             Self::Surface { operation, source } => {
                 write!(formatter, "GPU surface failed during {operation}: {source}")
             }
+            Self::Offscreen(message) => write!(formatter, "offscreen rendering failed: {message}"),
         }
     }
 }
@@ -112,6 +118,7 @@ impl Error for GraphicsError {
             Self::RequestDevice(error) => Some(error),
             Self::Vector(error) => Some(error),
             Self::Surface { source, .. } => Some(source),
+            Self::Offscreen(_) => None,
         }
     }
 }

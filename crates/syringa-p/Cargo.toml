@@ -10,6 +10,7 @@ bytemuck.workspace = true
 cpal.workspace = true
 gilrs.workspace = true
 lyon.workspace = true
+png.workspace = true
 pollster.workspace = true
 ringbuf.workspace = true
 serde.workspace = true
