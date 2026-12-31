@@ -5,8 +5,12 @@ kind: task
 title: Спроектировать формат ресурсов музыки, FM-патчей и SFX с валидацией
 priority: 30
 parent: STO-01MB5QWN47V5JJRKJHMQFHRY5Y
+depends_on:
+    - TSK-01MB5QXYK89ZSH28VK0K1CJQBB
+    - TSK-01MB5QZC6ZBYD2CXS30DZVX4YH
+    - TSK-01MB5QZD6F39E2YQS9WTZEY4PA
 created_at: 2026-12-31T09:47:51.8205704Z
-updated_at: 2026-12-31T09:47:51.8205704Z
+updated_at: 2026-12-31T09:48:27.0118092Z
 completed_at: null
 reopened_at: null
 deleted_at: null
