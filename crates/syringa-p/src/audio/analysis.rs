@@ -7,7 +7,8 @@
 use std::f32::consts::{PI, TAU};
 
 /// Window functions for spectral analysis and leakage control.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum WindowFunction {
     Rectangular,
     Hann,
