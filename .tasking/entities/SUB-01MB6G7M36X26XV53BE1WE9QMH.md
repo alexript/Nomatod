@@ -5,9 +5,21 @@ kind: subtask
 title: Модель партитуры редактора (8 дорожек, паттерны, разделы, переходы) и пианоролл/трекер-редактор с undo/redo
 priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
+result: |-
+    Выполнено, коммит 4bb5d45 (`feat(audio-editor): score project model, patterns/form transitions and piano-roll editor`).
+
+    Что сделано:
+    - В `syringa-audio-editor` добавлены только разрешённые зависимости `serde` и `serde_json` из workspace (`syringa-p` — единственная workspace-зависимость, от игры зависимости нет).
+    - Новые модули `src/project.rs` (модель `EditorProject`, `EditorTrack`, `EditorPattern`, `EditorSection`, `SequencerFocus`) и `src/score_view.rs` (панель параметров с окном видимых строк и трекер/пианоролл-сетка на `Scene`/`VectorPath`/`VectorFont`).
+    - Модель по умолчанию `demo_project_8_tracks()`: 8 дорожек с 8 разными пресетами и нотами, полифонические `lanes` (аккорды через `Track::from_patch_slot` + `NoteOnLane`/`NoteOffLane`), 2 паттерна, 3 раздела с `repeats` и `variation_pattern_index`, `loop_form`, настройки `MusicTransitionsResource`. Публичный доступ: `app.state.project`.
+    - Полное редактирование: add/remove/move/pitch/duration/velocity нот с клампами внутри `loop_ticks` и проверкой `Score::validate`; патчи дорожек (`set_track_preset`/`set_track_patch`), `lanes`, `muted`/`solo`, `active_track_count` 4..=8, темп с признаком 120–180 BPM, `loop_ticks` с отказом при выходе нот за границы; CRUD паттернов и разделов, порядок следования (`reorder_section`, `move_section_*`), вариации, `loop_form`, переходы (`LoopBoundary` -> `switch_form_at_loop` + `set_patch_slots`, `SectionBoundary` -> `switch_section_at_boundary`, `Immediate` -> пересоздание `Sequencer` с целевым разделом — `apply_transition_to_sequencer`). Undo/redo до 64 шагов с точным восстановлением (`PartialEq`/JSON).
+    - Сборка движка: `build_patch_slots()` (индекс слота совпадает с `ProgramSlot`), `build_pattern_score(pattern_index, respect_mute_solo)` (с учётом mute/solo/active_track_count), `build_song_form(respect_mute_solo)` с `SongForm::validate()`.
+    - UI панели `Sequencer`: слева скроллируемое окно 16 строк параметров (`selected_row`, шрифт с обрезкой по ширине), справа векторная сетка пианоролла (32 шага с автоскроллом за курсором, колонка 8 дорожек с M/S и патчем, линейка долей, цветные ноты с яркостью/полосой velocity, рамка выбранной ноты, перекрестие курсора, линия `playhead_tick`, лента разделов).
+    - Клавиатура/геймпад: `G` на Sequencer переключает `Params`/`Grid`; в Grid стрелки/WASD/DPad двигают курсор, `R`/gamepad `West` toggle note, `Backspace` удаление, `Q`/`E` полутон, `F`/gamepad `North`/`RightTrigger` длительность, `LeftTrigger` предыдущая длительность, `U`/`Shift+U` velocity; глобально `Ctrl+Z` Undo и `Ctrl+Y` (или `Ctrl+Shift+Z`) Redo. Новые Copy-варианты `EditorAction` обрабатываются в `EditorState` и `EditorApp`. Все прежние публичные типы, `ENGINE_CAPABILITY_REGISTRY` (49), `EditorPanel::ALL` и старые тесты сохранены без изменений.
+    - Проверки: LF во всех `.rs`, запрещённой подстроки имени игры нет. `cargo fmt --all -- --check` (exit 0), `cargo clippy --workspace --all-targets -- -D warnings` (exit 0), `cargo test --workspace` (exit 0; в т.ч. 19 тестов редактора, все тесты движка и игры зелёные).
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:51:48.9669834Z
-completed_at: null
+updated_at: 2026-12-31T17:13:24.6357396Z
+completed_at: 2026-12-31T17:13:24.6357396Z
 reopened_at: null
 deleted_at: null
 ---
