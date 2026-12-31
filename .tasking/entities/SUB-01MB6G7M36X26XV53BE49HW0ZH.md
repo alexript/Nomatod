@@ -7,9 +7,20 @@ priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
 depends_on:
     - SUB-01MB6G7M36X26XV53BE1WE9QMH
+result: |-
+    Выполнено, коммит 5b44d97 (`feat(audio-editor): full FM patch inspector, patch curves, preset library and JSON IO`).
+
+    Что сделано:
+    - Новый модуль `src/patch_lab.rs` (`pub mod patch_lab` + реэкспорты в `lib.rs`): `PatchInspector`, `PatchInspectorScope` (`Operators`, `Matrix`, `Global`, `Library`, `ALL`/`step`/`title`), `PatchParam` (37 параметров включая `OPERATOR_FIELDS` из 9 полей), `PatchLibrary`. Состояние хранится в `EditorState.inspector` и `EditorState.patch_library`.
+    - Все поля инспектора доступны штатной навигацией строк `row_count`/`row_label_value`/`NextRow`/`Increase`/`Decrease` через `param_rows()` и `apply_patch_param(param, direction)` с точными клампами диапазонов `FmPatch::validate`: 9 полей каждого из 4 операторов (`operator_index`), 16 весов `modulation` (через `matrix_row`/`matrix_col` + `ModWeight`, а также публичные `set/adjust_modulation_weight`) и 4 `carriers`, `algorithm`, `master_level`, `velocity_sensitivity`, `pan`, `sends` (3), все 4 поля `lfo`, оба поля `pitch_envelope`, плюс `frequency_hz` и `velocity` для ноты прослушивания. `EditorState::current_patch()` на `Patches` возвращает редактируемый `inspector.patch`, `sync_fields_from_inspector()` держит поля `pan`, sends, `frequency_hz`, `velocity` синхронными.
+    - Графики огибающих и кривых модуляции средствами движка (`draw_audio_frame` -> `PlotArea::draw_polyline` в `UiRect` панели `Patches`): (1) ADSR кривая выбранного оператора по формуле `Envelope` движка, (2) кривая pitch/LFO модуляции в центах (pitch envelope + vibrato с учётом delay/rate), (3) измеренная RMS-огибающая реального 0.5-с рендера `FmSynth` (`analysis::rms_level`, `note_off` в середине). Кэши точек пересчитываются только при правках (`refresh_curves`), не в `draw`.
+    - Библиотека: все 14 пресетов + `builtin_patch_resources()` без дублей `id` (`validate_patch_catalog(catalog()) == Ok(())` — готово для SFX!), `catalog() -> &[PatchResource]`, upsert пользовательских `save_custom(id, patch)` (встроенные read-only), `save_patch_as` с уникальными суффиксами, `sanitize_patch_id`. Применение библиотечного патча в инспектор (`load_selected_library_entry`), назначение патча инспектора дорожке проекта (`assign_inspector_patch_to_track`, попадает в `patch_slots`).
+    - JSON схема и валидация: `patch_json`, `load_patch_from_json` (`PatchResource::from_json`, атомарно — при ошибке патч не меняется), `save_patch_json_to`/`load_patch_json_from`, `validate_and_roundtrip_current_patch`, `patch_validation_errors`. Горячие клавиши `Patches`: `Q`/`E` scope, `F` оператор, `L` загрузить из библиотеки, `O` сохранить в библиотеку, `B` назначить на `cursor_track`, `J` экспорт JSON в `target/audio-diagnostics/editor/patches/`, `N` импорт JSON, `Y` (без Ctrl) validate+roundtrip, `V` toggle `live_audition`.
+    - Мгновенное прослушивание (`live_audition = true` по умолчанию): правки патча/frequency/velocity в `EditorApp::handle_action` и `handle_input` автоматически играют ноту (`auto_audition_count`), не сбивая ручной `audition_count` (явный `Audition` — ровно +1). `render_offline_preview` использует реальный `FmNoteId` и рендерит release-фазу после `note_off`.
+    - Проверки: LF во всех `.rs`, нет запрещённой подстроки, прежние тесты зелёные. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` — все exit 0 (27 тестов редактора, включая проверки реального изменения PCM/стерео/sends всех групп параметров, влияния кривых, JSON ошибок без порчи состояния и тесселяции всех панелей/scope).
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:52:09.2578319Z
-completed_at: null
+updated_at: 2026-12-31T17:30:23.1700331Z
+completed_at: 2026-12-31T17:30:23.1700331Z
 reopened_at: null
 deleted_at: null
 ---
