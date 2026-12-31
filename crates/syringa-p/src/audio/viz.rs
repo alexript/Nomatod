@@ -17,8 +17,12 @@ use crate::graphics::text::{TextRun, TextStyle, VectorFont};
 use crate::graphics::ui::UiRect;
 use crate::graphics::vector::{Fill, Paint, Scene, Stroke, Transform2, VectorPath, VectorPoint};
 
+mod effects_load_panels;
 mod instrument_panels;
+mod overlay_panel;
+pub use effects_load_panels::*;
 pub use instrument_panels::*;
+pub use overlay_panel::*;
 
 pub const VIZ_CYAN: Color = Color::rgba(0.32, 0.86, 0.92, 1.0);
 pub const VIZ_AMBER: Color = Color::rgba(0.98, 0.72, 0.24, 1.0);
@@ -163,6 +167,30 @@ impl PlotArea {
 }
 
 /// Draws panel background, title, legend, axes with units and grid; returns inner plot area.
+/// Draws text scaled down when necessary so its layout width never exceeds `max_width`.
+pub fn draw_fitted_text(
+    font: &VectorFont<'_>,
+    scene: &mut Scene,
+    origin: VectorPoint,
+    text: &str,
+    mut style: TextStyle,
+    color: Color,
+    max_width: f32,
+) {
+    let layout = font.layout(text, style);
+    if layout.width > max_width.max(0.01) && layout.width > 1e-6 {
+        let ratio = (max_width / layout.width).clamp(0.15, 1.0);
+        style.font_size *= ratio;
+        style.line_height *= ratio;
+    }
+    TextRun {
+        origin,
+        color,
+        style,
+    }
+    .draw(font, scene, text);
+}
+
 /// Title, axis ranges/units, and legend describing one framed graph panel.
 #[derive(Debug, Clone, Copy)]
 pub struct AudioAxesSpec<'a> {
@@ -227,17 +255,20 @@ pub fn draw_audio_frame(
     draw_viz_rect(scene, plot_rect, VIZ_PLOT_BG);
 
     let text_origin_y = frame.max.y - font_size * 1.45;
-    TextRun {
-        origin: VectorPoint::new(frame.min.x + width * 0.015, text_origin_y),
-        color: VIZ_TEXT,
-        style: TextStyle {
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(frame.min.x + width * 0.015, text_origin_y),
+        title,
+        TextStyle {
             font_size,
             line_height: font_size * 1.2,
             max_width: None,
             align: crate::graphics::text::TextAlign::Left,
         },
-    }
-    .draw(font, scene, title);
+        VIZ_TEXT,
+        width * 0.33,
+    );
 
     let mut legend_x = plot_rect.min.x + (plot_rect.max.x - plot_rect.min.x) * 0.35;
     let legend_y = text_origin_y;
@@ -252,16 +283,17 @@ pub fn draw_audio_frame(
             item.color,
         );
         legend_x += swatch + font_size * 0.3;
+        let item_w = font.layout(&item.label, label_style).width;
+        if legend_x + item_w > plot_rect.max.x {
+            break;
+        }
         TextRun {
             origin: VectorPoint::new(legend_x, legend_y),
             color: VIZ_TEXT,
             style: label_style,
         }
         .draw(font, scene, &item.label);
-        legend_x += text_width_approx(&item.label, label_style.font_size) + font_size * 1.1;
-        if legend_x > plot_rect.max.x {
-            break;
-        }
+        legend_x += item_w + font_size * 1.1;
     }
 
     for i in 0..=4_usize {
@@ -299,13 +331,20 @@ pub fn draw_audio_frame(
             0.008 * (height / 4.0),
         );
         let label = format_axis_value(value, x_unit);
-        let approx_w = text_width_approx(&label, label_style.font_size);
-        TextRun {
-            origin: VectorPoint::new(x - approx_w * 0.5, frame.min.y + font_size * 0.25),
-            color: VIZ_MUTED_TEXT,
-            style: label_style,
-        }
-        .draw(font, scene, &label);
+        let label_w = font.layout(&label, label_style).width.min(width * 0.95);
+        let origin_x = (x - label_w * 0.5).clamp(
+            frame.min.x + width * 0.005,
+            (frame.max.x - label_w - width * 0.005).max(frame.min.x + width * 0.005),
+        );
+        draw_fitted_text(
+            font,
+            scene,
+            VectorPoint::new(origin_x, frame.min.y + font_size * 0.25),
+            &label,
+            label_style,
+            VIZ_MUTED_TEXT,
+            width * 0.2,
+        );
     }
 
     TextRun {

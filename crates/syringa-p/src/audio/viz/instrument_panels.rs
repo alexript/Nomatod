@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use super::draw_fitted_text;
 use super::{
     AudioAxesSpec, AudioLegendItem, PlotArea, VIZ_AMBER, VIZ_BORDER, VIZ_CYAN, VIZ_GREEN,
     VIZ_MAGENTA, VIZ_MUTED_TEXT, VIZ_RED, VIZ_TEXT, VIZ_VIOLET, draw_audio_frame, draw_viz_line,
@@ -260,24 +261,27 @@ pub fn draw_voice_polyphony_panel(
         "M {active_music}/{limit_music}  S {active_sfx}/{limit_sfx}  steals {total_steals}  util {:.0}%",
         utilization_ratio * 100.0
     );
-    TextRun {
-        origin: VectorPoint::new(
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(
             area.rect.min.x,
             area.rect.max.y - (frame_rect.max.y - frame_rect.min.y).abs() * 0.075,
         ),
-        color: if utilization_ratio > 0.98 {
-            VIZ_AMBER
-        } else {
-            VIZ_TEXT
-        },
-        style: TextStyle {
+        &status,
+        TextStyle {
             font_size: (frame_rect.max.y - frame_rect.min.y).abs() * 0.062,
             line_height: 0.08,
             max_width: None,
             align: crate::graphics::text::TextAlign::Left,
         },
-    }
-    .draw(font, scene, &status);
+        if utilization_ratio > 0.98 {
+            VIZ_AMBER
+        } else {
+            VIZ_TEXT
+        },
+        plot_w(&area),
+    );
 
     VoicePanelSummary {
         active_music,
@@ -673,19 +677,22 @@ pub fn draw_note_timeline_panel(
             span_slice.len()
         )
     };
-    TextRun {
-        origin: VectorPoint::new(
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(
             area.rect.min.x + 0.03,
             span_area.rect.max.y + (area.rect.max.y - span_area.rect.max.y) * 0.25,
         ),
-        color: if snapshot.is_some_and(|s| s.pending_cue.is_some() || s.pending_switch) {
+        &status_text,
+        status_style,
+        if snapshot.is_some_and(|s| s.pending_cue.is_some() || s.pending_switch) {
             VIZ_AMBER
         } else {
             VIZ_TEXT
         },
-        style: status_style,
-    }
-    .draw(font, scene, &status_text);
+        plot_w(&span_area),
+    );
 
     NoteTimelinePanelSummary {
         anomalies,
@@ -861,20 +868,23 @@ pub fn draw_sfx_events_panel(
         snapshot.dropped_events,
         snapshot.volume
     );
-    TextRun {
-        origin: VectorPoint::new(
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(
             area.rect.min.x,
             top_bar_bottom + top_bar_h + (frame_rect.max.y - frame_rect.min.y).abs() * 0.015,
         ),
-        color: VIZ_TEXT,
-        style: TextStyle {
+        &status,
+        TextStyle {
             font_size: (frame_rect.max.y - frame_rect.min.y).abs() * 0.055,
             line_height: 0.08,
             max_width: None,
             align: crate::graphics::text::TextAlign::Left,
         },
-    }
-    .draw(font, scene, &status);
+        VIZ_TEXT,
+        plot_w(&area),
+    );
 
     let mut summary = SfxPanelSummary {
         played_drawn: 0,

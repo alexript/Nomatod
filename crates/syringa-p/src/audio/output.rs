@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use ringbuf::traits::{Consumer, Producer, Split};
+use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
 use super::recording::{
@@ -392,6 +392,22 @@ impl AudioOutput {
         } else {
             Err(AudioError::QueueFull)
         }
+    }
+
+    /// Returns PCM samples currently queued in the producer ring buffer.
+    pub fn queued_samples(&self) -> usize {
+        self.pcm_producer.occupied_len()
+    }
+
+    /// Capacity of the PCM producer queue in samples.
+    pub fn queue_capacity_samples(&self) -> usize {
+        self.pcm_producer.capacity().get()
+    }
+
+    /// Ratio of queued PCM samples to queue capacity in `0.0..=1.0`.
+    pub fn queue_fill_ratio(&self) -> f32 {
+        let capacity = self.queue_capacity_samples().max(1);
+        (self.queued_samples() as f32 / capacity as f32).clamp(0.0, 1.0)
     }
 
     /// Pauses the native stream without discarding mixer state.
