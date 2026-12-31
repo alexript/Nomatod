@@ -5,8 +5,10 @@ kind: task
 title: Провести стресс-проверку SFX в бою и меню со сверкой спектрограмм
 priority: 40
 parent: STO-01MB5QWMRMNFDG6RMD0EC8R30Z
+depends_on:
+    - TSK-01MB5QY1KC889EMWFHH5S2HH30
 created_at: 2026-12-31T09:47:09.6294558Z
-updated_at: 2026-12-31T09:47:09.6294558Z
+updated_at: 2026-12-31T09:48:26.4209894Z
 completed_at: null
 reopened_at: null
 deleted_at: null
