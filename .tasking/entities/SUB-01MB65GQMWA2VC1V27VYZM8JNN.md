@@ -7,9 +7,22 @@ priority: 40
 parent: TSK-01MB5R93PBXS8E8AY6QE2W6MA7
 depends_on:
     - SUB-01MB65GQMWA2VC1V27VX0SAJBJ
+result: |-
+    Выполнена подзадача 2/4 задачи `TSK-01MB5R93PBXS8E8AY6QE2W6MA7`. Коммит `955e18b`.
+
+    Добавлен подмодуль `syringa_p::audio::viz::instrument_panels` (`crates/syringa-p/src/audio/viz/instrument_panels.rs`, реэкспортирован через `pub use instrument_panels::*` в `viz` и `audio`), опирающийся на общие блоки подзадачи 1 (`draw_audio_frame`/`AudioAxesSpec`/`PlotArea`/`draw_viz_*`, палитра `VIZ_*`). Только векторные `Scene`/`VectorPath`/`TextRun`, без ссылок на типы игры и без упоминания имени игры в пакете.
+
+    Реализованы представления (5)–(7):
+    - (5) `draw_voice_polyphony_panel`: график активных голосов во времени из `VoiceHistory` (ограниченная по ёмкости история `VoiceHistorySample { time_seconds, active, limit, steals }` с `record` из `VoiceSnapshot`) относительно кривой лимита полифонии; вертикальные маркеры моментов voice stealing (приращение счётчика `voice_stealing_count` между точками истории); две полосы ячеек слотов Music и SFX (цвет по `VoiceKind`, `active`, отдельный цвет `releasing`, высота заливки по `priority`), текстовые счётчики `M a/l  S a/l  steals N` и `util %` с индикатором насыщения лимита; сводка `VoicePanelSummary`. Ячейки слотов рисуются в нижней трети plot-области отдельно от кривой голосов (без наложения).
+    - (6) Нотная карта / таймлайн секвенсора `draw_note_timeline_panel`: принимает `TimelineLanes` и опционально список `NoteSpan` (иначе `note_spans_from_timeline`), либо строит спаны из реальных `SequencerNoteEvent` через `note_spans_from_events` (сопоставление NoteOn/NoteOff по `(channel, frequency)`, незакрытые остаются `closed=false`); `inspect_note_anomalies` -> `NoteTimelineAnomalies { overlap_count, stuck_count, missing_off_count }` (пересечения разных `track_tag` или одной линии сортировкой по времени и ранним выходом; залипшие незакрытые ноты дольше `stuck_note_seconds`; все незакрытые `missing_off_count`). На панели — полосы дорожек с чередующимся фоном и подписями дорожек, цветные нотные прямоугольники по `track_tag`, красные рамки наслоений, фиолетовые рамки залипших/незакрытых нот, верхняя строка состояния `SequencerSnapshot` (`cue cur -> pending`, `section`, `loop`, число активных дорожек, PLAY/STOP) и янтарный маркер границы при `pending_cue`/`pending_switch`. Легенда объясняет все цвета.
+    - (7) `draw_sfx_events_panel`: нейтральная структура `SfxEventRecord { time_seconds, category, label, outcome: SfxEventOutcome::{Played, CooldownSuppressed, RateLimited, Dropped}, active_instances }`, маркеры по строкам категорий с цветами исходов (ограничение `max_drawn_events`), верхняя шкала параллельности `active_instances/max_instances` и строка счётчиков `cooldown_active`, `rate_limited_events`, `suppressed_events`, `dropped_events`, `volume` из `SfxEngineSnapshot`; сводка `SfxPanelSummary`.
+
+    Тесты (7 новых/обновлённых тестов в модуле `viz`): голоса из реального `FmSynth` (`polyphony_limit=4`, 12 `note_on` -> реальный `voice_stealing_count > 0` и `voice_snapshot`) с маркером stealing и ячейками слотов; `Sequencer` с реальной формой и `note_event_ring` + `set_note_event_tap` + `set_cue_ids(Some(7), Some(9))` -> реальные note-события, `TimelineLanes` и снимок с `pending_cue=Some(9)`; искусственные `NoteSpan` проверяют изолированный overlap (`==1`), пересечения с залипшей нотой, `stuck_count` и `missing_off_count`; SFX-панель рисует все 4 типа исходов и счётчики из `SfxEngineSnapshot` (плюс проверка публикации/чтения `SfxSnapshotStore` из `EngineTelemetry`). Все сцены тесселируются без NaN и в пределах порога числа команд.
+
+    Проверки: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` и полный `cargo test --workspace` успешны.
 created_at: 2026-12-31T13:44:33.1806121Z
-updated_at: 2026-12-31T13:44:33.1806121Z
-completed_at: null
+updated_at: 2026-12-31T14:08:41.9732137Z
+completed_at: 2026-12-31T14:08:41.9732137Z
 reopened_at: null
 deleted_at: null
 ---
