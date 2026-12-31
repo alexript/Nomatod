@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB5R940VBJ8D8MX61MBPKZ24
 depends_on:
     - SUB-01MB69VBDN05YHSF08AHT2Z7ME
+result: Выполнена подзадача 2/4 задачи `TSK-01MB5R940VBJ8D8MX61MBPKZ24`. Коммит — заполню сразу отдельным обновлением с точным хешем (коммит создаётся параллельно).
 created_at: 2026-12-31T15:00:15.4131622Z
-updated_at: 2026-12-31T15:00:15.4131622Z
-completed_at: null
+updated_at: 2026-12-31T15:40:57.8342421Z
+completed_at: 2026-12-31T15:40:57.8342421Z
 reopened_at: null
 deleted_at: null
 ---
