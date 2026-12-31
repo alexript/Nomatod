@@ -5,8 +5,25 @@ kind: task
 title: Встроить в syringa-p модуль аудиоанализа и сбор сигналов из всего звукового тракта
 priority: 40
 parent: STO-01MB5QWKSWXFDRYV5PG9PTNGTX
+result: |-
+    Задача разбита на 4 подзадачи, все реализованы, проверены и закрыты (коммиты be89404, bae640b, fa5e339, a764cc8). Модуль встроен в syringa-p как публичные модули `syringa_p::audio::analysis`, `syringa_p::audio::telemetry` (и ранее `recording` — коммит dedba03), все реэкспортированы через `syringa_p::audio::*`, без зависимости от правил игры.
+
+    1. Сбор данных и lock-free tap (`telemetry.rs` + интеграция в компоненты):
+       - PCM tap с истинной политикой `drop-oldest` на однословных атомарных словах `AtomicU64` `(seq_tag, f32_bits)` (один atomic store на сэмпл без мьютексов, аллокаций и блокировок; корректный Release/Acquire happens-before через `write_seq`). 15 источников `SignalSource` (Master, MusicBus, SfxBus, FmMusicGroup, FmSfxGroup, EffectsInput, EffectsSends, DelaySend/Return, ReverbSend/Return, DistortionSend/Return, EffectOutput, SequencerOutput), `SignalTapProducer` (`push_sample`, `push_pcm`, `push_scaled`, `push_stereo_block`) и `SignalTapConsumer` (`drain`, точные `lost_samples` и `overflow_events`). Работает и с живым потоком, и с офлайн PCM-блоками. `SignalTapHub` полностью Send + Sync.
+       - Дополнительно ringbuf SPSC tap в `recording.rs` (`TapProducers`/`TapConsumers` в `AudioOutput` через `set_tap_enabled`/`drain_tap`/`record_tap_for`/`record_tap_wav`, без аллокаций в callback — отдельный GlobalAlloc-тест 0 аллокаций).
+       - Структурированные Copy+serde снимки в атомарных seqlock-хранилищах (без UnsafeCell и Mutex): `VoiceSnapshot` (слоты VoiceKind, active, releasing, age, priority, active_voices, polyphony_limit, `voice_stealing_count` в FmSynth), `SequencerSnapshot` (active_tracks, track_mask, tick, sample_position, loop_count, form_loop_count, секция/проход, pending_switch/section, current/pending cue, маркер, последние note-on/off и serial) + lock-free `note_event_ring` событий NoteOn/NoteOff с конвертером в `TimelineLanes`, `SfxEngineSnapshot` (заполняется игрой через `SfxDirector::engine_snapshot()` и `publish`), `EffectsSnapshot` (sends, параметры, bypass), `OutputMetricsSnapshot` (budget/render time, overruns/underrun, stream_errors). Все снимки и PCM тапы объединены в `EngineTelemetry` с мастер-переключателем `set_enabled`.
+
+    2. Подключённые точки снятия в движке: `AudioOutput::new_with_telemetry` (мастер и шины Music/SFX в callback + метрики блока), `StereoMixer::set_telemetry` (шины Music/SFX), `FmSynth::set_telemetry` (группы Music/SFX и снимок голосов с плавным stealing), `AudioEffects` (вход, реальные масштабированные посылы и возвраты-вклады distortion/delay/reverb до и после ступеней через предвыделенный tap_scratch, выход, снимок параметров/bypass), `Sequencer` (PCM `SequencerOutput`, снимок, нотные события). При выключенной телеметрии накладные расходы — только чтение AtomicBool на блок.
+
+    3. Аналитические модели (`analysis.rs`, вычисляются вне audio callback): `SpectrumAnalyzer` (собственный детерминированный radix-2 FFT на предвыделенных буферах с таблицами twiddle/битреверса и окнами Hann/Hamming/Rectangular, нормализованная амплитуда и спектр в dB), `fft_in_place`, `StftAnalyzer`+`SpectrogramMatrix`, `MinMaxEnvelope` (без потери пиков), `TimeSeries`, `EnvelopeSeries` (RMS/peak), `PhaseCloud`+`stereo_correlation` (Lissajous), `TimelineLanes`, `TriggeredWaveform`, детекторы `detect_defects` (щелчки, клиппинг, провалы энергии, NaN/Inf) с защитой от NaN/Inf на входе/выходе.
+
+    Критерии проверены тестами и smoke:
+    - GlobalAlloc-тест `audio_callback_telemetry_allocations.rs` на полном горячем цикле всех узлов с активной телеметрией и переполняющимися кольцами: 0 аллокаций, 0 мьютексов/блокировок, звук побитово идентичен рендеру без телеметрии (а также побитово совпадает при включённой и выключенной телеметрии в `audio_engine_telemetry.rs`).
+    - Переполнение: звук продолжается, consumer получает новейшие N сэмплов в порядке, `lost_samples` точно считает перезаписанные старые сэмплы.
+    - Unit-тесты FFT (частота и амплитуда синуса синтетического и синтезированного `FmSynth`), RMS, STFT, фазы, детекторов и таймлайнов — зелёные.
+    - Живой smoke на Windows (Qualcomm Aqstic 48000 Гц 2ch): живой `EngineTelemetry` вернул PCM во всех каналах за интервал и снимки метрик, overruns=0, stream_errors=0, dropped=0; WAV-записи валидны. Полные `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` зелёные. Обновлён `AGENTS.md`.
 created_at: 2026-12-31T09:52:53.1516626Z
-updated_at: 2026-12-31T13:16:04.136289Z
+updated_at: 2026-12-31T13:16:32.6818322Z
 completed_at: 2026-12-31T13:16:04.136289Z
 reopened_at: null
 deleted_at: null
