@@ -7,9 +7,18 @@ priority: 30
 parent: TSK-01MB5QZH717SFTYA13H9EGX4WJ
 depends_on:
     - SUB-01MB6G7M36X26XV53BE65WYW7R
+result: |-
+    Выполнено, коммит 549cf31 (`feat(audio-editor): live transport engine, fragment loop, metronome, FX/mixer and voice panel`).
+
+    Что сделано:
+    - Новые модули `src/live_engine.rs` (`LiveAudioCore`, `TransportStatus::{Stopped, Playing, Paused}`, `BarPosition` — 1-based bar/beat, 0-based tick в доле, `LiveRenderChunk { interleaved_stereo, left, right, mono, music_bus_mono, sfx_bus_mono }`) и `src/mixer_fx.rs` (`MixerFxSettings`, `BusFxParams` для Music и Sfx отдельно, `FxMixerParam` — 22 строки панели `EffectsMixer`).
+    - Транспорт: play/pause/stop с точным продолжением позиции после pause и сбросом на `stop`, позиция в тактах/долях/тиках (`BarPosition`), цикл выбранного фрагмента (`set_loop_fragment` строит валидный срез-`Score` без нот вне диапазона — тест доказывает идентичность PCM с эталоном без внешней ноты и многократные повторы `loop_count`), сэмпл-точный метроном с акцентом на долю 1 такта (`metronome_clicks`, проверка энергии разницы вокруг границ долей) и переходы разделов/форм (`switch_to_section` по `transitions.boundary`, `switch_score_at_loop`/`switch_at_loop`).
+    - Живое ядро: `Sequencer` из `project.build_song_form(true)` с `patch_slots` и реальным лимитом полифонии (`music_voice_snapshot().polyphony_limit`), отдельный `sfx_synth` с `VoiceKind::Sfx` (защита SFX от музыки), точные `note_off` SFX по сэмплам и cooldown, шины `AudioEffects` Music/SFX с `set_send`/`set_bypass`/`set_delay_parameters`/`set_reverb_parameters`/`set_distortion_parameters` (feedback строго клампится в `0.0..=0.85`), громкости шин `music_volume`/`sfx_volume`, `muted` (строгая тишина), мягкий лимитер bounded output (`|s| < 1.0`, finite), `EngineTelemetry` на effects/synth/sequencer. Тесты доказывают реальное влияние всех параметров эффектов, bypass, посылов, громкостей, mute/solo, лимита и смены патча/темпа на звук и снимки.
+    - Интеграция с `EditorApp` и нативным `AudioOutput`: поля `app.live`, `app.live_pcm_stereo` (interleaved stereo история последних 2 с), `live_music_bus_mono`/`live_sfx_bus_mono` (по 2 с), `app.voice_history` (`Vec<VoiceHistorySample>` до 240 точек), `state.fx_settings` (синхронизировано с `music_volume`/`sfx_volume`/`muted`/`polyphony`), `state.playhead_tick` двигается. `advance_live(dt)` детерминированно продвигает ядро; `tick_live()` (подключён в `main.rs` `Game::update`) пушит interleaved PCM в `queue_samples` строго в пределах свободного места кольца с заполнением до ~50% (без `ClearPcm` переполнений), конвертируя под `info().channels`; при `Stopped`/`Paused` очередь не заполняется (разовые прослушивания идут без двойного звука), при отсутствии устройства продвижение идёт по `dt`. Панель `Overview` (9 строк) содержит транспорт, фрагмент цикла, метроном, `loop_form`, паттерн и темп; на `EffectsMixer` 22 строки FX/микшера/mute/solo дорожек и панель движка `draw_voice_polyphony_panel` + индикатор голосов/stealing. Глобальные клавиши транспорта: `P`/gamepad `Select` play/pause, `H`/gamepad `LeftShoulder` stop, `C` метроном; экшены `TransportPlayPause`, `TransportStop`, `TransportPlay`, `TransportPause`, `ToggleLoopFragment`, `ToggleMetronome`.
+    - Проверки: LF во всех `.rs`, нет запрещённой подстроки, прежние 34 теста проходят. `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` — все exit 0 (45 тестов редактора, все тесты движка и игры зелёные). Локальный `cargo run -p syringa-audio-editor -- --window-smoke` — exit 0 (`native_audio=true`). После перезапуска компьютера прогон полных проверок повторён с нуля с exit 0.
 created_at: 2026-12-31T16:51:48.9669834Z
-updated_at: 2026-12-31T16:52:17.6291195Z
-completed_at: null
+updated_at: 2026-12-31T18:19:25.1994182Z
+completed_at: 2026-12-31T18:19:25.1994182Z
 reopened_at: null
 deleted_at: null
 ---
