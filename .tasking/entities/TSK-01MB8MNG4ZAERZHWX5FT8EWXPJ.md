@@ -5,8 +5,11 @@ kind: task
 title: Реализовать универсальный runtime больших зон, связей и маршрутных механик
 priority: 2104
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KRFKJ0CS017H5PQYYK9PA
+    - TSK-01MB8MNEJYBRVXDMB57439Z4PM
 created_at: 2027-01-01T12:47:46.8471891Z
-updated_at: 2027-01-01T12:47:46.8471891Z
+updated_at: 2027-01-01T12:49:39.980979Z
 completed_at: null
 reopened_at: null
 deleted_at: null
