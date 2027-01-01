@@ -75,6 +75,7 @@ jobs:
           cargo run -p nomatod --release -- --window-smoke
           cargo run -p nomatod --release -- --vector-smoke
           cargo run -p nomatod --release -- --audio-smoke
+          cargo run -p nomatod --release -- --audio-performance-smoke
           cargo run -p nomatod --release -- --input-smoke
           cargo run -p nomatod --release -- --save-smoke
           cargo run -p nomatod --release -- --level1-smoke
