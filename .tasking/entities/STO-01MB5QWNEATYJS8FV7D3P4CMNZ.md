@@ -6,8 +6,8 @@ title: 06. Возможности синтезатора и секвенсора
 priority: 30
 parent: EPI-01MB5QW48XAP0ZFJP0740T5S04
 created_at: 2026-12-31T09:46:24.0740611Z
-updated_at: 2026-12-31T09:46:24.0740611Z
-completed_at: null
+updated_at: 2027-01-01T12:44:04.3896842Z
+completed_at: 2027-01-01T12:44:04.3896842Z
 reopened_at: null
 deleted_at: null
 ---
