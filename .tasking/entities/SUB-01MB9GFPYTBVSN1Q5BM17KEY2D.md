@@ -5,8 +5,10 @@ kind: subtask
 title: Добавить combining layout и принять Unicode backend
 priority: 30
 parent: TSK-01MB8N24VFEC4Z6PER87E875XC
+depends_on:
+    - SUB-01MB9GFBK3DPF6SWMP1K2W88Y1
 created_at: 2027-01-01T20:53:57.3386561Z
-updated_at: 2027-01-01T20:53:57.3386561Z
+updated_at: 2027-01-01T20:54:05.7721651Z
 completed_at: null
 reopened_at: null
 deleted_at: null
