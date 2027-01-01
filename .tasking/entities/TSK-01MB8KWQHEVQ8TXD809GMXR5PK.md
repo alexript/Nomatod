@@ -5,8 +5,11 @@ kind: task
 title: Пересоздать уникальных врагов Relay Outpost
 priority: 2051
 parent: STO-01MB8KPQRQPMPY37F7T3YZVMSJ
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KWPVHN0E8C46KPE4XAKWZ
 created_at: 2027-01-01T12:34:15.2146798Z
-updated_at: 2027-01-01T12:34:15.2146798Z
+updated_at: 2027-01-01T12:37:44.1556159Z
 completed_at: null
 reopened_at: null
 deleted_at: null
