@@ -126,6 +126,7 @@ pub fn run() -> ExitCode {
             max_frame_time: Duration::from_millis(20),
             max_steps_per_frame: 2,
         },
+        screenshot_directory: None,
     };
     let result = run_game(config, game);
     let stats = stats.borrow();

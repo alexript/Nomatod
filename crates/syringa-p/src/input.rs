@@ -70,6 +70,7 @@ pub enum Key {
     Digit6,
     F3,
     F4,
+    F12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -512,6 +513,7 @@ fn map_key(code: KeyCode) -> Option<Key> {
         KeyCode::Digit6 => Key::Digit6,
         KeyCode::F3 => Key::F3,
         KeyCode::F4 => Key::F4,
+        KeyCode::F12 => Key::F12,
         _ => return None,
     };
     Some(key)

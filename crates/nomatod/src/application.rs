@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use syringa_p::app::{
@@ -51,6 +52,9 @@ pub struct NomatodApplication {
     save_store: SaveStore,
     save_data: SaveData,
     failure: Rc<RefCell<Option<String>>>,
+    pending_screenshot: Option<String>,
+    screenshot_smoke_ticks: u8,
+    screenshot_smoke_written: bool,
 }
 
 impl NomatodApplication {
@@ -142,6 +146,12 @@ impl NomatodApplication {
             save_store: store,
             save_data,
             failure: Rc::new(RefCell::new(None)),
+            pending_screenshot: None,
+            screenshot_smoke_ticks: u8::from(
+                cfg!(debug_assertions)
+                    && std::env::args().any(|argument| argument == "--screenshot-smoke"),
+            ),
+            screenshot_smoke_written: false,
         })
     }
 }
@@ -255,6 +265,19 @@ impl NomatodApplication {
 
 impl Game for NomatodApplication {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        #[cfg(debug_assertions)]
+        {
+            if input.key(Key::F12) == ButtonState::JustPressed {
+                let state = self.menu.screens().flow().state();
+                self.pending_screenshot = Some(format!("{state:?}").to_lowercase());
+            }
+            if self.screenshot_smoke_ticks > 0 {
+                if self.screenshot_smoke_ticks == 1 {
+                    self.pending_screenshot = Some("smoke".to_owned());
+                }
+                self.screenshot_smoke_ticks += 1;
+            }
+        }
         if input.key(Key::F3) == ButtonState::JustPressed {
             self.audio.toggle_audio_overlay();
         }
@@ -337,10 +360,21 @@ impl Game for NomatodApplication {
             return self.fail("menu rendering failed", error);
         }
         self.audio.draw_audio_overlay(&self.font, frame.scene_mut());
+        #[cfg(debug_assertions)]
+        if let Some(label) = self.pending_screenshot.take() {
+            if self.screenshot_smoke_ticks > 0 {
+                self.screenshot_smoke_written = true;
+            }
+            frame.request_screenshot(&label);
+        }
         WindowAction::Continue
     }
 
     fn event(&mut self, event: PlatformEvent, _state: &WindowState) -> WindowAction {
+        #[cfg(debug_assertions)]
+        if event == PlatformEvent::FramePresented && self.screenshot_smoke_written {
+            return WindowAction::Exit;
+        }
         match event {
             PlatformEvent::CloseRequested => match self.save_now() {
                 Ok(()) => WindowAction::Exit,
@@ -349,6 +383,25 @@ impl Game for NomatodApplication {
             _ => WindowAction::Continue,
         }
     }
+}
+
+fn screenshot_directory_from_args() -> Result<Option<PathBuf>, ApplicationError> {
+    if !cfg!(debug_assertions) || std::env::args().any(|argument| argument == "--no-diagnostics") {
+        return Ok(None);
+    }
+    let arguments: Vec<String> = std::env::args().collect();
+    if let Some(index) = arguments
+        .iter()
+        .position(|argument| argument == "--screenshot-dir")
+    {
+        let directory = arguments
+            .get(index + 1)
+            .ok_or_else(|| ApplicationError("--screenshot-dir requires a directory".to_owned()))?;
+        return Ok(Some(PathBuf::from(directory)));
+    }
+    Ok(Some(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots"),
+    ))
 }
 
 pub fn run() -> Result<(), ApplicationError> {
@@ -363,6 +416,7 @@ pub fn run() -> Result<(), ApplicationError> {
                 title: "Nomatod".to_owned(),
                 ..WindowConfig::default()
             },
+            screenshot_directory: screenshot_directory_from_args()?,
             ..EngineConfig::default()
         },
         application,

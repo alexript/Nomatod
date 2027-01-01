@@ -11,6 +11,7 @@ pub mod layers;
 pub mod offscreen;
 pub mod parallax;
 mod postprocess;
+mod screenshot;
 pub mod shadows;
 pub mod text;
 pub mod ui;
@@ -31,6 +32,7 @@ use effects::ScreenEffects;
 use layers::BatchedScene;
 pub use offscreen::{OffscreenFrame, OffscreenSceneRenderer};
 use postprocess::PostProcessGpu;
+pub use screenshot::SceneScreenshotWriter;
 use vector::{Camera2, Scene, VectorMesh, VectorPoint};
 pub use vector::{save_scene_svg, scene_to_svg};
 use vector_gpu::VectorGpu;
@@ -231,6 +233,10 @@ impl Renderer {
         if size.width > 0 && size.height > 0 {
             self.configure();
         }
+    }
+
+    pub(crate) fn device_handles(&self) -> (wgpu::Device, wgpu::Queue) {
+        (self.device.clone(), self.queue.clone())
     }
 
     /// Presents a frame filled with `clear`.

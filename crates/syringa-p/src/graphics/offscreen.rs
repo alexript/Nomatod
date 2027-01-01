@@ -100,6 +100,21 @@ impl OffscreenSceneRenderer {
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
                 .map_err(GraphicsError::RequestDevice)?;
 
+        Self::from_device(device, queue, width, height)
+    }
+
+    /// Uses existing device handles, avoiding a second device beside a native window renderer.
+    pub fn from_device(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, GraphicsError> {
+        if width == 0 || height == 0 {
+            return Err(GraphicsError::Offscreen(
+                "offscreen dimensions must be non-zero".to_owned(),
+            ));
+        }
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let vector = VectorGpu::new(&device, format, width, height);
         let postprocess = PostProcessGpu::new(&device, format, width, height);
@@ -144,6 +159,54 @@ impl OffscreenSceneRenderer {
 
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError> {
+        if width == 0 || height == 0 {
+            return Err(GraphicsError::Offscreen(
+                "offscreen dimensions must be non-zero".to_owned(),
+            ));
+        }
+        if (width, height) == self.size() {
+            return Ok(());
+        }
+        self.vector.resize(
+            &self.device,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            width,
+            height,
+        );
+        self.postprocess.resize(&self.device, width, height);
+        self.width = width;
+        self.height = height;
+        let unpadded_bytes_per_row = width * BYTES_PER_PIXEL;
+        self.padded_bytes_per_row = unpadded_bytes_per_row
+            .div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        self.target = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("syringa-p offscreen target"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        self.target_view = self
+            .target
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("syringa-p offscreen readback"),
+            size: u64::from(self.padded_bytes_per_row) * u64::from(height),
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Ok(())
     }
 
     pub fn render_scene_rgba8(&mut self, scene: &Scene) -> Result<OffscreenFrame, GraphicsError> {

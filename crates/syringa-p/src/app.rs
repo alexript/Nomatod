@@ -7,6 +7,7 @@
 
 use std::error::Error;
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::graphics::vector::{Camera2, Scene, VectorPoint};
-use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer};
+use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer, SceneScreenshotWriter};
 use crate::input::{Input, InputSnapshot};
 use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
 
@@ -122,6 +123,7 @@ pub enum WindowAction {
 /// Mutable vector scene associated with one render callback.
 pub struct Frame {
     scene: Scene,
+    screenshot_label: Option<String>,
 }
 
 impl Frame {
@@ -135,6 +137,7 @@ impl Frame {
                     world_height: 12.0,
                 },
             ),
+            screenshot_label: None,
         }
     }
 
@@ -147,11 +150,17 @@ impl Frame {
     pub fn scene_mut(&mut self) -> &mut Scene {
         &mut self.scene
     }
+
+    /// Requests a PNG of this final scene after successful presentation.
+    pub fn request_screenshot(&mut self, state_label: &str) {
+        self.screenshot_label = Some(state_label.to_owned());
+    }
 }
 
 struct FrameOutput {
     action: WindowAction,
     scene: Option<Scene>,
+    screenshot_label: Option<String>,
 }
 
 impl FrameOutput {
@@ -159,6 +168,7 @@ impl FrameOutput {
         Self {
             action,
             scene: None,
+            screenshot_label: None,
         }
     }
 
@@ -166,7 +176,13 @@ impl FrameOutput {
         Self {
             action,
             scene: Some(scene),
+            screenshot_label: None,
         }
+    }
+
+    fn with_screenshot(mut self, label: Option<String>) -> Self {
+        self.screenshot_label = label;
+        self
     }
 }
 
@@ -177,6 +193,8 @@ pub struct EngineConfig {
     pub window: WindowConfig,
     /// Simulation clock and catch-up limits.
     pub clock: FixedClockConfig,
+    /// Optional directory enabling explicit final-frame screenshot requests.
+    pub screenshot_directory: Option<PathBuf>,
 }
 
 /// Game callbacks driven by [`run_game`].
@@ -259,12 +277,16 @@ pub fn run_window<F>(config: WindowConfig, mut handler: F) -> Result<(), WindowE
 where
     F: FnMut(PlatformEvent, &WindowState) -> WindowAction + 'static,
 {
-    run_window_raw(config, move |event, state, _input| {
+    run_window_raw(config, None, move |event, state, _input| {
         FrameOutput::new(handler(event, state))
     })
 }
 
-fn run_window_raw<F>(config: WindowConfig, handler: F) -> Result<(), WindowError>
+fn run_window_raw<F>(
+    config: WindowConfig,
+    screenshot_directory: Option<PathBuf>,
+    handler: F,
+) -> Result<(), WindowError>
 where
     F: FnMut(PlatformEvent, &WindowState, &mut Input) -> FrameOutput + 'static,
 {
@@ -278,6 +300,7 @@ where
         window: None,
         renderer: None,
         error: None,
+        screenshot_writer: screenshot_directory.map(SceneScreenshotWriter::new),
     };
     event_loop
         .run_app(&mut application)
@@ -300,43 +323,48 @@ where
 {
     let mut clock = FixedClock::new(config.clock).map_err(EngineError::Clock)?;
     let mut last_frame = None;
-    run_window_raw(config.window, move |event, state, input| {
-        match event {
-            PlatformEvent::Created | PlatformEvent::Resumed => {
-                clock.set_paused(true);
-                last_frame = Some(Instant::now());
-            }
-            PlatformEvent::FocusChanged(_) | PlatformEvent::Suspended => {
-                clock.set_paused(!state.focused || state.suspended);
-                last_frame = Some(Instant::now());
-            }
-            PlatformEvent::RedrawRequested => {
-                let now = Instant::now();
-                let elapsed = last_frame
-                    .map(|previous: Instant| now.duration_since(previous))
-                    .unwrap_or_default();
-                last_frame = Some(now);
-                clock.set_paused(!state.focused || state.suspended);
-                let timing = clock.advance(elapsed);
-                for offset in 0..timing.updates {
-                    let tick =
-                        Tick(timing.tick.0 - u64::from(timing.updates) + u64::from(offset) + 1);
-                    let action = game.update(tick, &input.snapshot());
-                    if action != WindowAction::Continue {
-                        return FrameOutput::new(action);
+    run_window_raw(
+        config.window,
+        config.screenshot_directory,
+        move |event, state, input| {
+            match event {
+                PlatformEvent::Created | PlatformEvent::Resumed => {
+                    clock.set_paused(true);
+                    last_frame = Some(Instant::now());
+                }
+                PlatformEvent::FocusChanged(_) | PlatformEvent::Suspended => {
+                    clock.set_paused(!state.focused || state.suspended);
+                    last_frame = Some(Instant::now());
+                }
+                PlatformEvent::RedrawRequested => {
+                    let now = Instant::now();
+                    let elapsed = last_frame
+                        .map(|previous: Instant| now.duration_since(previous))
+                        .unwrap_or_default();
+                    last_frame = Some(now);
+                    clock.set_paused(!state.focused || state.suspended);
+                    let timing = clock.advance(elapsed);
+                    for offset in 0..timing.updates {
+                        let tick =
+                            Tick(timing.tick.0 - u64::from(timing.updates) + u64::from(offset) + 1);
+                        let action = game.update(tick, &input.snapshot());
+                        if action != WindowAction::Continue {
+                            return FrameOutput::new(action);
+                        }
                     }
+                    if clock.is_paused() {
+                        let _ = input.snapshot();
+                    }
+                    let mut frame = Frame::new(state.size);
+                    let action = game.render(timing.interpolation, &mut frame);
+                    return FrameOutput::with_scene(action, frame.scene)
+                        .with_screenshot(frame.screenshot_label);
                 }
-                if clock.is_paused() {
-                    let _ = input.snapshot();
-                }
-                let mut frame = Frame::new(state.size);
-                let action = game.render(timing.interpolation, &mut frame);
-                return FrameOutput::with_scene(action, frame.scene);
+                _ => {}
             }
-            _ => {}
-        }
-        FrameOutput::new(game.event(event, state))
-    })
+            FrameOutput::new(game.event(event, state))
+        },
+    )
     .map_err(EngineError::Window)
 }
 
@@ -358,6 +386,7 @@ struct WindowApplication<F> {
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
     error: Option<WindowError>,
+    screenshot_writer: Option<SceneScreenshotWriter>,
 }
 
 impl<F> WindowApplication<F>
@@ -373,10 +402,10 @@ where
         &mut self,
         event: PlatformEvent,
         event_loop: &ActiveEventLoop,
-    ) -> Option<Scene> {
+    ) -> FrameOutput {
         let output = (self.handler)(event, &self.state, &mut self.input);
         self.apply_action(output.action, event_loop);
-        output.scene
+        output
     }
 
     fn apply_action(&mut self, action: WindowAction, event_loop: &ActiveEventLoop) {
@@ -439,6 +468,27 @@ where
                     })
             }
             result => result,
+        }
+    }
+
+    fn capture_screenshot(&mut self, scene: &Scene, state_label: &str) {
+        let Some(writer) = &mut self.screenshot_writer else {
+            return;
+        };
+        let Some(renderer) = &self.renderer else {
+            return;
+        };
+        let (device, queue) = renderer.device_handles();
+        match writer.write_scene_with_device(
+            scene,
+            state_label,
+            self.state.size.width,
+            self.state.size.height,
+            device,
+            queue,
+        ) {
+            Ok(path) => println!("Screenshot saved: {}", path.display()),
+            Err(error) => eprintln!("Screenshot capture failed: {error}"),
         }
     }
 }
@@ -516,12 +566,19 @@ where
             }
             WinitWindowEvent::RedrawRequested if !self.state.suspended => {
                 self.input.poll_gamepads();
-                let scene = self.dispatch_frame(PlatformEvent::RedrawRequested, event_loop);
+                let output = self.dispatch_frame(PlatformEvent::RedrawRequested, event_loop);
                 if event_loop.exiting() {
                     return;
                 }
+                let scene = output.scene;
+                let screenshot_label = output.screenshot_label;
                 match self.render_frame(scene.as_ref()) {
                     Ok(RenderOutcome::Presented) => {
+                        if let (Some(scene), Some(label)) =
+                            (scene.as_ref(), screenshot_label.as_deref())
+                        {
+                            self.capture_screenshot(scene, label);
+                        }
                         self.dispatch(PlatformEvent::FramePresented, event_loop);
                     }
                     Ok(RenderOutcome::Skipped) => {}

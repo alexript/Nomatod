@@ -71,6 +71,7 @@ fn main() -> ExitCode {
     match arguments.as_slice() {
         [] => interactive_application(),
         [flag] if flag == "--audio-debug-overlay" => interactive_application(),
+        flags if interactive_arguments_valid(flags) => interactive_application(),
         [flag] if flag == "--version" => {
             println!(
                 "Nomatod {} powered by {}",
@@ -146,6 +147,21 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn interactive_arguments_valid(arguments: &[String]) -> bool {
+    let mut index = 0;
+    while index < arguments.len() {
+        match arguments[index].as_str() {
+            "--diagnostics"
+            | "--no-diagnostics"
+            | "--audio-debug-overlay"
+            | "--screenshot-smoke" => index += 1,
+            "--screenshot-dir" if index + 1 < arguments.len() => index += 2,
+            _ => return false,
+        }
+    }
+    true
 }
 
 fn interactive_application() -> ExitCode {
