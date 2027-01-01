@@ -6,8 +6,8 @@ title: 14. Встроенный скриншотер отладочной вер
 priority: 30
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2027-01-01T12:03:04.6045112Z
-updated_at: 2027-01-01T12:03:04.6045112Z
-completed_at: null
+updated_at: 2027-01-01T13:24:09.7844283Z
+completed_at: 2027-01-01T13:24:09.7844283Z
 reopened_at: null
 deleted_at: null
 ---

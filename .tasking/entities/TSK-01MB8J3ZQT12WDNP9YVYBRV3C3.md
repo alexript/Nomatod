@@ -5,9 +5,25 @@ kind: task
 title: Реализовать встроенный сохранитель скриншотов отладочной версии Nomatod
 priority: 30
 parent: STO-01MB8J3MRWX8RZDCK9XR1H6R53
+result: |-
+    Выполнено, коммит cd1b9c9 (`Add debug screenshots through the engine render pipeline`).
+
+    Файлы: новые `crates/syringa-p/src/graphics/screenshot.rs`; изменены `crates/syringa-p/src/{app.rs,graphics.rs,input.rs}`, `crates/syringa-p/src/graphics/offscreen.rs`, `crates/nomatod/src/{application.rs,game_smoke.rs,main.rs}`, `AGENTS.md`.
+
+    Механизм:
+    - Публичный `syringa_p::graphics::SceneScreenshotWriter` с ленивым OffscreenSceneRenderer, последовательными именами `00001-main_menu.png` и безопасными state labels. `OffscreenSceneRenderer::resize` переиспользует device, а `from_device`/`write_scene_with_device` используют клоны handles существующего окна. Это важно: первая версия создавала второй GPU device и вызвала аварийное завершение драйвера; после перехода на общие Device/Queue реальный захват проходит без аварии.
+    - `Frame::request_screenshot(state_label)` передаёт запрос через FrameOutput. WindowApplication выполняет offscreen render только после успешного present той же Scene: MSAA resolve, post-process, HUD и активные overlays сохраняются. Размеры соответствуют текущему окну. Ошибки создания/записи выводятся без panic и не останавливают игру; успешный путь печатается.
+    - F12 добавлен в Key/winit map. Обработчик игры и smoke-код изъяты из release через `cfg(debug_assertions)`. `--screenshot-dir <dir>` выбирает вывод, default `target/screenshots/`; `--diagnostics` оставляет включённым, `--no-diagnostics` отключает. CLI unknown/missing args не принимаются.
+    - `--screenshot-smoke` запрашивает кадр и выходит только после present с реальным запросом (исправлены две ранние edge-ситуации с updates до render). Команда задокументирована: `cargo run -p nomatod -- --screenshot-smoke --screenshot-dir target/screenshots/smoke`.
+    - Синхронная PNG-запись может кратко остановить render thread; fixed-tick симуляция не меняется.
+
+    Проверки:
+    - PNG unit test использует `offscreen_test_lock`, проверяет сигнатуру, RGBA decode, ненулевые пиксели и resize 320x200 -> 640x400 на том же device.
+    - Реальный Windows debug smoke exit 0: `Screenshot saved: target/screenshots/smoke/00001-smoke.png`. PNG прочитан визуально: главное меню Nomatod, корректный фокус и HUD-подсказки, размер 1920x1080 соответствует окну.
+    - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace -- --test-threads=1` зелёные: 538 passed, 0 failed, 1 ignored. `git diff --check`/LF и git status после коммита чистые.
 created_at: 2027-01-01T12:03:15.8340745Z
-updated_at: 2027-01-01T12:03:15.8340745Z
-completed_at: null
+updated_at: 2027-01-01T13:24:09.7844283Z
+completed_at: 2027-01-01T13:24:09.7844283Z
 reopened_at: null
 deleted_at: null
 ---
