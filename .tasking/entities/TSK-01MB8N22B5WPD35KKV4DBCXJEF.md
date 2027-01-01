@@ -7,8 +7,9 @@ priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
 depends_on:
     - TSK-01MB8N20R35XZS3AF56HZYTR9V
+result: 'Задача завершена всеми четырьмя подзадачами. Коммиты: 6c131a3 (schema/compiler/validator), fd23164 (ASCII/Latin/Greek), fc96892 (Cyrillic/punctuation/currency/math/HUD), b4e4831 (полная приёмка/specimen/workspace checks). Итог: graphics::neurocast::NeurocastResource, neurocast-core.json со 577 glyphs и 35 marks, strict validation и resolve в VectorPath, composition/top-center-below/mirror/scale/fallback. Полная 1080p grayscale specimen 18/24/40 px: target/visual-diagnostics/fonts/neurocast-specimen.svg и визуально проверенный PNG. Roboto и production selection оставлены для TSK-01MB8N24VFEC4Z6PER87E875XC.'
 created_at: 2027-01-01T12:54:38.6933813Z
-updated_at: 2027-01-01T20:53:07.7928135Z
+updated_at: 2027-01-01T20:53:17.4003647Z
 completed_at: 2027-01-01T20:53:07.7928135Z
 reopened_at: null
 deleted_at: null
