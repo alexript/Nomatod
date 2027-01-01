@@ -5,8 +5,10 @@ kind: task
 title: 'Провести приёмку шрифта: специмены, автотесты, ручная проверка'
 priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
+depends_on:
+    - TSK-01MB8N26GF33DYBGACA1R4S1EJ
 created_at: 2027-01-01T12:54:44.1303873Z
-updated_at: 2027-01-01T12:54:44.1303873Z
+updated_at: 2027-01-01T12:54:56.6955716Z
 completed_at: null
 reopened_at: null
 deleted_at: null
