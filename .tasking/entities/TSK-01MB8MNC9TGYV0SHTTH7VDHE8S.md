@@ -5,8 +5,11 @@ kind: task
 title: Разработать LevelResource v2 и манифест кампании для связанных пространств
 priority: 2102
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNAKZM8QCSGYA14SSE20Y
+    - TSK-01MB8MNB6R4G5VY9E26VP43ZPR
 created_at: 2027-01-01T12:47:42.9068031Z
-updated_at: 2027-01-01T12:47:42.9068031Z
+updated_at: 2027-01-01T12:49:38.4718889Z
 completed_at: null
 reopened_at: null
 deleted_at: null
