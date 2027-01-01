@@ -5,8 +5,11 @@ kind: task
 title: Реализовать объёмные риги, клипы, sockets и attachments
 priority: 2013
 parent: STO-01MB8KPJ83NXX4XRYBA2KRJM65
+depends_on:
+    - TSK-01MB8KRC47DEZJS50ME700JKT3
+    - TSK-01MB8KSVHG51H5JX2EC0PBCW62
 created_at: 2027-01-01T12:31:55.287481Z
-updated_at: 2027-01-01T12:31:55.287481Z
+updated_at: 2027-01-01T12:36:45.2556908Z
 completed_at: null
 reopened_at: null
 deleted_at: null
