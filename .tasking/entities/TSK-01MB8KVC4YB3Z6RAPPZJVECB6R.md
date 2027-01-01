@@ -5,8 +5,11 @@ kind: task
 title: Пересоздать Mira Quill — лепестковую мантию и разомкнутое кольцо
 priority: 2042
 parent: STO-01MB8KPNZN5GFSXQR7SZT3H6ST
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KV8Y6MRHW3CHTREBYT8V7
 created_at: 2027-01-01T12:33:30.7828763Z
-updated_at: 2027-01-01T12:33:30.7828763Z
+updated_at: 2027-01-01T12:37:33.7746007Z
 completed_at: null
 reopened_at: null
 deleted_at: null
