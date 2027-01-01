@@ -33,6 +33,7 @@ pub mod mixer_fx;
 pub mod native_live;
 pub mod patch_lab;
 pub mod pointer;
+pub mod pointer_smoke;
 pub mod project;
 pub mod resource_e2e;
 pub mod resource_smoke;
@@ -3940,6 +3941,20 @@ impl EditorApp {
                             delta.y.signum() * 0.2,
                         );
                         self.finish_sequencer_edit()?;
+                        consumed = true;
+                        continue;
+                    }
+                    if let PointerTarget::ParameterRow {
+                        panel: EditorPanel::Capabilities,
+                        ..
+                    } = target
+                    {
+                        let action = if delta.y > 0.0 {
+                            EditorAction::PrevRow
+                        } else {
+                            EditorAction::NextRow
+                        };
+                        self.state.handle_action(action);
                         consumed = true;
                         continue;
                     }

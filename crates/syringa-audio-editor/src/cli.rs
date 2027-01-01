@@ -2,12 +2,13 @@ use std::path::PathBuf;
 
 use crate::acceptance::default_editor_output_dir;
 
-pub const EDITOR_CLI_USAGE: &str = "Usage: syringa-audio-editor [--window-smoke | --overview-audio-smoke | --scenario-smoke | --ui-snapshot <dir> | --resource-smoke <out_dir> [--music-id <id>] [--sfx-id <id>] | --resource-e2e-smoke [<out_dir>] [--music-id <id>] [--sfx-id <id>] | --version | --help] [--project <dir>]";
+pub const EDITOR_CLI_USAGE: &str = "Usage: syringa-audio-editor [--window-smoke | --pointer-smoke | --overview-audio-smoke | --scenario-smoke | --ui-snapshot <dir> | --resource-smoke <out_dir> [--music-id <id>] [--sfx-id <id>] | --resource-e2e-smoke [<out_dir>] [--music-id <id>] [--sfx-id <id>] | --version | --help] [--project <dir>]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorRunMode {
     Interactive,
     WindowSmoke,
+    PointerSmoke,
     OverviewAudioSmoke,
     ScenarioSmoke,
     UiSnapshot(PathBuf),
@@ -43,6 +44,7 @@ pub fn parse_editor_cli(args: &[String]) -> Result<EditorCliOptions, String> {
         let arg = args[i].as_str();
         match arg {
             "--window-smoke"
+            | "--pointer-smoke"
             | "--overview-audio-smoke"
             | "--scenario-smoke"
             | "--version"
@@ -55,6 +57,7 @@ pub fn parse_editor_cli(args: &[String]) -> Result<EditorCliOptions, String> {
                 }
                 let selected = match arg {
                     "--window-smoke" => EditorRunMode::WindowSmoke,
+                    "--pointer-smoke" => EditorRunMode::PointerSmoke,
                     "--overview-audio-smoke" => EditorRunMode::OverviewAudioSmoke,
                     "--scenario-smoke" => EditorRunMode::ScenarioSmoke,
                     "--version" => EditorRunMode::Version,
@@ -189,6 +192,10 @@ mod tests {
         assert_eq!(
             parse(&["--overview-audio-smoke"]).unwrap().mode,
             EditorRunMode::OverviewAudioSmoke
+        );
+        assert_eq!(
+            parse(&["--pointer-smoke"]).unwrap().mode,
+            EditorRunMode::PointerSmoke
         );
         let ws_proj = parse(&["--window-smoke", "--project", "some/dir"]).unwrap();
         assert_eq!(ws_proj.mode, EditorRunMode::WindowSmoke);

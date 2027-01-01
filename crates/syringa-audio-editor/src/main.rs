@@ -8,6 +8,7 @@ use std::time::Instant;
 use serde::Serialize;
 
 use syringa_audio_editor::acceptance::{default_editor_output_dir, run_editor_acceptance_scenario};
+use syringa_audio_editor::pointer_smoke::PointerSmoke;
 use syringa_audio_editor::{
     EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, LiveRenderChunk,
     NativeLiveSnapshot, OverviewGraphPage, PatchInspectorScope, PatchParam, ResourceE2eOptions,
@@ -108,6 +109,7 @@ struct EditorWindow {
     frames_remaining: Option<u32>,
     smoke_updates: u32,
     overview: Option<Rc<RefCell<OverviewSmokeState>>>,
+    pointer: Option<Rc<RefCell<PointerSmoke>>>,
 }
 
 impl Game for EditorWindow {
@@ -122,6 +124,17 @@ impl Game for EditorWindow {
         self.app.tick_live();
         if let Some(overview) = &self.overview {
             overview.borrow_mut().record(&self.app);
+        }
+        if let Some(pointer) = &self.pointer {
+            let result = pointer.borrow_mut().update(&mut self.app);
+            return match result {
+                Ok(true) => WindowAction::Exit,
+                Ok(false) => WindowAction::Continue,
+                Err(error) => {
+                    eprintln!("Pointer smoke operation failed: {error}");
+                    WindowAction::Exit
+                }
+            };
         }
         if self.frames_remaining.is_some() && self.overview.is_none() {
             let panel_index = match self.smoke_updates {
@@ -277,6 +290,7 @@ fn write_overview_report(
 fn run_editor(
     window_smoke: bool,
     overview_audio_smoke: bool,
+    pointer_smoke: bool,
     project_dir: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     let font = VectorFont::roboto().map_err(|error| error.to_string())?;
@@ -294,10 +308,13 @@ fn run_editor(
     let smoke_frames: u32 = if overview_audio_smoke { 120 } else { 24 };
     let overview =
         overview_audio_smoke.then(|| Rc::new(RefCell::new(OverviewSmokeState::default())));
+    let pointer = pointer_smoke.then(|| Rc::new(RefCell::new(PointerSmoke::new(&mut app))));
     run_game(
         EngineConfig {
             window: WindowConfig {
-                title: if overview_audio_smoke {
+                title: if pointer_smoke {
+                    "syringa-p audio editor (pointer smoke)".to_owned()
+                } else if overview_audio_smoke {
                     "syringa-p audio editor (Overview audio smoke)".to_owned()
                 } else if window_smoke {
                     "syringa-p audio editor (window smoke)".to_owned()
@@ -316,9 +333,49 @@ fn run_editor(
             frames_remaining: (window_smoke || overview_audio_smoke).then_some(smoke_frames),
             smoke_updates: 0,
             overview: overview.clone(),
+            pointer: pointer.clone(),
         },
     )
     .map_err(|error| error.to_string())?;
+    if let Some(pointer) = pointer {
+        let report = pointer.borrow().report();
+        if let Some(parent) = report.report_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        std::fs::write(
+            &report.report_path,
+            serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        if let Some(failure) = &report.failure {
+            return Err(format!("Pointer smoke failed: {failure}").into());
+        }
+        if !report.native_audio_active {
+            return Err("Pointer smoke requires native audio".into());
+        }
+        let stats = report.callback_stats.unwrap_or_default();
+        let metrics = report.output_metrics.unwrap_or_default();
+        let worker = report.worker_stats.unwrap_or_default();
+        if stats.pcm_underrun_samples != 0
+            || stats.pcm_rebuffer_count != 0
+            || metrics.stream_errors != 0
+            || worker.rejected_commands != 0
+        {
+            return Err(format!(
+                "Pointer smoke audio errors: underrun={}, rebuffer={}, stream={}, rejected={}",
+                stats.pcm_underrun_samples,
+                stats.pcm_rebuffer_count,
+                metrics.stream_errors,
+                worker.rejected_commands
+            )
+            .into());
+        }
+        println!(
+            "Pointer smoke passed: {} operations across all editor panels, report={}",
+            report.operations.len(),
+            report.report_path.display()
+        );
+    }
     if let Some(overview) = overview {
         write_overview_report(&overview.borrow(), smoke_frames)?;
     }
@@ -464,7 +521,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         EditorRunMode::WindowSmoke => {
-            match run_editor(true, false, options.project_dir.as_deref()) {
+            match run_editor(true, false, false, options.project_dir.as_deref()) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("Editor window smoke failed: {error}");
@@ -472,8 +529,17 @@ fn main() -> ExitCode {
                 }
             }
         }
+        EditorRunMode::PointerSmoke => {
+            match run_editor(false, false, true, options.project_dir.as_deref()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Pointer smoke failed: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         EditorRunMode::OverviewAudioSmoke => {
-            match run_editor(false, true, options.project_dir.as_deref()) {
+            match run_editor(false, true, false, options.project_dir.as_deref()) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("Overview audio smoke failed: {error}");
@@ -576,7 +642,7 @@ fn main() -> ExitCode {
             }
         }
         EditorRunMode::Interactive => {
-            match run_editor(false, false, options.project_dir.as_deref()) {
+            match run_editor(false, false, false, options.project_dir.as_deref()) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("Editor failed: {error}");
