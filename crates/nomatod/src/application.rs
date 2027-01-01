@@ -294,6 +294,8 @@ impl Game for NomatodApplication {
                 )
             });
             self.audio.step(speed, grounded);
+        } else {
+            self.audio.pump_audio();
         }
         if events.iter().any(|event| {
             matches!(
@@ -1368,10 +1370,16 @@ mod tests {
                 WindowAction::Continue
             );
         }
-        assert_eq!(
-            application.audio.music_total_samples(),
-            u64::from(application.audio.sample_rate())
-        );
+        let rendered = application.audio.music_total_samples();
+        if application.audio.has_native_output() {
+            assert!(
+                rendered >= u64::from(application.audio.sample_rate()) / 5,
+                "menu pump rendered {rendered} frames without reaching the 200 ms watermark"
+            );
+            assert_eq!(application.audio.pump_queue_errors(), 0);
+        } else {
+            assert_eq!(rendered, u64::from(application.audio.sample_rate()));
+        }
     }
 
     #[test]

@@ -179,6 +179,13 @@ impl GameFeedback {
         self.sfx.tick_with_output(output)
     }
 
+    pub fn render_music(&mut self, output: &mut [f32]) {
+        self.music.render(output);
+        for sample in output {
+            *sample = sample.clamp(-1.0, 1.0);
+        }
+    }
+
     pub fn render_audio(&mut self, output: &mut [f32]) {
         self.music.render(output);
         self.synth.mix_into(output);

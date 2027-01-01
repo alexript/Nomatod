@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use syringa_p::audio::{
-    AudioBus, AudioDebugOverlay, AudioOutput, AudioPanelSummary, BusLevels, EffectKind,
-    EngineTelemetry, NoteEventConsumer, SequencerNoteEvent, note_event_ring,
+    AudioBus, AudioDebugOverlay, AudioOutput, AudioPanelSummary, AudioStreamOptions, BusLevels,
+    EffectKind, EngineTelemetry, NoteEventConsumer, SequencerNoteEvent, note_event_ring,
 };
 use syringa_p::physics::Vec2;
 
@@ -25,7 +25,7 @@ pub struct ApplicationAudio {
     backend: AudioBackend,
     settings: GameSettings,
     sample_rate: u32,
-    sample_fraction: f64,
+    silent_sample_fraction: f64,
     telemetry: Arc<EngineTelemetry>,
     audio_overlay: AudioDebugOverlay,
     note_event_consumer: NoteEventConsumer,
@@ -33,6 +33,10 @@ pub struct ApplicationAudio {
     note_base_samples: u64,
     left_scratch: Vec<f32>,
     right_scratch: Vec<f32>,
+    pump_music: Vec<f32>,
+    pump_sfx: Vec<f32>,
+    pump_interleaved: Vec<f32>,
+    pump_queue_errors: u64,
 }
 
 impl ApplicationAudio {
@@ -43,18 +47,29 @@ impl ApplicationAudio {
     ) -> Result<Self, MusicDirectorError> {
         let telemetry = Arc::new(EngineTelemetry::new(131_072));
         telemetry.set_enabled(false);
-        let backend = match AudioOutput::new_with_telemetry(16, 1_024, Some(Arc::clone(&telemetry)))
-        {
+        let backend = match AudioOutput::new_with_options(
+            AudioStreamOptions {
+                max_voices: 16,
+                command_capacity: 1_024,
+                pcm_capacity_samples: 131_072,
+                ..AudioStreamOptions::default()
+            },
+            Some(Arc::clone(&telemetry)),
+        ) {
             Ok(output) => AudioBackend::Native(output),
             Err(error) => {
                 eprintln!("Audio output is unavailable; continuing silently: {error}");
                 AudioBackend::Silent
             }
         };
-        let sample_rate = match &backend {
-            AudioBackend::Native(output) => output.info().sample_rate,
-            AudioBackend::Silent => 48_000,
+        let (sample_rate, channels) = match &backend {
+            AudioBackend::Native(output) => (
+                output.info().sample_rate,
+                usize::from(output.info().channels),
+            ),
+            AudioBackend::Silent => (48_000, 2),
         };
+        let max_pump_frames = (sample_rate as usize / 20).max(128);
         let mut feedback = GameFeedback::new(operator, level_order, settings.clone(), sample_rate)?;
         let (note_producer, note_event_consumer) = note_event_ring(1_024);
         feedback.set_music_note_tap(note_producer);
@@ -63,14 +78,18 @@ impl ApplicationAudio {
             backend,
             settings: GameSettings::default(),
             sample_rate,
-            sample_fraction: 0.0,
+            silent_sample_fraction: 0.0,
             telemetry,
             audio_overlay: AudioDebugOverlay::new(sample_rate, 4.0),
             note_event_consumer,
             note_event_scratch: Vec::with_capacity(512),
             note_base_samples: 0,
-            left_scratch: Vec::with_capacity(2_048),
-            right_scratch: Vec::with_capacity(2_048),
+            left_scratch: Vec::with_capacity(max_pump_frames),
+            right_scratch: Vec::with_capacity(max_pump_frames),
+            pump_music: vec![0.0; max_pump_frames],
+            pump_sfx: vec![0.0; max_pump_frames],
+            pump_interleaved: vec![0.0; max_pump_frames * channels],
+            pump_queue_errors: 0,
         };
         audio.apply_settings(settings);
         Ok(audio)
@@ -157,67 +176,100 @@ impl ApplicationAudio {
                 eprintln!("SFX cleanup failed: {error}");
             }
         }
-        self.stream_audio();
+        self.pump_audio();
     }
 
-    fn stream_audio(&mut self) {
-        let exact_samples = f64::from(self.sample_rate) / 60.0;
-        let count = (self.sample_fraction + exact_samples).round() as usize;
-        self.sample_fraction += exact_samples - count as f64;
-        let mut music = [0.0_f32; 2_048];
-        let mut sfx = [0.0_f32; 2_048];
-        self.feedback
-            .render_audio_buses(&mut music[..count], &mut sfx[..count]);
-        let music_volume = self.settings.preferences.music_volume;
-        let sfx_volume = self.settings.preferences.sfx_volume;
-        let mut stereo = [0.0_f32; 4_096];
-        mix_stereo(
-            &music[..count],
-            &sfx[..count],
-            music_volume,
-            sfx_volume,
-            &mut stereo[..count * 2],
-        );
-        if let AudioBackend::Native(output) = &mut self.backend {
-            if let Err(error) = output.queue_samples(&stereo[..count * 2]) {
-                eprintln!("Music streaming failed: {error}");
-            }
-        }
-        if self.audio_overlay.is_enabled() {
-            self.left_scratch.clear();
-            self.right_scratch.clear();
-            for frame in stereo[..count * 2].chunks_exact(2) {
-                self.left_scratch.push(frame[0]);
-                self.right_scratch.push(frame[1]);
-            }
-            self.note_event_scratch.clear();
-            self.note_event_consumer.drain(&mut self.note_event_scratch);
-            for event in &mut self.note_event_scratch {
-                event.sample_time = event.sample_time.saturating_sub(self.note_base_samples);
-            }
-            self.audio_overlay
-                .push_note_events(&self.note_event_scratch);
-            let queue_fill = match &self.backend {
-                AudioBackend::Native(output) => {
-                    let metrics = output.metrics_snapshot();
-                    self.telemetry.metrics.publish(&metrics);
-                    output.queue_fill_ratio()
+    pub fn pump_audio(&mut self) {
+        let mut count = 0;
+        let mut channels = 2;
+        match &mut self.backend {
+            AudioBackend::Native(output) => {
+                if output.is_paused() {
+                    return;
                 }
-                AudioBackend::Silent => 0.0,
-            };
-            self.audio_overlay.set_queue_fill_ratio(queue_fill);
-            self.audio_overlay.update_from_telemetry(
-                &self.telemetry,
-                &self.left_scratch,
-                &self.right_scratch,
-            );
-            self.audio_overlay.snapshot.music_bus = BusLevels::from_pcm(&music[..count]);
-            self.audio_overlay.snapshot.sfx_bus = BusLevels::from_pcm(&sfx[..count]);
-            self.audio_overlay.snapshot.music_voices = self.feedback.music_voice_snapshot();
-            self.audio_overlay.snapshot.sfx_voices = self.feedback.sfx_voice_snapshot();
-            self.audio_overlay.snapshot.sfx = self.feedback.sfx_engine_snapshot();
-            self.audio_overlay.snapshot.sequencer = self.feedback.music_sequencer_snapshot();
+                channels = usize::from(output.info().channels).max(1);
+                let max_pump_frames = (self.sample_rate as usize / 20).max(1);
+                let planned = plan_watermark_pump_frames(
+                    output.queued_samples(),
+                    output.pcm_target_fill_samples(),
+                    max_pump_frames,
+                    channels,
+                );
+                let frames = planned.min(output.queue_vacant_samples() / channels);
+                if frames > 0 {
+                    self.feedback.render_music(&mut self.pump_music[..frames]);
+                    self.pump_sfx[..frames].fill(0.0);
+                    pack_music_channels(
+                        &self.pump_music[..frames],
+                        self.settings.preferences.music_volume,
+                        channels,
+                        &mut self.pump_interleaved[..frames * channels],
+                    );
+                    if output
+                        .queue_samples(&self.pump_interleaved[..frames * channels])
+                        .is_err()
+                    {
+                        self.pump_queue_errors += 1;
+                    }
+                    count = frames;
+                }
+            }
+            AudioBackend::Silent => {
+                let exact_samples = f64::from(self.sample_rate) / 60.0;
+                count = (self.silent_sample_fraction + exact_samples).round() as usize;
+                self.silent_sample_fraction += exact_samples - count as f64;
+                self.feedback
+                    .render_audio_buses(&mut self.pump_music[..count], &mut self.pump_sfx[..count]);
+                mix_stereo(
+                    &self.pump_music[..count],
+                    &self.pump_sfx[..count],
+                    self.settings.preferences.music_volume,
+                    self.settings.preferences.sfx_volume,
+                    &mut self.pump_interleaved[..count * channels],
+                );
+            }
         }
+        self.update_audio_overlay(count, channels);
+    }
+
+    fn update_audio_overlay(&mut self, count: usize, channels: usize) {
+        if !self.audio_overlay.is_enabled() {
+            return;
+        }
+        self.left_scratch.clear();
+        self.right_scratch.clear();
+        for frame in self.pump_interleaved[..count * channels].chunks_exact(channels) {
+            self.left_scratch.push(frame[0]);
+            self.right_scratch
+                .push(frame.get(1).copied().unwrap_or(frame[0]));
+        }
+        self.note_event_scratch.clear();
+        self.note_event_consumer.drain(&mut self.note_event_scratch);
+        for event in &mut self.note_event_scratch {
+            event.sample_time = event.sample_time.saturating_sub(self.note_base_samples);
+        }
+        self.audio_overlay
+            .push_note_events(&self.note_event_scratch);
+        let queue_fill = match &self.backend {
+            AudioBackend::Native(output) => {
+                let metrics = output.metrics_snapshot();
+                self.telemetry.metrics.publish(&metrics);
+                output.queue_fill_ratio()
+            }
+            AudioBackend::Silent => 0.0,
+        };
+        self.audio_overlay.set_queue_fill_ratio(queue_fill);
+        self.audio_overlay.update_from_telemetry(
+            &self.telemetry,
+            &self.left_scratch,
+            &self.right_scratch,
+        );
+        self.audio_overlay.snapshot.music_bus = BusLevels::from_pcm(&self.pump_music[..count]);
+        self.audio_overlay.snapshot.sfx_bus = BusLevels::from_pcm(&self.pump_sfx[..count]);
+        self.audio_overlay.snapshot.music_voices = self.feedback.music_voice_snapshot();
+        self.audio_overlay.snapshot.sfx_voices = self.feedback.sfx_voice_snapshot();
+        self.audio_overlay.snapshot.sfx = self.feedback.sfx_engine_snapshot();
+        self.audio_overlay.snapshot.sequencer = self.feedback.music_sequencer_snapshot();
     }
 
     pub fn audio_overlay_mode(&self) -> syringa_p::audio::OverlayMode {
@@ -299,12 +351,39 @@ impl ApplicationAudio {
         }
     }
 
+    pub fn pump_queue_errors(&self) -> u64 {
+        self.pump_queue_errors
+    }
+
     fn play_sound(&mut self, sound: GameSound) {
         if let AudioBackend::Native(output) = &mut self.backend {
             if let Err(error) = self.feedback.trigger_output(sound, output) {
                 eprintln!("Sound playback failed: {error}");
             }
         }
+    }
+}
+
+pub fn plan_watermark_pump_frames(
+    occupied_samples: usize,
+    target_fill_samples: usize,
+    max_pump_frames: usize,
+    channels: usize,
+) -> usize {
+    let channels = channels.max(1);
+    let needed_samples = target_fill_samples.saturating_sub(occupied_samples) / channels * channels;
+    let frames = (needed_samples / channels).min(max_pump_frames);
+    let minimum_frames = max_pump_frames.min(128);
+    if frames > 0 && frames >= minimum_frames {
+        frames
+    } else {
+        0
+    }
+}
+
+fn pack_music_channels(music: &[f32], volume: f32, channels: usize, output: &mut [f32]) {
+    for (frame, sample) in output.chunks_exact_mut(channels.max(1)).zip(music) {
+        frame.fill(*sample * volume);
     }
 }
 
@@ -376,13 +455,41 @@ mod tests {
     }
 
     #[test]
+    fn watermark_planner_is_bounded_aligned_and_avoids_tiny_chunks() {
+        assert_eq!(plan_watermark_pump_frames(0, 19_200, 2_400, 2), 2_400);
+        assert_eq!(plan_watermark_pump_frames(16_000, 19_200, 2_400, 2), 1_600);
+        assert_eq!(plan_watermark_pump_frames(19_100, 19_200, 2_400, 2), 0);
+        assert_eq!(plan_watermark_pump_frames(0, 1_001, 1_000, 2), 500);
+        assert_eq!(plan_watermark_pump_frames(0, 1_000, 64, 2), 64);
+        assert_eq!(plan_watermark_pump_frames(0, 1_000, 0, 2), 0);
+        assert_eq!(plan_watermark_pump_frames(0, 128, 128, 0), 128);
+    }
+
+    #[test]
+    fn music_packaging_replicates_samples_to_every_device_channel() {
+        let music = [0.1, -0.2];
+        let mut output = [9.0; 7];
+        pack_music_channels(&music, 0.5, 3, &mut output);
+        assert_eq!(output, [0.05, 0.05, 0.05, -0.1, -0.1, -0.1, 9.0]);
+    }
+
+    #[test]
     fn streaming_advances_music_at_native_sample_rate() {
         let mut audio =
             ApplicationAudio::new(&balance_operators()[0], 0, GameSettings::default()).unwrap();
         for _ in 0..60 {
             audio.step(0.0, true);
         }
-        assert_eq!(audio.music_total_samples(), u64::from(audio.sample_rate));
+        let rendered = audio.music_total_samples();
+        if audio.has_native_output() {
+            assert!(
+                rendered >= u64::from(audio.sample_rate) / 5,
+                "native pump rendered {rendered} frames without reaching the 200 ms watermark"
+            );
+            assert_eq!(audio.pump_queue_errors(), 0);
+        } else {
+            assert_eq!(rendered, u64::from(audio.sample_rate));
+        }
         let mut samples = [0.0_f32; 960];
         audio.render_audio(&mut samples);
         assert!(samples.iter().all(|sample| sample.is_finite()));
