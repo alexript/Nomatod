@@ -10,8 +10,8 @@ depends_on:
     - TSK-01MB5QXZEYRXQ1WHT5YPQNAPWA
 result: 'Завершено через декомпозицию и 8 коммитов: 5bb8211, 8bb2b3a, 0f4b5d4, 3b01113, bf53b64, 9cbeaf0, f80de79, 1319090. Внедрены атомарный lock-free PCM ring с настройкой/пребуфером/rebuffer/fade, сохранение pause/resume, честные метрики, interleaved FM без удвоения pitch, inline FmPatch, game watermark-pump, один native SFX trigger/tick, CPU continuity tests и after-fix native smoke. 8 голосов + effects: mean 6.35%, p99 12.01% бюджета; callback/pump 0 alloc/dealloc. Native Windows stops 40–100 ms: 0 underrun/repeat/ClearPcm/QueueFull; CPU 60/30/144 FPS/jitter/stalls: diff=0. Workspace 537 passed, clippy/fmt и game/editor native smoke зелёные. Полные отчёты в результатах листовых подзадач и `target/audio-diagnostics/stutter-after/stutter_after_metrics.json`.'
 created_at: 2026-12-31T09:47:07.4374562Z
-updated_at: 2027-01-01T13:24:31.1237049Z
-completed_at: null
+updated_at: 2027-01-01T15:15:37.2585033Z
+completed_at: 2027-01-01T15:15:37.2585033Z
 reopened_at: 2027-01-01T13:24:31.1237049Z
 deleted_at: null
 ---
