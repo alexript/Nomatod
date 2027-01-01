@@ -586,6 +586,25 @@ where
             WinitWindowEvent::KeyboardInput { event, .. } => {
                 self.input.handle_key_event(&event);
             }
+            WinitWindowEvent::CursorMoved { position, .. } => {
+                if let Some(window) = &self.window {
+                    self.input
+                        .handle_cursor_moved(position, window.scale_factor());
+                }
+            }
+            WinitWindowEvent::CursorEntered { .. } => self.input.set_cursor_inside(true),
+            WinitWindowEvent::CursorLeft { .. } => self.input.set_cursor_inside(false),
+            WinitWindowEvent::MouseWheel { delta, .. } => {
+                let scale = self
+                    .window
+                    .as_ref()
+                    .map_or(1.0, |window| window.scale_factor());
+                self.input.handle_mouse_wheel(
+                    delta,
+                    self.input.key_is_down(crate::input::Key::ShiftLeft),
+                    scale,
+                );
+            }
             WinitWindowEvent::MouseInput { state, button, .. } => {
                 self.input.handle_mouse_event(state, button);
             }

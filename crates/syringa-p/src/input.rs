@@ -21,6 +21,8 @@ use serde::{Deserialize, Serialize};
 use winit::event::ElementState;
 use winit::keyboard::{KeyCode, PhysicalKey};
 
+use crate::physics::Vec2;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// Physical keyboard keys supported by the engine's platform-independent mapping.
@@ -214,6 +216,9 @@ pub struct InputSnapshot {
     keyboard: Buttons<Key>,
     mouse: Buttons<MouseButton>,
     gamepads: BTreeMap<GamepadId, GamepadState>,
+    cursor_position: Vec2,
+    cursor_inside: bool,
+    wheel_delta: Vec2,
 }
 
 impl InputSnapshot {
@@ -225,6 +230,20 @@ impl InputSnapshot {
     /// Returns the state of a mouse button.
     pub fn mouse_button(&self, button: MouseButton) -> ButtonState {
         self.mouse.state(button)
+    }
+
+    /// Cursor position in logical window coordinates; valid while the cursor is inside.
+    pub fn cursor_position(&self) -> Vec2 {
+        self.cursor_position
+    }
+
+    pub fn cursor_inside(&self) -> bool {
+        self.cursor_inside
+    }
+
+    /// Accumulated wheel movement since the previous snapshot, in lines or logical pixels.
+    pub fn wheel_delta(&self) -> Vec2 {
+        self.wheel_delta
     }
 
     /// Returns a button state for one gamepad, or `Released` when it is absent.
@@ -306,6 +325,9 @@ pub struct Input {
     mouse: Buttons<MouseButton>,
     gamepads: BTreeMap<GamepadId, GamepadState>,
     gilrs: Option<gilrs::Gilrs>,
+    cursor_position: Vec2,
+    cursor_inside: bool,
+    wheel_delta: Vec2,
 }
 
 impl Default for Input {
@@ -322,6 +344,9 @@ impl Input {
             mouse: Buttons::default(),
             gamepads: BTreeMap::new(),
             gilrs: gilrs::Gilrs::new().ok(),
+            cursor_position: Vec2::default(),
+            cursor_inside: false,
+            wheel_delta: Vec2::default(),
         }
     }
 
@@ -351,6 +376,45 @@ impl Input {
         };
         self.set_mouse_button(button, state == ElementState::Pressed);
         true
+    }
+
+    pub fn set_cursor_position(&mut self, position: Vec2) {
+        self.cursor_position = position;
+    }
+
+    pub fn set_cursor_inside(&mut self, inside: bool) {
+        self.cursor_inside = inside;
+    }
+
+    pub fn add_wheel_delta(&mut self, delta: Vec2) {
+        self.wheel_delta += delta;
+    }
+
+    /// Applies a physical cursor position using the window's current scale factor.
+    pub fn handle_cursor_moved(&mut self, position: winit::dpi::PhysicalPosition<f64>, scale: f64) {
+        let logical = position.to_logical::<f32>(scale);
+        self.set_cursor_position(Vec2::new(logical.x, logical.y));
+    }
+
+    /// Applies line or pixel scrolling, including Shift-to-horizontal conversion.
+    pub fn handle_mouse_wheel(
+        &mut self,
+        delta: winit::event::MouseScrollDelta,
+        shift_down: bool,
+        scale_factor: f64,
+    ) {
+        let (mut x, mut y) = match delta {
+            winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
+            winit::event::MouseScrollDelta::PixelDelta(position) => {
+                let logical = position.to_logical::<f32>(scale_factor);
+                (logical.x, logical.y)
+            }
+        };
+        if shift_down && x == 0.0 {
+            x = y;
+            y = 0.0;
+        }
+        self.add_wheel_delta(Vec2::new(x, y));
     }
 
     /// Drains pending native gamepad connection, button, and axis events.
@@ -391,6 +455,10 @@ impl Input {
         self.keyboard.set(key, down);
     }
 
+    pub fn key_is_down(&self, key: Key) -> bool {
+        self.keyboard.pressed.contains(&key)
+    }
+
     /// Sets a mouse button level, creating an edge only when the level changes.
     pub fn set_mouse_button(&mut self, button: MouseButton, down: bool) {
         self.mouse.set(button, down);
@@ -400,6 +468,7 @@ impl Input {
     pub fn release_keyboard_and_mouse(&mut self) {
         self.keyboard.release_all();
         self.mouse.release_all();
+        self.wheel_delta = Vec2::default();
     }
 
     /// Marks a gamepad connected and resets its previous button and axis state.
@@ -442,9 +511,13 @@ impl Input {
             keyboard: self.keyboard.clone(),
             mouse: self.mouse.clone(),
             gamepads: self.gamepads.clone(),
+            cursor_position: self.cursor_position,
+            cursor_inside: self.cursor_inside,
+            wheel_delta: self.wheel_delta,
         };
         self.keyboard.clear_transitions();
         self.mouse.clear_transitions();
+        self.wheel_delta = Vec2::default();
         for gamepad in self.gamepads.values_mut() {
             gamepad.buttons.clear_transitions();
         }
@@ -648,5 +721,36 @@ mod tests {
         let snapshot = input.snapshot();
         assert_eq!(snapshot.axis(id, GamepadAxis::LeftX), 1.0);
         assert_eq!(snapshot.axis(id, GamepadAxis::LeftY), 0.0);
+    }
+
+    #[test]
+    fn cursor_and_wheel_are_logical_accumulated_and_reset_per_snapshot() {
+        let mut input = Input::new();
+        input.set_key(Key::Space, true);
+        input.set_cursor_inside(true);
+        input.handle_cursor_moved(winit::dpi::PhysicalPosition::new(32.0, 20.0), 2.0);
+        input.handle_mouse_wheel(
+            winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
+            true,
+            2.0,
+        );
+        input.handle_mouse_wheel(
+            winit::event::MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(8.0, 4.0)),
+            false,
+            2.0,
+        );
+
+        let snapshot = input.snapshot();
+        assert_eq!(snapshot.cursor_position(), Vec2::new(16.0, 10.0));
+        assert!(snapshot.cursor_inside());
+        assert_eq!(snapshot.wheel_delta(), Vec2::new(5.0, 2.0));
+        assert_eq!(snapshot.key(Key::Space), ButtonState::JustPressed);
+
+        let next = input.snapshot();
+        assert_eq!(next.wheel_delta(), Vec2::default());
+        assert_eq!(next.cursor_position(), Vec2::new(16.0, 10.0));
+        assert_eq!(next.key(Key::Space), ButtonState::Pressed);
+        input.set_cursor_inside(false);
+        assert!(!input.snapshot().cursor_inside());
     }
 }
