@@ -1,7 +1,8 @@
 //! Deterministic CPU simulation and read-only diagnostics of PCM queue stutter paths.
 //!
-//! The queue model mirrors `AudioOutput::queue_samples` (1:1 push order and retry) and drives
-//! the real `drain_commands` and `drain_pcm` functions against real `ringbuf` rings.
+//! The queue model preserves the historical `AudioOutput::queue_samples` push/ClearPcm retry
+//! behavior for before/after comparisons and drives the real `drain_commands` and `drain_pcm`
+//! functions against real `ringbuf` rings.
 
 use ringbuf::traits::{Observer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
@@ -272,7 +273,7 @@ impl QueuePcmSimulator {
         self.cmd_producer
             .try_push(AudioCommand::StartFmPatch {
                 id,
-                patch: Box::new(patch),
+                patch,
                 frequency,
                 velocity,
             })

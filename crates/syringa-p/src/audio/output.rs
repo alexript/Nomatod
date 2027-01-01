@@ -39,7 +39,7 @@ pub(crate) enum AudioCommand {
     },
     StartFmPatch {
         id: FmNoteId,
-        patch: Box<FmPatch>,
+        patch: FmPatch,
         frequency: f32,
         velocity: f32,
     },
@@ -83,6 +83,10 @@ pub struct AudioStreamInfo {
     pub sample_rate: u32,
     /// Number of interleaved output channels.
     pub channels: u16,
+    /// Requested fixed OS buffer size in frames, or zero when the default was requested.
+    pub requested_buffer_size_frames: u32,
+    /// Selected fixed OS buffer size in frames, or zero when the platform default is used.
+    pub buffer_size_frames: u32,
 }
 
 /// Native stream, command queue, or device configuration failure.
@@ -108,7 +112,7 @@ impl fmt::Display for AudioError {
             Self::PlayStream(error) => write!(formatter, "audio stream play failed: {error}"),
             Self::PauseStream(error) => write!(formatter, "audio stream pause failed: {error}"),
             Self::UnsupportedSampleFormat => write!(formatter, "unsupported audio sample format"),
-            Self::QueueFull => write!(formatter, "audio command queue is full"),
+            Self::QueueFull => write!(formatter, "audio queue is full"),
         }
     }
 }
@@ -200,6 +204,43 @@ pub fn probe_default_output_config() -> Result<DefaultOutputConfigProbe, AudioEr
     })
 }
 
+/// Bounded queue and native device settings for an audio output stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioStreamOptions {
+    pub max_voices: usize,
+    pub command_capacity: usize,
+    /// PCM ring capacity in interleaved samples.
+    pub pcm_capacity_samples: usize,
+    /// Requested prebuffer duration in frames at the active device sample rate.
+    pub prebuffer_frames: usize,
+    /// Requested steady-state fill level in frames at the active device sample rate.
+    pub target_fill_frames: usize,
+    /// Preferred fixed OS buffer size in frames; `None` uses the platform default.
+    pub preferred_os_buffer_frames: Option<u32>,
+}
+
+impl Default for AudioStreamOptions {
+    fn default() -> Self {
+        Self {
+            max_voices: 8,
+            command_capacity: 64,
+            pcm_capacity_samples: 65_536,
+            prebuffer_frames: 7_200,
+            target_fill_frames: 9_600,
+            preferred_os_buffer_frames: Some(512),
+        }
+    }
+}
+
+struct BuiltAudioStream {
+    stream: cpal::Stream,
+    producer: HeapProd<AudioCommand>,
+    pcm_producer: HeapProd<f32>,
+    tap_consumers: TapConsumers,
+    callback_metrics: Arc<CallbackMetrics>,
+    buffer_size_frames: u32,
+}
+
 /// Running native audio stream and its game-thread command producer.
 pub struct AudioOutput {
     stream: cpal::Stream,
@@ -210,6 +251,8 @@ pub struct AudioOutput {
     tap_consumers: Box<TapConsumers>,
     callback_metrics: Arc<CallbackMetrics>,
     telemetry: Option<Arc<EngineTelemetry>>,
+    pcm_prebuffer_target_samples: usize,
+    pcm_target_fill_samples: usize,
     next_voice_id: u16,
     next_fm_id: u16,
     paused: bool,
@@ -227,6 +270,21 @@ impl AudioOutput {
         queue_capacity: usize,
         telemetry: Option<Arc<EngineTelemetry>>,
     ) -> Result<Self, AudioError> {
+        Self::new_with_options(
+            AudioStreamOptions {
+                max_voices,
+                command_capacity: queue_capacity,
+                ..AudioStreamOptions::default()
+            },
+            telemetry,
+        )
+    }
+
+    /// Opens native output with bounded command/PCM queues and a preferred OS buffer size.
+    pub fn new_with_options(
+        options: AudioStreamOptions,
+        telemetry: Option<Arc<EngineTelemetry>>,
+    ) -> Result<Self, AudioError> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -241,67 +299,49 @@ impl AudioOutput {
         let config: cpal::StreamConfig = supported.into();
         let sample_rate = config.sample_rate.0;
         let channels = config.channels;
-        let ring = HeapRb::new(queue_capacity.max(2));
-        let (producer, consumer) = ring.split();
-        let pcm_ring = HeapRb::new(65_536);
-        let (pcm_producer, pcm_consumer) = pcm_ring.split();
         let errors = Arc::new(AtomicU64::new(0));
-        let mixer = StereoMixer::new(max_voices, 64);
-        let (tap_producers, tap_consumers) = tap_rings(DEFAULT_TAP_CAPACITY_SAMPLES);
-        let callback_metrics = Arc::new(CallbackMetrics {
-            budget_overruns: AtomicU64::new(0),
-            max_block_ns: AtomicU64::new(0),
-            os_callbacks: AtomicU64::new(0),
-            callback_samples_total: AtomicU64::new(0),
-            callback_min_samples: AtomicU64::new(u64::MAX),
-            callback_max_samples: AtomicU64::new(0),
-            callback_last_samples: AtomicU64::new(0),
-            pcm_underrun_samples: AtomicU64::new(0),
-            pcm_underrun_chunks: AtomicU64::new(0),
-        });
-        let stream = match sample_format {
-            cpal::SampleFormat::F32 => build_stream(
+        let built = match sample_format {
+            cpal::SampleFormat::F32 => build_stream_with_fallback(
                 &device,
                 &config,
-                consumer,
-                pcm_consumer,
-                mixer,
-                max_voices,
+                &options,
                 errors.clone(),
-                tap_producers,
-                callback_metrics.clone(),
                 telemetry.clone(),
                 |sample| sample,
             )?,
-            cpal::SampleFormat::I16 => build_stream(
+            cpal::SampleFormat::I16 => build_stream_with_fallback(
                 &device,
                 &config,
-                consumer,
-                pcm_consumer,
-                mixer,
-                max_voices,
+                &options,
                 errors.clone(),
-                tap_producers,
-                callback_metrics.clone(),
                 telemetry.clone(),
                 to_i16,
             )?,
-            cpal::SampleFormat::U16 => build_stream(
+            cpal::SampleFormat::U16 => build_stream_with_fallback(
                 &device,
                 &config,
-                consumer,
-                pcm_consumer,
-                mixer,
-                max_voices,
+                &options,
                 errors.clone(),
-                tap_producers,
-                callback_metrics.clone(),
                 telemetry.clone(),
                 to_u16,
             )?,
             _ => return Err(AudioError::UnsupportedSampleFormat),
         };
+        let BuiltAudioStream {
+            stream,
+            producer,
+            pcm_producer,
+            tap_consumers,
+            callback_metrics,
+            buffer_size_frames,
+        } = built;
         stream.play().map_err(AudioError::PlayStream)?;
+        let channel_count = usize::from(channels.max(1));
+        let pcm_capacity = pcm_producer.capacity().get();
+        let pcm_prebuffer_target_samples =
+            prebuffer_target_samples(options.prebuffer_frames, channel_count, pcm_capacity);
+        let pcm_target_fill_samples =
+            target_fill_samples(options.target_fill_frames, channel_count, pcm_capacity);
         Ok(Self {
             stream,
             producer,
@@ -310,11 +350,15 @@ impl AudioOutput {
                 device_name,
                 sample_rate,
                 channels,
+                requested_buffer_size_frames: options.preferred_os_buffer_frames.unwrap_or(0),
+                buffer_size_frames,
             },
             errors,
             tap_consumers: Box::new(tap_consumers),
             callback_metrics,
             telemetry,
+            pcm_prebuffer_target_samples,
+            pcm_target_fill_samples,
             next_voice_id: 0,
             next_fm_id: 0,
             paused: false,
@@ -376,7 +420,7 @@ impl AudioOutput {
         self.next_fm_id = self.next_fm_id.max(id.0);
         self.send(AudioCommand::StartFmPatch {
             id,
-            patch: Box::new(patch),
+            patch,
             frequency,
             velocity,
         })
@@ -457,18 +501,14 @@ impl AudioOutput {
         self.send(AudioCommand::DistortionParameters { bus, parameters })
     }
 
-    /// Queues interleaved PCM samples for the native stream without callback allocation.
+    /// Queues the complete interleaved PCM slice or leaves the queue unchanged.
     pub fn queue_samples(&mut self, samples: &[f32]) -> Result<(), AudioError> {
-        if self.pcm_producer.push_slice(samples) == samples.len() {
-            return Ok(());
-        }
-        self.send(AudioCommand::ClearPcm)?;
-        let written = self.pcm_producer.push_slice(samples);
-        if written == samples.len() {
-            Ok(())
-        } else {
-            Err(AudioError::QueueFull)
-        }
+        push_all_or_nothing(&mut self.pcm_producer, samples)
+    }
+
+    /// Requests an explicit PCM queue reset on the audio callback thread.
+    pub fn clear_pcm_queue(&mut self) -> Result<(), AudioError> {
+        self.send(AudioCommand::ClearPcm)
     }
 
     /// Returns PCM samples currently queued in the producer ring buffer.
@@ -476,9 +516,24 @@ impl AudioOutput {
         self.pcm_producer.occupied_len()
     }
 
-    /// Capacity of the PCM producer queue in samples.
+    /// Returns free PCM queue space in interleaved samples.
+    pub fn queue_vacant_samples(&self) -> usize {
+        self.pcm_producer.vacant_len()
+    }
+
+    /// Capacity of the PCM producer queue in interleaved samples.
     pub fn queue_capacity_samples(&self) -> usize {
         self.pcm_producer.capacity().get()
+    }
+
+    /// Required start/resume fill level in interleaved samples, capped at one third of the ring.
+    pub fn pcm_prebuffer_target_samples(&self) -> usize {
+        self.pcm_prebuffer_target_samples
+    }
+
+    /// Requested steady-state fill level in interleaved samples, capped at ring capacity.
+    pub fn pcm_target_fill_samples(&self) -> usize {
+        self.pcm_target_fill_samples
     }
 
     /// Ratio of queued PCM samples to queue capacity in `0.0..=1.0`.
@@ -663,6 +718,103 @@ impl AudioOutput {
             .try_push(command)
             .map_err(|_| AudioError::QueueFull)
     }
+}
+
+pub(crate) fn push_all_or_nothing(
+    producer: &mut HeapProd<f32>,
+    samples: &[f32],
+) -> Result<(), AudioError> {
+    if producer.vacant_len() < samples.len() {
+        return Err(AudioError::QueueFull);
+    }
+    let written = producer.push_slice(samples);
+    debug_assert_eq!(written, samples.len());
+    if written == samples.len() {
+        Ok(())
+    } else {
+        Err(AudioError::QueueFull)
+    }
+}
+
+fn align_samples(samples: usize, channels: usize) -> usize {
+    samples / channels * channels
+}
+
+fn prebuffer_target_samples(frames: usize, channels: usize, capacity: usize) -> usize {
+    align_samples(frames.saturating_mul(channels).min(capacity / 3), channels)
+}
+
+fn target_fill_samples(frames: usize, channels: usize, capacity: usize) -> usize {
+    align_samples(frames.saturating_mul(channels).min(capacity), channels)
+}
+
+fn build_stream_with_fallback<T, F>(
+    device: &cpal::Device,
+    base_config: &cpal::StreamConfig,
+    options: &AudioStreamOptions,
+    errors: Arc<AtomicU64>,
+    telemetry: Option<Arc<EngineTelemetry>>,
+    convert: F,
+) -> Result<BuiltAudioStream, AudioError>
+where
+    T: cpal::SizedSample + Send + 'static,
+    F: Fn(f32) -> T + Copy + Send + 'static,
+{
+    let preferred = options
+        .preferred_os_buffer_frames
+        .filter(|frames| *frames > 0);
+    let attempts = if preferred.is_some() { 2 } else { 1 };
+    let mut last_error = None;
+    for attempt in 0..attempts {
+        let requested_frames = if attempt == 0 { preferred } else { None };
+        let mut config = base_config.clone();
+        config.buffer_size = requested_frames.map_or(cpal::BufferSize::Default, |frames| {
+            cpal::BufferSize::Fixed(frames)
+        });
+        let ring = HeapRb::new(options.command_capacity.max(2));
+        let (producer, consumer) = ring.split();
+        let pcm_ring = HeapRb::new(options.pcm_capacity_samples.max(2));
+        let (pcm_producer, pcm_consumer) = pcm_ring.split();
+        let mixer = StereoMixer::new(options.max_voices, 64);
+        let (tap_producers, tap_consumers) = tap_rings(DEFAULT_TAP_CAPACITY_SAMPLES);
+        let callback_metrics = Arc::new(CallbackMetrics {
+            budget_overruns: AtomicU64::new(0),
+            max_block_ns: AtomicU64::new(0),
+            os_callbacks: AtomicU64::new(0),
+            callback_samples_total: AtomicU64::new(0),
+            callback_min_samples: AtomicU64::new(u64::MAX),
+            callback_max_samples: AtomicU64::new(0),
+            callback_last_samples: AtomicU64::new(0),
+            pcm_underrun_samples: AtomicU64::new(0),
+            pcm_underrun_chunks: AtomicU64::new(0),
+        });
+        match build_stream(
+            device,
+            &config,
+            consumer,
+            pcm_consumer,
+            mixer,
+            options.max_voices,
+            errors.clone(),
+            tap_producers,
+            callback_metrics.clone(),
+            telemetry.clone(),
+            convert,
+        ) {
+            Ok(stream) => {
+                return Ok(BuiltAudioStream {
+                    stream,
+                    producer,
+                    pcm_producer,
+                    tap_consumers,
+                    callback_metrics,
+                    buffer_size_frames: requested_frames.unwrap_or(0),
+                });
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or(AudioError::UnsupportedSampleFormat))
 }
 
 impl LiveTapRecorder for AudioOutput {
@@ -860,7 +1012,7 @@ pub(crate) fn drain_commands(
                 frequency,
                 velocity,
             } => {
-                sfx_synth.note_on_with_role(id, super::VoiceKind::Sfx, *patch, frequency, velocity);
+                sfx_synth.note_on_with_role(id, super::VoiceKind::Sfx, patch, frequency, velocity);
             }
             AudioCommand::StopFm { id } => {
                 synth.note_off(id);
@@ -954,7 +1106,7 @@ mod tests {
         producer
             .try_push(AudioCommand::StartFmPatch {
                 id: FmNoteId(42),
-                patch: Box::new(FmPatch::bell()),
+                patch: FmPatch::bell(),
                 frequency: 440.0,
                 velocity: 0.5,
             })
@@ -993,6 +1145,50 @@ mod tests {
         let mut output = [0.0; 5];
         drain_pcm(&mut consumer, &mut output);
         assert_eq!(output, [0.1, 0.2, 0.3, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn pcm_push_is_all_or_nothing_when_space_is_insufficient() {
+        let ring = HeapRb::new(8);
+        let (mut producer, mut consumer) = ring.split();
+        assert_eq!(producer.push_slice(&[0.1, 0.2, 0.3, 0.4]), 4);
+        let occupied_before = producer.occupied_len();
+
+        assert!(matches!(
+            push_all_or_nothing(&mut producer, &[0.5, 0.6, 0.7, 0.8, 0.9]),
+            Err(AudioError::QueueFull)
+        ));
+        assert_eq!(producer.occupied_len(), occupied_before);
+
+        let mut output = [0.0; 4];
+        assert_eq!(consumer.pop_slice(&mut output), 4);
+        assert_eq!(output, [0.1, 0.2, 0.3, 0.4]);
+    }
+
+    #[test]
+    fn pcm_push_writes_the_complete_slice_in_order() {
+        let ring = HeapRb::new(8);
+        let (mut producer, mut consumer) = ring.split();
+        push_all_or_nothing(&mut producer, &[0.1, 0.2]).unwrap();
+        push_all_or_nothing(&mut producer, &[0.3, 0.4, 0.5]).unwrap();
+
+        let mut output = [0.0; 5];
+        assert_eq!(consumer.pop_slice(&mut output), 5);
+        assert_eq!(output, [0.1, 0.2, 0.3, 0.4, 0.5]);
+    }
+
+    #[test]
+    fn stream_options_and_pcm_targets_have_stable_units_and_limits() {
+        let options = AudioStreamOptions::default();
+        assert_eq!(options.pcm_capacity_samples, 65_536);
+        assert_eq!(options.prebuffer_frames, 7_200);
+        assert_eq!(options.target_fill_frames, 9_600);
+        assert_eq!(options.preferred_os_buffer_frames, Some(512));
+        assert_eq!(prebuffer_target_samples(7_200, 2, 65_536), 14_400);
+        assert_eq!(target_fill_samples(9_600, 2, 65_536), 19_200);
+        assert_eq!(prebuffer_target_samples(7_200, 2, 12_000), 4_000);
+        assert_eq!(target_fill_samples(9_600, 2, 12_000), 12_000);
+        assert_eq!(prebuffer_target_samples(7_200, 2, 10), 2);
     }
 
     #[test]
