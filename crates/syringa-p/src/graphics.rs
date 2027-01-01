@@ -8,6 +8,7 @@
 pub mod camera;
 pub mod effects;
 pub mod layers;
+pub mod neurocast;
 pub mod offscreen;
 pub mod parallax;
 mod postprocess;

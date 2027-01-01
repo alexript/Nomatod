@@ -201,6 +201,28 @@ impl VectorPath {
         path
     }
 
+    /// Returns a path with the transform applied to every vertex and control point.
+    pub fn transformed(&self, transform: Transform2) -> Self {
+        let commands = self
+            .commands
+            .iter()
+            .map(|command| match *command {
+                PathCommand::MoveTo(point) => PathCommand::MoveTo(transform.apply(point)),
+                PathCommand::LineTo(point) => PathCommand::LineTo(transform.apply(point)),
+                PathCommand::QuadraticTo(control, to) => {
+                    PathCommand::QuadraticTo(transform.apply(control), transform.apply(to))
+                }
+                PathCommand::CubicTo(first, second, to) => PathCommand::CubicTo(
+                    transform.apply(first),
+                    transform.apply(second),
+                    transform.apply(to),
+                ),
+                PathCommand::Close => PathCommand::Close,
+            })
+            .collect();
+        Self { commands }
+    }
+
     /// Returns conservative transformed bounds from vertices and control points.
     pub fn bounds(&self, transform: Transform2) -> Option<(VectorPoint, VectorPoint)> {
         let mut min = VectorPoint::new(f32::INFINITY, f32::INFINITY);

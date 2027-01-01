@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "id": "neurocast.smoke",
+  "metrics": {
+    "units_per_em": 1000,
+    "ascender": 760,
+    "descender": -220,
+    "cap_height": 700,
+    "x_height": 520,
+    "default_advance": 600,
+    "stroke_width": 70
+  },
+  "marks": [
+    {
+      "id": "mark.acute",
+      "glyph": {
+        "id": "mark.acute",
+        "codepoint": 769,
+        "advance": 0,
+        "cap": "round",
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              { "x": -45, "y": 0 },
+              { "x": 45, "y": 110 }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fallback": {
+    "id": "neurocast.fallback",
+    "advance": 600,
+    "cap": "flat",
+    "strokes": [
+      {
+        "kind": "polyline",
+        "points": [
+          { "x": 100, "y": 0 },
+          { "x": 100, "y": 700 },
+          { "x": 500, "y": 700 },
+          { "x": 500, "y": 0 }
+        ]
+      },
+      {
+        "kind": "polyline",
+        "points": [
+          { "x": 70, "y": 350 },
+          { "x": 530, "y": 350 }
+        ]
+      }
+    ]
+  },
+  "glyphs": [
+    {
+      "id": "space",
+      "codepoint": 32,
+      "advance": 600,
+      "strokes": []
+    },
+    {
+      "id": "nbsp",
+      "codepoint": 160,
+      "advance": 600,
+      "strokes": []
+    },
+    {
+      "id": "latin.a",
+      "codepoint": 65,
+      "advance": 600,
+      "join": "round",
+      "cap": "round",
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            { "x": 60, "y": 0 },
+            { "x": 300, "y": 700 },
+            { "x": 540, "y": 0 }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            { "x": 160, "y": 260 },
+            { "x": 440, "y": 260 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "latin.a_acute",
+      "codepoint": 193,
+      "composition": {
+        "base": "latin.a",
+        "marks": [
+          {
+            "id": "mark.acute",
+            "anchor": "top",
+            "offset": { "x": 0, "y": 20 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "latin.b",
+      "codepoint": 98,
+      "advance": 600,
+      "closed": true,
+      "join": "round",
+      "cap": "flat",
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            { "x": 80, "y": 0 },
+            { "x": 80, "y": 700 },
+            { "x": 460, "y": 700 },
+            { "x": 460, "y": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "latin.d",
+      "codepoint": 100,
+      "mirror_x_of": "latin.b"
+    },
+    {
+      "id": "smoke.curves",
+      "advance": 500,
+      "stroke_width": 80,
+      "join": "chamfer",
+      "cap": "flat",
+      "strokes": [
+        {
+          "kind": "quadratic",
+          "start": { "x": 40, "y": 0 },
+          "control": { "x": 250, "y": 700 },
+          "end": { "x": 460, "y": 0 }
+        },
+        {
+          "kind": "cubic",
+          "start": { "x": 40, "y": 100 },
+          "first": { "x": 160, "y": 400 },
+          "second": { "x": 340, "y": 400 },
+          "end": { "x": 460, "y": 100 }
+        }
+      ]
+    },
+    {
+      "id": "smoke.scaled",
+      "mirror_x_of": "smoke.curves",
+      "scale": { "x": 0.5, "y": 0.75 }
+    }
+  ]
+}
