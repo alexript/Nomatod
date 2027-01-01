@@ -5,8 +5,10 @@ kind: task
 title: Реализовать панели параметров врагов, оружия, артефактов, операторов
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
+depends_on:
+    - TSK-01MB8NCRQKD8803BKPT0X9YGQE
 created_at: 2027-01-01T13:00:29.9208507Z
-updated_at: 2027-01-01T13:00:29.9208507Z
+updated_at: 2027-01-01T13:00:40.4658907Z
 completed_at: null
 reopened_at: null
 deleted_at: null
