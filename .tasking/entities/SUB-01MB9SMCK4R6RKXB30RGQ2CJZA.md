@@ -5,8 +5,10 @@ kind: subtask
 title: Применить и измерить безопасное ускорение сборки
 priority: 20
 parent: TSK-01MB8WZZQ3AHAKEBF5E1DVFX1P
+depends_on:
+    - SUB-01MB9SM0ZK41FAC5RDZEZFFHKD
 created_at: 2027-01-01T23:33:47.7485114Z
-updated_at: 2027-01-01T23:33:47.7485114Z
+updated_at: 2027-01-01T23:34:11.127068Z
 completed_at: null
 reopened_at: null
 deleted_at: null
