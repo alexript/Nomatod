@@ -5,8 +5,10 @@ kind: task
 title: Добавить объёмные mesh-примитивы и ортографическую 2.5D-камеру
 priority: 2010
 parent: STO-01MB8KPJ83NXX4XRYBA2KRJM65
+depends_on:
+    - TSK-01MB8KR7XGR43D25VMTZH70KBV
 created_at: 2027-01-01T12:31:52.4552164Z
-updated_at: 2027-01-01T12:31:52.4552164Z
+updated_at: 2027-01-01T12:36:38.3403012Z
 completed_at: null
 reopened_at: null
 deleted_at: null
