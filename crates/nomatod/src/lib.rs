@@ -72,6 +72,7 @@ pub mod menu_visual;
 pub mod movement;
 pub mod music_director;
 pub mod operator_combat;
+pub mod performance;
 pub mod results;
 pub mod results_visual;
 pub mod roboticist;
@@ -83,3 +84,5 @@ pub mod vertical_slice;
 
 #[cfg(test)]
 mod audio_coverage_tests;
+#[cfg(test)]
+mod audio_output_continuity_tests;

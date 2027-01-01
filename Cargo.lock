@@ -1175,6 +1175,7 @@ dependencies = [
 name = "nomatod"
 version = "0.1.0"
 dependencies = [
+ "ringbuf",
  "serde",
  "serde_json",
  "syringa-p",

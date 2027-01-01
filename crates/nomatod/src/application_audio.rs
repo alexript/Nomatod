@@ -62,6 +62,33 @@ impl ApplicationAudio {
                 AudioBackend::Silent
             }
         };
+        Self::with_backend(operator, level_order, settings, backend, telemetry)
+    }
+
+    /// Creates the deterministic offline path without opening an audio device.
+    pub fn new_silent(
+        operator: &Operator,
+        level_order: u32,
+        settings: GameSettings,
+    ) -> Result<Self, MusicDirectorError> {
+        let telemetry = Arc::new(EngineTelemetry::new(131_072));
+        telemetry.set_enabled(false);
+        Self::with_backend(
+            operator,
+            level_order,
+            settings,
+            AudioBackend::Silent,
+            telemetry,
+        )
+    }
+
+    fn with_backend(
+        operator: &Operator,
+        level_order: u32,
+        settings: GameSettings,
+        backend: AudioBackend,
+        telemetry: Arc<EngineTelemetry>,
+    ) -> Result<Self, MusicDirectorError> {
         let (sample_rate, channels) = match &backend {
             AudioBackend::Native(output) => (
                 output.info().sample_rate,
