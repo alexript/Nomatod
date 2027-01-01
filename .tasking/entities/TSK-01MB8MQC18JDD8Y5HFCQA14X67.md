@@ -5,8 +5,11 @@ kind: task
 title: Перестроить уровень 5 Black Sky Elevator как разветвлённый финальный подъём
 priority: 2117
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KYQJC3826PV9BYF6EC0J1
+    - TSK-01MB8MQBDK820DZBRQ2974C4CC
 created_at: 2027-01-01T12:48:48.1686363Z
-updated_at: 2027-01-01T12:48:48.1686363Z
+updated_at: 2027-01-01T12:50:03.2947997Z
 completed_at: null
 reopened_at: null
 deleted_at: null
