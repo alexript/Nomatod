@@ -5,8 +5,10 @@ kind: task
 title: Составить реестр текстовых экранов и чек-лист проверки
 priority: 31
 parent: STO-01MB8NSZMND9GGVWFTS817F1KP
+depends_on:
+    - TSK-01MB8N27N2SY0ST64HP1F5N0RT
 created_at: 2027-01-01T13:08:27.9187266Z
-updated_at: 2027-01-01T13:08:27.9187266Z
+updated_at: 2027-01-01T13:09:20.0761515Z
 completed_at: null
 reopened_at: null
 deleted_at: null
