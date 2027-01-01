@@ -5,8 +5,15 @@ kind: task
 title: Сбалансировать оптимальные маршруты для операторов и экипировки
 priority: 2118
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNMEW12H285MRZHCZNJCE
+    - TSK-01MB8MQ9BP7XW4V09DXPV3JBZT
+    - TSK-01MB8MQA1H6N55B5W3CXKGSS74
+    - TSK-01MB8MQASFX2WWDN3CHQ37B7RA
+    - TSK-01MB8MQBDK820DZBRQ2974C4CC
+    - TSK-01MB8MQC18JDD8Y5HFCQA14X67
 created_at: 2027-01-01T12:49:11.4954924Z
-updated_at: 2027-01-01T12:49:11.4954924Z
+updated_at: 2027-01-01T12:50:03.9646814Z
 completed_at: null
 reopened_at: null
 deleted_at: null
