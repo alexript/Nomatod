@@ -5,8 +5,10 @@ kind: task
 title: Собрать базовые снимки текстовых экранов с новым шрифтом
 priority: 31
 parent: STO-01MB8NSZMND9GGVWFTS817F1KP
+depends_on:
+    - TSK-01MB8NVC4E2MJFCXE10NK5E35E
 created_at: 2027-01-01T13:08:33.3792244Z
-updated_at: 2027-01-01T13:08:33.3792244Z
+updated_at: 2027-01-01T13:09:26.8415672Z
 completed_at: null
 reopened_at: null
 deleted_at: null
