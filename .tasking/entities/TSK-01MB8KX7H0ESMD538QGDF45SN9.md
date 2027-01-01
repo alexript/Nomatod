@@ -5,8 +5,11 @@ kind: task
 title: Создать объёмный каталог артефактов и состояний pickup
 priority: 2059
 parent: STO-01MB8KPQRQPMPY37F7T3YZVMSJ
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KT3ND9ZTX8FHARG5X266D
 created_at: 2027-01-01T12:34:31.5846579Z
-updated_at: 2027-01-01T12:34:31.5846579Z
+updated_at: 2027-01-01T12:37:58.6171446Z
 completed_at: null
 reopened_at: null
 deleted_at: null
