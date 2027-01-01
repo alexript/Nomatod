@@ -3,7 +3,7 @@ schema: 1
 id: TSK-01MB1M1DPV7DKVFT39D3D9KNTQ
 kind: task
 title: Собрать release-пакеты и провести финальную приёмку design.txt
-priority: 20
+priority: 5020
 parent: STO-01MB1KJXH723ACMP124N7Y2MSB
 depends_on:
     - TSK-01MB1KNCQADKPN9D07VKET3M46
@@ -14,7 +14,7 @@ depends_on:
     - TSK-01MB1M1CMBNNBNRK84T4RVG75M
     - TSK-01MB1M1D5YA16HWVERZSNSJ84P
 created_at: 2026-12-29T19:22:07.9639923Z
-updated_at: 2026-12-29T19:27:09.3417671Z
+updated_at: 2027-01-01T15:22:58.8237115Z
 completed_at: null
 reopened_at: null
 deleted_at: null
