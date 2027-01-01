@@ -87,7 +87,7 @@ impl<'a> VectorFont<'a> {
         let mut glyphs = Vec::new();
         for (line_index, line) in lines.iter().enumerate() {
             let mut x = line.offset;
-            let line_y = line_index as f32 * line_height;
+            let line_y = -(line_index as f32) * line_height;
             let mut previous_base = None;
             for character in line.text.chars() {
                 if let Some(outline) = self.glyph(character) {
@@ -364,6 +364,21 @@ mod tests {
         let layout = font.layout("Привет мир\nEvacuation", TextStyle::default());
         assert_eq!(layout.lines.len(), 2);
         assert!(!layout.glyphs.is_empty());
+    }
+
+    #[test]
+    fn wrapped_lines_flow_downward_without_overlap() {
+        let font = VectorFont::neurocast().unwrap();
+        let layout = font.layout(
+            "first second",
+            TextStyle {
+                max_width: Some(1.4),
+                ..TextStyle::default()
+            },
+        );
+        assert_eq!(layout.lines.len(), 2);
+        assert!(layout.glyphs.iter().any(|glyph| glyph.position.y == 0.0));
+        assert!(layout.glyphs.iter().any(|glyph| glyph.position.y < 0.0));
     }
 
     #[test]
