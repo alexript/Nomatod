@@ -5,8 +5,10 @@ kind: task
 title: Перевести все вызовы на новый шрифт и удалить Roboto
 priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
+depends_on:
+    - TSK-01MB8N24VFEC4Z6PER87E875XC
 created_at: 2027-01-01T12:54:42.9596666Z
-updated_at: 2027-01-01T12:54:42.9596666Z
+updated_at: 2027-01-01T12:54:54.6392047Z
 completed_at: null
 reopened_at: null
 deleted_at: null
