@@ -5,9 +5,10 @@ kind: task
 title: Утвердить концепцию шрифта и обновить визуальный свод
 priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
+result: 'Утверждён фирменный шрифт Neurocast. Визуальный свод DOC-01MB1TTCTZ8JMP3TX20P23GRKE (коммит 6b91a46) дополнен подразделом раздела 18 «Фирменный шрифт Neurocast»: назначение для engine/game/all editors; geometric stroke-skeleton grotesk с parametric stroke, rounded joins, cast chamfers, open apertures/brackets и paired seam; tabular digits; units_per_em=1000, x_height=520, cap=700, ascender=760, descender=-220, side clearance=40, digit advance=600; запрет third-party TTF/OTF/woff, bitmap fonts и raster atlases. Зафиксированы начальные диапазоны ASCII, Latin-1/Ext-A, combining marks, Greek, современная Cyrillic + расширения, punctuation, используемые currencies, UI arrows, mathematics и HUD geometric shapes; политика core+composition+deterministic fallback+script packs и явный отказ от ручного покрытия ~150k глифов. Приёмка 18/24/40 px, 1080p, grayscale, контраст и неизменная ширина цифр. Общий DOC-01MB1MEJAQT6SHH97TKD6PKSE7 дополнен ссылкой/правилом Neurocast (коммит c3df0be). Изменения выполнены только tasking tools, git status чистый.'
 created_at: 2027-01-01T12:54:37.059026Z
-updated_at: 2027-01-01T12:54:37.059026Z
-completed_at: null
+updated_at: 2027-01-01T19:25:23.1829178Z
+completed_at: 2027-01-01T19:25:23.1829178Z
 reopened_at: null
 deleted_at: null
 ---
