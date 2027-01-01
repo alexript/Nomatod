@@ -4,6 +4,16 @@ Standalone music and SFX editor built on the `syringa-p` engine. It edits FM pat
 the 8-lane score/sequencer, mixer effects, SFX definitions, and on-disk game/engine
 audio resource JSON files (`MusicResource`, `SfxResource`, `PatchResource`).
 
+Read the [complete user guide](docs/user-guide.md) for panel walkthroughs, all CLI flags,
+keyboard/gamepad/mouse controls, resource schemas, diagnostics, and troubleshooting.
+
+## Quick start
+
+```bash
+cargo run -p syringa-audio-editor
+cargo run -p syringa-audio-editor -- --project <content_dir>
+```
+
 ## Run modes and CLI flags
 
 Run from the workspace root:
@@ -16,6 +26,8 @@ cargo run -p syringa-audio-editor
 cargo run -p syringa-audio-editor -- --project <content_dir>
 cargo run -p syringa-audio-editor -- --window-smoke
 cargo run -p syringa-audio-editor -- --window-smoke --project <content_dir>
+cargo run -p syringa-audio-editor -- --pointer-smoke --project <disposable_content_copy>
+cargo run -p syringa-audio-editor -- --overview-audio-smoke
 
 # Existing smokes and snapshots
 cargo run -p syringa-audio-editor -- --scenario-smoke
