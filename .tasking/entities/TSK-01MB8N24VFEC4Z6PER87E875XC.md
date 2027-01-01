@@ -7,8 +7,9 @@ priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
 depends_on:
     - TSK-01MB8N22B5WPD35KKV4DBCXJEF
+result: Нативный backend завершён двумя подзадачами. Коммиты 10dff0b (NativeFont, closed nonzero ribbons, VectorFont source enum/neurocast/with_packs) и fe8b89f (combining layout, Unicode/fallback/wrap acceptance). Все критерии выполнены; полный workspace fmt/clippy/test зелёный. Roboto/from_bytes ещё совместимы, игровые production вызовы не менялись и переходят к следующей задаче.
 created_at: 2027-01-01T12:54:41.2637797Z
-updated_at: 2027-01-01T21:44:10.9643902Z
+updated_at: 2027-01-01T21:44:19.7889166Z
 completed_at: 2027-01-01T21:44:10.9643902Z
 reopened_at: null
 deleted_at: null
