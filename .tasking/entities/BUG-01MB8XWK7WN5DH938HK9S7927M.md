@@ -5,9 +5,10 @@ kind: bug
 title: 'Разгрузить Overview редактора: графика не должна блокировать музыку'
 priority: 30
 parent: TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
+result: 'Задача разбита на три последовательные части: engine worker + измерения, интеграция игры/редактора + Overview stress-smoke, полная native/workspace приёмка. Требование выделенного worker в syringa-p предварительно добавлено в DOC-01MB1MEJAQT6SHH97TKD6PKSE7.'
 created_at: 2027-01-01T15:28:56.5726834Z
-updated_at: 2027-01-01T15:31:41.3308895Z
-completed_at: null
+updated_at: 2027-01-01T15:41:45.4087628Z
+completed_at: 2027-01-01T15:41:45.4087628Z
 reopened_at: null
 deleted_at: null
 ---
