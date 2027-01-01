@@ -5,8 +5,11 @@ kind: task
 title: Создать embedded-реестр ресурсов уровней и мигратор старых JSON
 priority: 2103
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KSZBWBHRXTP42ZTECRWVQ
+    - TSK-01MB8MNC9TGYV0SHTTH7VDHE8S
 created_at: 2027-01-01T12:47:45.2464297Z
-updated_at: 2027-01-01T12:47:45.2464297Z
+updated_at: 2027-01-01T12:49:39.3035491Z
 completed_at: null
 reopened_at: null
 deleted_at: null
