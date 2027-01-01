@@ -5,8 +5,11 @@ kind: task
 title: Пересоздать Ivo Senn — кассетный ранец и независимого дрона
 priority: 2045
 parent: STO-01MB8KPNZN5GFSXQR7SZT3H6ST
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KV8Y6MRHW3CHTREBYT8V7
 created_at: 2027-01-01T12:33:34.6606613Z
-updated_at: 2027-01-01T12:33:34.6606613Z
+updated_at: 2027-01-01T12:37:38.5066419Z
 completed_at: null
 reopened_at: null
 deleted_at: null
