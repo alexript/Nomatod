@@ -5,8 +5,10 @@ kind: subtask
 title: Подтвердить CI и кроссплатформенную сборку
 priority: 20
 parent: TSK-01MB8WZZQ3AHAKEBF5E1DVFX1P
+depends_on:
+    - SUB-01MB9SMCK4R6RKXB30RGQ2CJZA
 created_at: 2027-01-01T23:34:01.0069244Z
-updated_at: 2027-01-01T23:34:01.0069244Z
+updated_at: 2027-01-01T23:34:11.9351491Z
 completed_at: null
 reopened_at: null
 deleted_at: null
