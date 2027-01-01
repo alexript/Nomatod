@@ -35,6 +35,8 @@ pub struct WindowConfig {
     pub size: WindowSize,
     /// Whether the user can resize the window.
     pub resizable: bool,
+    /// Whether the operating system draws its native cursor over the client area.
+    pub cursor_visible: bool,
 }
 
 impl Default for WindowConfig {
@@ -43,6 +45,7 @@ impl Default for WindowConfig {
             title: "syringa-p".to_owned(),
             size: WindowSize::new(1280, 720),
             resizable: true,
+            cursor_visible: true,
         }
     }
 }
@@ -460,6 +463,7 @@ where
             ))
             .with_resizable(self.config.resizable);
         let window = Arc::new(event_loop.create_window(attributes)?);
+        window.set_cursor_visible(self.config.cursor_visible);
         self.state.size = WindowSize::new(window.inner_size().width, window.inner_size().height);
         self.window = Some(window);
         Ok(())

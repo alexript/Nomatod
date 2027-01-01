@@ -279,6 +279,7 @@ fn run_smoke() -> Result<String, String> {
                 title: "syringa-p audio graphs renderer smoke".to_owned(),
                 size: WindowSize::new(1600, 1000),
                 resizable: false,
+                cursor_visible: true,
             },
             ..EngineConfig::default()
         },

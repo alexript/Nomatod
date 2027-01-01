@@ -137,6 +137,7 @@ fn run_smoke() -> Result<String, String> {
                 title: "syringa-p spectrogram renderer smoke".to_owned(),
                 size: WindowSize::new(960, 600),
                 resizable: false,
+                cursor_visible: true,
             },
             ..EngineConfig::default()
         },

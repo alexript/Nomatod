@@ -22,6 +22,7 @@ use syringa_p::graphics::vector::{
     Fill, Paint, Scene, Stroke, Transform2, VectorPath, VectorPoint,
 };
 use syringa_p::input::{ButtonState, GamepadButton, InputSnapshot, Key};
+use syringa_p::physics::Vec2;
 
 pub mod acceptance;
 pub mod capabilities;
@@ -31,6 +32,7 @@ pub mod live_engine;
 pub mod mixer_fx;
 pub mod native_live;
 pub mod patch_lab;
+pub mod pointer;
 pub mod project;
 pub mod resource_e2e;
 pub mod resource_smoke;
@@ -39,6 +41,8 @@ pub mod score_view;
 pub mod sfx_lab;
 pub mod visualization;
 
+#[cfg(test)]
+mod pointer_ui_tests;
 #[cfg(test)]
 mod resource_ui_tests;
 
@@ -58,6 +62,7 @@ pub use live_engine::{
 pub use mixer_fx::{BusFxParams, FxMixerParam, MixerFxSettings};
 pub use native_live::{NativeLiveAudio, NativeLiveSnapshot};
 pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
+pub use pointer::{PointerDispatcher, PointerEvent, PointerTarget};
 use project::semitone_shift as shift_semitones;
 pub use project::{
     EditorPattern, EditorProject, EditorSection, EditorTrack, is_energetic_tempo, pitch_label,
@@ -2282,6 +2287,8 @@ fn just_pressed(input: &InputSnapshot, key: Key, gamepad: GamepadButton) -> bool
 /// offline FmSynth validation of every audition.
 pub struct EditorApp {
     pub state: EditorState,
+    pub pointer: PointerDispatcher,
+    pointer_viewport: Vec2,
     native_live: Option<NativeLiveAudio>,
     native_snapshot: Option<NativeLiveSnapshot>,
     last_note: Option<FmNoteId>,
@@ -2341,6 +2348,8 @@ impl EditorApp {
         };
         let mut app = Self {
             state,
+            pointer: PointerDispatcher::new(),
+            pointer_viewport: Vec2::new(1280.0, 720.0),
             native_live,
             native_snapshot: None,
             last_note: None,
@@ -3212,6 +3221,187 @@ impl EditorApp {
             .map(NativeLiveAudio::stats_snapshot)
     }
 
+    pub fn set_pointer_viewport(&mut self, width: u32, height: u32) {
+        self.pointer_viewport = Vec2::new(width.max(1) as f32, height.max(1) as f32);
+    }
+
+    fn pointer_rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> pointer::LogicalRect {
+        let world_height = 12.0;
+        let world_width = world_height * self.pointer_viewport.x / self.pointer_viewport.y.max(1.0);
+        let logical = |x: f32, y: f32| {
+            Vec2::new(
+                (x / world_width + 0.5) * self.pointer_viewport.x,
+                (0.5 - y / world_height) * self.pointer_viewport.y,
+            )
+        };
+        pointer::LogicalRect::new(logical(x0, y0), logical(x1, y1))
+    }
+
+    fn rebuild_pointer_zones(&mut self) {
+        let height = 12.0;
+        let half_width = height * self.pointer_viewport.x / self.pointer_viewport.y.max(1.0) * 0.5;
+        let left = -half_width + 0.35;
+        let right = half_width - 0.35;
+        let mut zones = Vec::new();
+        let tab_width = (right - left) / EditorPanel::ALL.len() as f32;
+        for (index, panel) in EditorPanel::ALL.into_iter().enumerate() {
+            let x0 = left + index as f32 * tab_width;
+            zones.push(pointer::PointerZone::new(
+                PointerTarget::Tab(index),
+                self.pointer_rect(x0, height * 0.5 - 1.8, x0 + tab_width, height * 0.5 - 1.2),
+                panel,
+            ));
+        }
+        if self.state.panel == EditorPanel::Overview {
+            let y1 = height * 0.5 - 2.05;
+            if self.state.resource_browser {
+                let rows = self.state.row_count();
+                let start_row = score_view::param_scroll_start(self.state.selected_row, rows, 12);
+                let end_row = (start_row + 12).min(rows);
+                let px1 = left + (right - left) * 0.44;
+                let mut row_y = y1 - 1.12;
+                for row in start_row..end_row {
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::ResourceRow(row),
+                        self.pointer_rect(left + 0.08, row_y - 0.14, px1 - 0.08, row_y + 0.36),
+                        EditorPanel::Overview,
+                    ));
+                    row_y -= 0.54;
+                }
+            } else {
+                let rows = self.state.row_count();
+                let start_row = score_view::param_scroll_start(self.state.selected_row, rows, 11);
+                let end_row = (start_row + 11).min(rows);
+                let px1 = left + (right - left) * 0.31;
+                let mut row_y = y1 - 1.05;
+                for row in start_row..end_row {
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::OverviewRow(row),
+                        self.pointer_rect(left + 0.08, row_y - 0.12, px1 - 0.08, row_y + 0.34),
+                        EditorPanel::Overview,
+                    ));
+                    row_y -= 0.48;
+                }
+            }
+        }
+        self.pointer.set_zones(zones);
+    }
+
+    fn handle_pointer_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
+        self.rebuild_pointer_zones();
+        let events = self.pointer.process(input);
+        let mut consumed = false;
+        for event in events {
+            match event {
+                PointerEvent::Focus(_) => {}
+                PointerEvent::Click(PointerTarget::Tab(index)) => {
+                    self.handle_action(EditorAction::SelectPanel(index))?;
+                    consumed = true;
+                }
+                PointerEvent::Click(PointerTarget::OverviewRow(row)) => {
+                    self.state.selected_row = row.min(self.state.row_count().saturating_sub(1));
+                    match row {
+                        13 => {
+                            self.handle_action(EditorAction::ExportWavAndGraphs)?;
+                        }
+                        14 => self.run_app_command(AppCommandKind::JumpSection)?,
+                        15 => {
+                            self.handle_action(EditorAction::ToggleResourceBrowser)?;
+                        }
+                        _ => {}
+                    }
+                    consumed = true;
+                }
+                PointerEvent::Click(PointerTarget::ResourceRow(row)) => {
+                    self.state.selected_row = row.min(self.state.row_count().saturating_sub(1));
+                    let files = self.state.resource_browser_items.len();
+                    match row.checked_sub(files) {
+                        None => self.open_selected_resource(),
+                        Some(RESOURCE_BROWSER_SAVE_ACTION_OFFSET) => {
+                            let _ = self
+                                .save_active_resource()
+                                .map_err(|errors| errors.join(" | "))?;
+                        }
+                        Some(RESOURCE_BROWSER_REVERT_ACTION_OFFSET) => {
+                            self.revert_active_resource()?;
+                        }
+                        Some(RESOURCE_BROWSER_CLOSE_ACTION_OFFSET) => {
+                            self.handle_action(EditorAction::ToggleResourceBrowser)?;
+                        }
+                        _ => {}
+                    }
+                    consumed = true;
+                }
+                PointerEvent::Wheel { target, delta } => {
+                    if delta.y == 0.0 {
+                        continue;
+                    }
+                    let rows = match target {
+                        PointerTarget::OverviewRow(_) | PointerTarget::ResourceRow(_) => {
+                            self.state.row_count()
+                        }
+                        PointerTarget::Tab(_) => EditorPanel::ALL.len(),
+                    };
+                    let steps = (delta.y.abs().ceil() as usize).clamp(1, rows.max(1));
+                    let action = if delta.y > 0.0 {
+                        EditorAction::PrevRow
+                    } else {
+                        EditorAction::NextRow
+                    };
+                    for _ in 0..steps {
+                        self.state.handle_action(action);
+                    }
+                    consumed = true;
+                }
+                PointerEvent::DragCancel { .. } => consumed = true,
+                PointerEvent::DragStart { .. }
+                | PointerEvent::DragMove { .. }
+                | PointerEvent::DragEnd { .. } => {}
+            }
+        }
+        Ok(consumed)
+    }
+
+    pub fn draw_pointer_cursor(&self, scene: &mut Scene) {
+        if !self.pointer.cursor_inside() {
+            return;
+        }
+        let position = self.pointer.position();
+        let camera = scene.camera;
+        let world_width = camera.world_height * camera.viewport.x / camera.viewport.y.max(1.0);
+        let point = VectorPoint::new(
+            camera.center.x + (position.x / camera.viewport.x - 0.5) * world_width,
+            camera.center.y + (0.5 - position.y / camera.viewport.y) * camera.world_height,
+        );
+        let mut cursor = VectorPath::new(point);
+        cursor
+            .line_to(VectorPoint::new(point.x + 0.07, point.y - 0.31))
+            .line_to(VectorPoint::new(point.x + 0.17, point.y - 0.23))
+            .line_to(VectorPoint::new(point.x + 0.29, point.y - 0.35))
+            .line_to(VectorPoint::new(point.x + 0.35, point.y - 0.29))
+            .line_to(VectorPoint::new(point.x + 0.23, point.y - 0.15))
+            .line_to(VectorPoint::new(point.x + 0.34, point.y - 0.09))
+            .close();
+        scene.draw(
+            cursor,
+            Transform2::IDENTITY,
+            Paint::Fill(Fill {
+                color: Color::rgba(0.45, 0.92, 0.85, 1.0),
+            }),
+        );
+        let mut seam = VectorPath::new(point);
+        seam.line_to(VectorPoint::new(point.x + 0.08, point.y - 0.22))
+            .line_to(VectorPoint::new(point.x + 0.22, point.y - 0.15));
+        scene.draw(
+            seam,
+            Transform2::IDENTITY,
+            Paint::Stroke(Stroke {
+                color: Color::rgba(0.035, 0.047, 0.075, 1.0),
+                width: 0.018,
+            }),
+        );
+    }
+
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
         let ctrl_down = input.key(Key::ControlLeft).is_down();
         if ctrl_down && input.key(Key::S) == ButtonState::JustPressed {
@@ -3224,6 +3414,9 @@ impl EditorApp {
         }
         if !ctrl_down && input.key(Key::X) == ButtonState::JustPressed {
             return self.handle_action(EditorAction::ExportWavAndGraphs);
+        }
+        if self.handle_pointer_input(input)? {
+            return Ok(false);
         }
         let graph_view_before = self.state.graph_view;
         let was_muted = self.state.muted;
@@ -3478,14 +3671,19 @@ impl EditorApp {
         let mut row_y = y1 - 1.12;
         for row in start_row..end_row {
             let (label, value, _) = self.state.row_label_value(row);
-            if row == selected {
+            if row == selected || self.pointer.hovered() == Some(PointerTarget::ResourceRow(row)) {
+                let color = if row == selected {
+                    Color::rgba(0.16, 0.24, 0.34, 1.0)
+                } else {
+                    Color::rgba(0.10, 0.18, 0.25, 1.0)
+                };
                 score_view::fill_rect(
                     scene,
                     x0 + 0.08,
                     row_y - 0.14,
                     px1 - 0.08,
                     row_y + 0.36,
-                    Color::rgba(0.16, 0.24, 0.34, 1.0),
+                    color,
                 );
             }
             score_view::draw_fitted_text(
@@ -3801,14 +3999,19 @@ impl EditorApp {
         let mut row_y = y1 - 1.05;
         for row in start_row..end_row {
             let (label, value, _) = self.state.row_label_value(row);
-            if row == selected {
+            if row == selected || self.pointer.hovered() == Some(PointerTarget::OverviewRow(row)) {
+                let color = if row == selected {
+                    Color::rgba(0.16, 0.24, 0.34, 1.0)
+                } else {
+                    Color::rgba(0.10, 0.18, 0.25, 1.0)
+                };
                 score_view::fill_rect(
                     scene,
                     x0 + 0.08,
                     row_y - 0.12,
                     px1 - 0.08,
                     row_y + 0.34,
-                    Color::rgba(0.16, 0.24, 0.34, 1.0),
+                    color,
                 );
             }
             score_view::draw_fitted_text(
@@ -3985,6 +4188,7 @@ impl EditorApp {
         for (index, panel) in tabs.into_iter().enumerate() {
             let x0 = left + index as f32 * tab_width;
             let active = panel == self.state.panel;
+            let hovered = self.pointer.hovered() == Some(PointerTarget::Tab(index));
             draw_rect(
                 scene,
                 x0 + 0.03,
@@ -3993,6 +4197,8 @@ impl EditorApp {
                 height * 0.5 - 1.2,
                 if active {
                     Color::rgba(0.16, 0.44, 0.50, 1.0)
+                } else if hovered {
+                    Color::rgba(0.10, 0.20, 0.27, 1.0)
                 } else {
                     Color::rgba(0.08, 0.11, 0.17, 1.0)
                 },

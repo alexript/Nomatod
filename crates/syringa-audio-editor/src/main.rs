@@ -147,10 +147,18 @@ impl Game for EditorWindow {
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
         self.app.draw(&self.font, frame.scene_mut());
+        self.app.draw_pointer_cursor(frame.scene_mut());
         WindowAction::Continue
     }
 
-    fn event(&mut self, event: PlatformEvent, _state: &WindowState) -> WindowAction {
+    fn event(&mut self, event: PlatformEvent, state: &WindowState) -> WindowAction {
+        if matches!(
+            event,
+            PlatformEvent::Created | PlatformEvent::Resumed | PlatformEvent::Resized(_)
+        ) {
+            self.app
+                .set_pointer_viewport(state.size.width, state.size.height);
+        }
         match event {
             PlatformEvent::CloseRequested => WindowAction::Exit,
             PlatformEvent::FramePresented => {
@@ -297,6 +305,7 @@ fn run_editor(
                     "syringa-p Music & SFX Editor".to_owned()
                 },
                 size: WindowSize::new(1280, 720),
+                cursor_visible: false,
                 ..WindowConfig::default()
             },
             ..EngineConfig::default()
