@@ -5,8 +5,11 @@ kind: task
 title: Проверить и подогнать панели редактора музыки и звука
 priority: 34
 parent: STO-01MB8NTYDSYV6DBX1QMPA7ZSWZ
+depends_on:
+    - TSK-01MB8NVC4E2MJFCXE10NK5E35E
+    - TSK-01MB8NVHF3GAS2Z37TVYFRC600
 created_at: 2027-01-01T13:09:00.2144497Z
-updated_at: 2027-01-01T13:09:00.2144497Z
+updated_at: 2027-01-01T13:09:57.2508584Z
 completed_at: null
 reopened_at: null
 deleted_at: null
