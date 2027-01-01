@@ -6,7 +6,7 @@ title: Провести приёмку редактора сущностей и 
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
 created_at: 2027-01-01T13:00:31.2900983Z
-updated_at: 2027-01-01T13:00:31.2900983Z
+updated_at: 2027-01-01T13:00:39.3158504Z
 completed_at: null
 reopened_at: null
 deleted_at: null
@@ -23,4 +23,4 @@ deleted_at: null
 
 Критерии готовности:
 - Сценарий п.1 выполнен вручную, замечания исправлены; снимки/отчёты в target/visual-diagnostics/entities/.
-- Автотесты п.2–3 зелёные;_story и задачи закрыты только после всех критериев; коммиты с хешами в result.
+- Автотесты п.2–3 зелёные; story и задачи закрыты только после всех критериев; коммиты с хешами в result.
