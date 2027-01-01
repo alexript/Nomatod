@@ -5,8 +5,10 @@ kind: task
 title: Пересоздать босса Forge Colossus с фазовой геометрией
 priority: 2057
 parent: STO-01MB8KPQRQPMPY37F7T3YZVMSJ
+depends_on:
+    - TSK-01MB8KWW6RDHAMRFVCYK6V39RV
 created_at: 2027-01-01T12:34:25.5876091Z
-updated_at: 2027-01-01T12:34:25.5876091Z
+updated_at: 2027-01-01T12:37:56.1215346Z
 completed_at: null
 reopened_at: null
 deleted_at: null
