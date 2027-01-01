@@ -7,8 +7,9 @@ priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
 depends_on:
     - TSK-01MB8N26GF33DYBGACA1R4S1EJ
+result: 'Приёмка завершена подзадачами SUB-01MB9ND8RVCTYZ3V7TXDMYPBPZ (870d21a) и SUB-01MB9NDK2H1HD1N9KX06DME0C0 (c0d5249). Постоянные SVG/PNG specimen, metrics/ranges/fallback/clearance tests, audio graphs/spectrogram smoke и полный workspace зелёные. Реальные Windows кадры всех требуемых состояний и 8 editor snapshots визуально прочитаны; wrap Y дефект исправлен и покрыт тестом. Пути: target/visual-diagnostics/fonts/neurocast-specimen.{svg,png}, game-states/00001..00006 PNG, editor-ui/01..08 PNG.'
 created_at: 2027-01-01T12:54:44.1303873Z
-updated_at: 2027-01-01T23:32:14.4583657Z
+updated_at: 2027-01-01T23:32:28.5691863Z
 completed_at: 2027-01-01T23:32:14.4583657Z
 reopened_at: null
 deleted_at: null
