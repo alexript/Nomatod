@@ -6,8 +6,8 @@ title: Добавить опциональное управление мышью
 priority: 30
 parent: STO-01MB8J7GNVYRV5GYCKJGBS28EQ
 created_at: 2027-01-01T12:05:21.8122976Z
-updated_at: 2027-01-01T12:05:21.8122976Z
-completed_at: null
+updated_at: 2027-01-01T19:06:37.4771028Z
+completed_at: 2027-01-01T19:06:37.4771028Z
 reopened_at: null
 deleted_at: null
 ---
