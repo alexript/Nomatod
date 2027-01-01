@@ -5,8 +5,10 @@ kind: task
 title: Удалить старый production визуал и перевести тесты на ресурсные контракты
 priority: 2070
 parent: STO-01MB8KPVA1KYE0RQHV8KZRBRQ5
+depends_on:
+    - TSK-01MB8KRAYPW65BKXCYHWSRQ1MF
 created_at: 2027-01-01T12:35:27.7957823Z
-updated_at: 2027-01-01T12:35:27.7957823Z
+updated_at: 2027-01-01T12:38:36.099395Z
 completed_at: null
 reopened_at: null
 deleted_at: null
