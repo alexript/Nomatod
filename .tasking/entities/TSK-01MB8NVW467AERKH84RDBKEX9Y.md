@@ -5,8 +5,11 @@ kind: task
 title: Проверить и подогнать выбор уровня, оператора и briefing
 priority: 32
 parent: STO-01MB8NT7VW6C1DGQJHP6EZA28T
+depends_on:
+    - TSK-01MB8NVC4E2MJFCXE10NK5E35E
+    - TSK-01MB8NVHF3GAS2Z37TVYFRC600
 created_at: 2027-01-01T13:08:44.2948864Z
-updated_at: 2027-01-01T13:08:44.2948864Z
+updated_at: 2027-01-01T13:09:35.6207706Z
 completed_at: null
 reopened_at: null
 deleted_at: null
