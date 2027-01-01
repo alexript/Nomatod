@@ -6,9 +6,9 @@ title: 'Интеграция игры ApplicationAudio: watermark-pump в PCM-о
 priority: 40
 parent: TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
 depends_on:
-    - SUB-01MB73ENJC87KTY2SR6Y203CTZ
+    - SUB-01MB83BQ2V144GGW6BN8VNEHX6
 created_at: 2026-12-31T22:27:42.7964593Z
-updated_at: 2026-12-31T22:27:42.7964593Z
+updated_at: 2027-01-01T07:58:26.7522586Z
 completed_at: null
 reopened_at: null
 deleted_at: null
