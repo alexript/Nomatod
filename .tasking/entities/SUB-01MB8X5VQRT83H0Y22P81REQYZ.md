@@ -5,9 +5,10 @@ kind: subtask
 title: Добавить cursor position, wheel и entered/left в syringa-p input
 priority: 30
 parent: TSK-01MB8J7TRMSSW9VJJZHRS53P9G
+result: Коммит d35d1e3 Add cursor and wheel input snapshots. В syringa-p добавлены cursor_position/cursor_inside/wheel_delta и key_is_down, synthetic setters, scale-factor conversion, line/pixel wheel deltas, Shift+wheel horizontal mapping, per-snapshot reset и winit CursorMoved/CursorEntered/CursorLeft/MouseWheel. CPU-тест покрывает координаты, wheel, reset и клавиши. Пройдены cargo fmt, clippy syringa-p -D warnings, cargo test -p syringa-p и полный cargo test --workspace -- --test-threads=1 (539 passed, 0 failed). git diff --check чистый.
 created_at: 2027-01-01T15:16:31.6086042Z
-updated_at: 2027-01-01T15:16:31.6086042Z
-completed_at: null
+updated_at: 2027-01-01T15:40:16.0614592Z
+completed_at: 2027-01-01T15:40:16.0614592Z
 reopened_at: null
 deleted_at: null
 ---
