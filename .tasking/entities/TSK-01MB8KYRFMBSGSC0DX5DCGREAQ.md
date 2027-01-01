@@ -5,8 +5,12 @@ kind: task
 title: Пересоздать интерактивные объекты, checkpoint и эвакуацию
 priority: 2065
 parent: STO-01MB8KPRZTWPGQBHZZXY53P3RE
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KX7H0ESMD538QGDF45SN9
+    - TSK-01MB8KYJ4F326ACH0V19450EG5
 created_at: 2027-01-01T12:35:21.7163273Z
-updated_at: 2027-01-01T12:35:21.7163273Z
+updated_at: 2027-01-01T12:38:25.6601017Z
 completed_at: null
 reopened_at: null
 deleted_at: null
