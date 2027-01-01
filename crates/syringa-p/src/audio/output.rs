@@ -10,6 +10,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
+use super::pcm_stream::{PcmConsumeOutcome, PcmFade, PcmStreamControl};
 use super::recording::{
     DEFAULT_TAP_CAPACITY_SAMPLES, LiveTapRecorder, RecordedAudio, TapConsumers, TapProducers,
     TapSource, WavFormat, tap_rings,
@@ -23,6 +24,7 @@ use super::{
 pub(crate) const SCRATCH_SAMPLES: usize = 8192;
 
 #[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum AudioCommand {
     Start {
         id: VoiceId,
@@ -129,9 +131,12 @@ impl Error for AudioError {
     }
 }
 
+#[derive(Default)]
 struct CallbackMetrics {
     budget_overruns: AtomicU64,
     max_block_ns: AtomicU64,
+    last_block_ns: AtomicU64,
+    last_budget_ns: AtomicU64,
     os_callbacks: AtomicU64,
     callback_samples_total: AtomicU64,
     callback_min_samples: AtomicU64,
@@ -139,6 +144,18 @@ struct CallbackMetrics {
     callback_last_samples: AtomicU64,
     pcm_underrun_samples: AtomicU64,
     pcm_underrun_chunks: AtomicU64,
+}
+
+impl CallbackMetrics {
+    fn snapshot(&self, stream_errors: u64) -> OutputMetricsSnapshot {
+        OutputMetricsSnapshot {
+            underrun_count: self.pcm_underrun_chunks.load(Ordering::Relaxed),
+            stream_errors,
+            render_block_ns: self.last_block_ns.load(Ordering::Relaxed),
+            budget_ns: self.last_budget_ns.load(Ordering::Relaxed),
+            budget_overruns: self.budget_overruns.load(Ordering::Relaxed),
+        }
+    }
 }
 
 /// Read-only measurements of real OS callback block sizes and PCM underrun zeros.
@@ -160,6 +177,7 @@ pub struct CallbackBlockStats {
     pub pcm_underrun_samples: u64,
     pub pcm_underrun_frames: u64,
     pub pcm_underrun_chunks: u64,
+    pub pcm_rebuffer_count: u64,
 }
 
 /// Read-only summary of the default output device's supported and default buffer settings.
@@ -251,6 +269,7 @@ pub struct AudioOutput {
     tap_consumers: Box<TapConsumers>,
     callback_metrics: Arc<CallbackMetrics>,
     telemetry: Option<Arc<EngineTelemetry>>,
+    pcm_control: Arc<PcmStreamControl>,
     pcm_prebuffer_target_samples: usize,
     pcm_target_fill_samples: usize,
     next_voice_id: u16,
@@ -299,12 +318,24 @@ impl AudioOutput {
         let config: cpal::StreamConfig = supported.into();
         let sample_rate = config.sample_rate.0;
         let channels = config.channels;
+        let channel_count = usize::from(channels.max(1));
+        let pcm_capacity = options.pcm_capacity_samples.max(2);
+        let pcm_prebuffer_target_samples =
+            prebuffer_target_samples(options.prebuffer_frames, channel_count, pcm_capacity);
+        let pcm_target_fill_samples =
+            target_fill_samples(options.target_fill_frames, channel_count, pcm_capacity);
+        let pcm_control = Arc::new(PcmStreamControl::new(
+            pcm_capacity,
+            channel_count,
+            pcm_prebuffer_target_samples,
+        ));
         let errors = Arc::new(AtomicU64::new(0));
         let built = match sample_format {
             cpal::SampleFormat::F32 => build_stream_with_fallback(
                 &device,
                 &config,
                 &options,
+                pcm_control.clone(),
                 errors.clone(),
                 telemetry.clone(),
                 |sample| sample,
@@ -313,6 +344,7 @@ impl AudioOutput {
                 &device,
                 &config,
                 &options,
+                pcm_control.clone(),
                 errors.clone(),
                 telemetry.clone(),
                 to_i16,
@@ -321,6 +353,7 @@ impl AudioOutput {
                 &device,
                 &config,
                 &options,
+                pcm_control.clone(),
                 errors.clone(),
                 telemetry.clone(),
                 to_u16,
@@ -336,12 +369,6 @@ impl AudioOutput {
             buffer_size_frames,
         } = built;
         stream.play().map_err(AudioError::PlayStream)?;
-        let channel_count = usize::from(channels.max(1));
-        let pcm_capacity = pcm_producer.capacity().get();
-        let pcm_prebuffer_target_samples =
-            prebuffer_target_samples(options.prebuffer_frames, channel_count, pcm_capacity);
-        let pcm_target_fill_samples =
-            target_fill_samples(options.target_fill_frames, channel_count, pcm_capacity);
         Ok(Self {
             stream,
             producer,
@@ -357,6 +384,7 @@ impl AudioOutput {
             tap_consumers: Box::new(tap_consumers),
             callback_metrics,
             telemetry,
+            pcm_control,
             pcm_prebuffer_target_samples,
             pcm_target_fill_samples,
             next_voice_id: 0,
@@ -542,10 +570,10 @@ impl AudioOutput {
         (self.queued_samples() as f32 / capacity as f32).clamp(0.0, 1.0)
     }
 
-    /// Pauses the native stream without discarding mixer state.
+    /// Pauses the native stream without discarding mixer state or queued PCM.
     pub fn pause(&mut self) -> Result<(), AudioError> {
-        self.send(AudioCommand::ClearPcm)?;
         self.stream.pause().map_err(AudioError::PauseStream)?;
+        self.pcm_control.request_resume_fade();
         self.paused = true;
         Ok(())
     }
@@ -594,17 +622,7 @@ impl AudioOutput {
 
     /// Live output metrics snapshot regardless of whether telemetry is attached.
     pub fn metrics_snapshot(&self) -> OutputMetricsSnapshot {
-        let overruns = self
-            .callback_metrics
-            .budget_overruns
-            .load(Ordering::Relaxed);
-        OutputMetricsSnapshot {
-            underrun_count: overruns,
-            stream_errors: self.stream_errors(),
-            render_block_ns: self.max_callback_block_ns(),
-            budget_ns: 0,
-            budget_overruns: overruns,
-        }
+        self.callback_metrics.snapshot(self.stream_errors())
     }
 
     /// Drains captured tap samples from the lock-free ring into caller-owned storage.
@@ -690,6 +708,7 @@ impl AudioOutput {
                 .callback_metrics
                 .pcm_underrun_chunks
                 .load(Ordering::Relaxed),
+            pcm_rebuffer_count: self.pcm_control.rebuffer_count(),
         }
     }
 
@@ -752,6 +771,7 @@ fn build_stream_with_fallback<T, F>(
     device: &cpal::Device,
     base_config: &cpal::StreamConfig,
     options: &AudioStreamOptions,
+    pcm_control: Arc<PcmStreamControl>,
     errors: Arc<AtomicU64>,
     telemetry: Option<Arc<EngineTelemetry>>,
     convert: F,
@@ -780,6 +800,8 @@ where
         let callback_metrics = Arc::new(CallbackMetrics {
             budget_overruns: AtomicU64::new(0),
             max_block_ns: AtomicU64::new(0),
+            last_block_ns: AtomicU64::new(0),
+            last_budget_ns: AtomicU64::new(0),
             os_callbacks: AtomicU64::new(0),
             callback_samples_total: AtomicU64::new(0),
             callback_min_samples: AtomicU64::new(u64::MAX),
@@ -793,6 +815,7 @@ where
             &config,
             consumer,
             pcm_consumer,
+            pcm_control.clone(),
             mixer,
             options.max_voices,
             errors.clone(),
@@ -857,6 +880,7 @@ fn build_stream<T, F>(
     config: &cpal::StreamConfig,
     mut consumer: HeapCons<AudioCommand>,
     mut pcm_consumer: HeapCons<f32>,
+    pcm_control: Arc<PcmStreamControl>,
     mut mixer: StereoMixer,
     max_voices: usize,
     errors: Arc<AtomicU64>,
@@ -878,6 +902,8 @@ where
     let mut scratch = vec![0.0_f32; SCRATCH_SAMPLES];
     let mut music = vec![0.0_f32; SCRATCH_SAMPLES];
     let mut sfx = vec![0.0_f32; SCRATCH_SAMPLES];
+    let mut pcm_scratch = vec![0.0_f32; SCRATCH_SAMPLES];
+    let mut pcm_fade = PcmFade::new(sample_rate);
     let stream_errors = errors.clone();
     device
         .build_output_stream(
@@ -916,12 +942,18 @@ where
                         channels,
                         sample_rate,
                     );
-                    let pcm_available = pcm_consumer.occupied_len();
-                    drain_pcm(&mut pcm_consumer, &mut music[..length]);
-                    if pcm_available < length {
+                    let pcm_outcome = mix_pcm_block(
+                        &pcm_control,
+                        &mut pcm_consumer,
+                        &mut music[..length],
+                        &mut pcm_scratch[..length],
+                        channels,
+                        &mut pcm_fade,
+                    );
+                    if pcm_outcome.underrun_samples > 0 {
                         callback_metrics
                             .pcm_underrun_samples
-                            .fetch_add((length - pcm_available) as u64, Ordering::Relaxed);
+                            .fetch_add(pcm_outcome.underrun_samples as u64, Ordering::Relaxed);
                         callback_metrics
                             .pcm_underrun_chunks
                             .fetch_add(1, Ordering::Relaxed);
@@ -947,6 +979,12 @@ where
                     callback_metrics
                         .max_block_ns
                         .fetch_max(elapsed_ns, Ordering::Relaxed);
+                    callback_metrics
+                        .last_block_ns
+                        .store(elapsed_ns, Ordering::Relaxed);
+                    callback_metrics
+                        .last_budget_ns
+                        .store(budget_ns, Ordering::Relaxed);
                     if elapsed_ns > budget_ns {
                         callback_metrics
                             .budget_overruns
@@ -963,8 +1001,10 @@ where
                             .producer(SignalSource::SfxBus)
                             .push_pcm(&sfx[..length]);
                         let overruns = callback_metrics.budget_overruns.load(Ordering::Relaxed);
+                        let underruns =
+                            callback_metrics.pcm_underrun_chunks.load(Ordering::Relaxed);
                         tel.metrics.publish(&OutputMetricsSnapshot {
-                            underrun_count: overruns,
+                            underrun_count: underruns,
                             stream_errors: errors.load(Ordering::Relaxed),
                             render_block_ns: elapsed_ns,
                             budget_ns,
@@ -981,9 +1021,24 @@ where
         .map_err(AudioError::BuildStream)
 }
 
-pub(crate) fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) {
-    let read = consumer.pop_slice(output);
-    output[read..].fill(0.0);
+fn mix_pcm_block(
+    control: &PcmStreamControl,
+    consumer: &mut HeapCons<f32>,
+    music: &mut [f32],
+    scratch: &mut [f32],
+    channels: usize,
+    fade: &mut PcmFade,
+) -> PcmConsumeOutcome {
+    let outcome = control.consume(consumer, scratch);
+    fade.apply(scratch, channels, outcome);
+    for (music_sample, pcm_sample) in music.iter_mut().zip(scratch.iter()) {
+        *music_sample += *pcm_sample;
+    }
+    outcome
+}
+
+pub(crate) fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) -> usize {
+    super::pcm_stream::drain_pcm(consumer, output)
 }
 
 pub(crate) fn drain_commands(
@@ -1215,6 +1270,48 @@ mod tests {
         let mut output = [0.0; 2];
         drain_pcm(&mut consumer, &mut output);
         assert_eq!(output, [0.3, 0.4]);
+    }
+
+    #[test]
+    fn pcm_is_added_without_erasing_existing_music() {
+        let control = PcmStreamControl::new(8, 2, 4);
+        let ring = HeapRb::new(8);
+        let (mut producer, mut consumer) = ring.split();
+        producer.push_slice(&[0.25; 4]);
+        let mut music = [1.0; 4];
+        let mut scratch = [0.0; 4];
+        let mut fade = PcmFade::new(48_000);
+
+        let outcome = mix_pcm_block(
+            &control,
+            &mut consumer,
+            &mut music,
+            &mut scratch,
+            2,
+            &mut fade,
+        );
+        assert_eq!(outcome.read_samples, 4);
+        assert_eq!(outcome.underrun_samples, 0);
+        assert_eq!(&music[..2], &[1.0, 1.0]);
+        assert!(music[2] > 1.0 && music[3] > 1.0);
+    }
+
+    #[test]
+    fn output_metrics_separate_pcm_underruns_from_cpu_overruns() {
+        let metrics = CallbackMetrics::default();
+        metrics.budget_overruns.store(7, Ordering::Relaxed);
+        metrics.max_block_ns.store(999, Ordering::Relaxed);
+        metrics.last_block_ns.store(123, Ordering::Relaxed);
+        metrics.last_budget_ns.store(456, Ordering::Relaxed);
+        metrics.pcm_underrun_chunks.store(3, Ordering::Relaxed);
+
+        let snapshot = metrics.snapshot(2);
+        assert_eq!(snapshot.underrun_count, 3);
+        assert_eq!(snapshot.stream_errors, 2);
+        assert_eq!(snapshot.render_block_ns, 123);
+        assert_eq!(snapshot.budget_ns, 456);
+        assert_eq!(snapshot.budget_overruns, 7);
+        assert_eq!(metrics.max_block_ns.load(Ordering::Relaxed), 999);
     }
 
     #[test]

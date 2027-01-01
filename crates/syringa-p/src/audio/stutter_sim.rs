@@ -234,7 +234,7 @@ impl QueuePcmSimulator {
         }
     }
 
-    /// Mirrors `AudioOutput::pause` sending `ClearPcm` without touching mixer state.
+    /// Mirrors the historical `AudioOutput::pause` sending `ClearPcm` before the PCM fix.
     pub fn send_pause_clear_pcm(&mut self) -> Result<(), AudioError> {
         self.cmd_producer
             .try_push(AudioCommand::ClearPcm)

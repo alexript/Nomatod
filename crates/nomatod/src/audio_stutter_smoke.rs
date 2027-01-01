@@ -725,12 +725,12 @@ fn run_diagnostic() -> Result<(String, std::path::PathBuf), String> {
         allocation_notes: serde_json::json!({
             "callback_allocations_measured_per_block": 0.0,
             "counting_allocator_note": "crate::performance::allocation_count counts heap alloc() calls (not dealloc); integration tests audio_callback_telemetry_allocations, audio_voice_allocations, audio_tap_allocations, audio_telemetry_allocations all passed (exit 0). See pitch_sfx_native_tap.start_fm_patch_caller_allocs_per_call for measured caller allocations.",
-            "box_fmpatch_alloc_game_thread": "AudioOutput::start_fm_patch_with_id allocates Box::new(patch) once per StartFmPatch command.",
-            "box_fmpatch_dealloc_callback_thread": "drain_commands drops Box<FmPatch> in StartFmPatch arm on the audio callback thread (1 heap free per SFX command).",
+            "box_fmpatch_alloc_game_thread": "Historical pre-fix behavior: AudioOutput::start_fm_patch_with_id allocated Box::new(patch) once per StartFmPatch command.",
+            "box_fmpatch_dealloc_callback_thread": "Historical pre-fix behavior: drain_commands dropped Box<FmPatch> in StartFmPatch on the audio callback thread (1 heap free per SFX command).",
         }),
         metric_caveats: vec![
-            "OutputMetricsSnapshot.underrun_count is filled with budget_overruns (CPU budget exceeded on an internal SCRATCH_SAMPLES chunk), not PCM underruns; real PCM zeros are counted separately in callback_block_stats.pcm_underrun_samples.".to_owned(),
-            "metrics_snapshot().budget_ns is hardcoded to 0; render_block_ns is max_callback_block_ns (all-time max chunk), not last block.".to_owned(),
+            "Historical pre-fix metrics: OutputMetricsSnapshot.underrun_count was filled with budget_overruns (CPU budget exceeded on an internal SCRATCH_SAMPLES chunk), not PCM underruns; real PCM zeros were counted separately in callback_block_stats.pcm_underrun_samples.".to_owned(),
+            "Historical pre-fix metrics: metrics_snapshot().budget_ns was hardcoded to 0; render_block_ns was max_callback_block_ns (all-time max chunk), not last block.".to_owned(),
             "Callback budget_ns and elapsed_ns are measured on output.chunks_mut(SCRATCH_SAMPLES=8192 interleaved samples) = 4096 frames = 85.33 ms at 48 kHz/2ch, much larger than a typical 10 ms OS callback period.".to_owned(),
             "On wet master tap, callback reverb/delay tails on the music bus keep post-effects samples above detect_defects silence threshold (0.001) during PCM underruns: ground-truth callback_block_stats.pcm_underrun_samples measures exact drain_pcm zero fills (75k+ samples) while pure-amplitude detect_defects undercounts them.".to_owned(),
         ],

@@ -2351,7 +2351,7 @@ fn run_output_state_item(id: &str, sub: u32, font: &VectorFont<'_>) -> (WorkItem
                 let mut before = vec![0.0_f32; SEG];
                 drain_pcm(&mut pcm_cons, &mut before);
 
-                // Pause equivalent on AudioOutput: queue ClearPcm command like AudioOutput::pause.
+                // Historical pre-fix pause behavior: explicitly queue ClearPcm.
                 cmd_prod.try_push(AudioCommand::ClearPcm).unwrap();
                 drain_commands(
                     &mut mixer,
@@ -2409,7 +2409,7 @@ fn run_output_state_item(id: &str, sub: u32, font: &VectorFont<'_>) -> (WorkItem
                     reference,
                     true,
                     ok,
-                    "pause ClearPcm silence and resume drain verified",
+                    "historical explicit ClearPcm silence and resume drain verified",
                 ),
                 scene,
             )

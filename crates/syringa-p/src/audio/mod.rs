@@ -22,6 +22,7 @@ mod effects;
 mod fm;
 mod mixer;
 mod output;
+pub mod pcm_stream;
 pub mod recording;
 pub mod report;
 pub mod resources;
