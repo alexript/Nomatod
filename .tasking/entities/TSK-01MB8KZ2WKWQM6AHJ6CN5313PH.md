@@ -5,8 +5,10 @@ kind: task
 title: Принять реальный игровой цикл и все визуальные сцены
 priority: 2072
 parent: STO-01MB8KPVA1KYE0RQHV8KZRBRQ5
+depends_on:
+    - TSK-01MB8KZ0ZEXP95JTDH9TRJ0MZA
 created_at: 2027-01-01T12:35:32.3718787Z
-updated_at: 2027-01-01T12:35:32.3718787Z
+updated_at: 2027-01-01T12:38:39.5566111Z
 completed_at: null
 reopened_at: null
 deleted_at: null
