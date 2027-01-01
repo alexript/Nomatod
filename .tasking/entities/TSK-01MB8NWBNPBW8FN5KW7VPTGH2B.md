@@ -1,0 +1,23 @@
+---
+schema: 1
+id: TSK-01MB8NWBNPBW8FN5KW7VPTGH2B
+kind: task
+title: Проверить и подогнать панели редактора музыки и звука
+priority: 34
+parent: STO-01MB8NTYDSYV6DBX1QMPA7ZSWZ
+created_at: 2027-01-01T13:09:00.2144497Z
+updated_at: 2027-01-01T13:09:00.2144497Z
+completed_at: null
+reopened_at: null
+deleted_at: null
+---
+
+Правочная задача истории 04. Проверить и подогнать панели редактора музыки и звука и движковые диагностические экраны под фирменный шрифт.
+
+Требования:
+1. Проверить по базовым снимкам (--ui-snapshot по всем вкладкам) и в реальном окне шесть панелей EditorPanel::ALL (Overview, FM Patch, Sequencer, FX & Mixer, SFX & Voices, API Checklist), resource browser, строки Save/Revert/Close и статусы/last_resource_errors в crates/syringa-audio-editor/src (main.rs, patch_lab.rs, score_view.rs, sfx_lab.rs, mixer_fx.rs, capabilities.rs, visualization.rs, resource_store.rs).
+2. Плотные таблицы секвенсора/списков и подписи движковых графиков audio viz (оси, легенды, значения спектрограмм/осциллограмм) — проверить читаемость при 18 px и то, что подписи не перекрывают данные; подогнать правками layout-констант без изменения семантики панелей.
+3. Проверка: --ui-snapshot и --window-smoke зелёные, headless acceptance зелёный; полная навигация с клавиатуры и геймпада сохранена (мышь опциональна); снимки обновлены; реестр истории 01 обновлён (статус «проверено»).
+
+Критерии готовности:
+- Панели проходят чек-лист истории 01; стандартные проверки workspace зелёные.
