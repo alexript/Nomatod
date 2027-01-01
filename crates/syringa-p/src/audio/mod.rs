@@ -33,6 +33,7 @@ pub mod stutter_sim;
 mod synth;
 pub mod telemetry;
 pub mod viz;
+pub mod worker;
 
 pub use analysis::*;
 pub use effects::*;
@@ -46,3 +47,4 @@ pub use spectrogram::*;
 pub use synth::*;
 pub use telemetry::*;
 pub use viz::*;
+pub use worker::*;
