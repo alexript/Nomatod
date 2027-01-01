@@ -5,8 +5,10 @@ kind: task
 title: Подтвердить производительность больших карт и кроссплатформенность
 priority: 2122
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MR4TNEG1RHTH3D7P5H758
 created_at: 2027-01-01T12:49:14.2335209Z
-updated_at: 2027-01-01T12:49:14.2335209Z
+updated_at: 2027-01-01T12:50:07.2785471Z
 completed_at: null
 reopened_at: null
 deleted_at: null
