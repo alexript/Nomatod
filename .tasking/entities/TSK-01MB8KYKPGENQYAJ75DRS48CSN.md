@@ -5,8 +5,11 @@ kind: task
 title: Собрать объёмную Glass Tundra с управляемой огранкой
 priority: 2062
 parent: STO-01MB8KPRZTWPGQBHZZXY53P3RE
+depends_on:
+    - TSK-01MB8KR8S4AVBPX6R7JMAJZG86
+    - TSK-01MB8KT883T46CYF0WCEC5STJ1
 created_at: 2027-01-01T12:35:16.8164479Z
-updated_at: 2027-01-01T12:35:16.8164479Z
+updated_at: 2027-01-01T12:38:20.4001585Z
 completed_at: null
 reopened_at: null
 deleted_at: null
