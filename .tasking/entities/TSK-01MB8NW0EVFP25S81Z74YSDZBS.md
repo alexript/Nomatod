@@ -5,8 +5,11 @@ kind: task
 title: Проверить и подогнать арсенал и экипировку бригады
 priority: 33
 parent: STO-01MB8NTPWQ1BXFPJS5JT7W0QA1
+depends_on:
+    - TSK-01MB8NVC4E2MJFCXE10NK5E35E
+    - TSK-01MB8NVHF3GAS2Z37TVYFRC600
 created_at: 2027-01-01T13:08:48.7319599Z
-updated_at: 2027-01-01T13:08:48.7319599Z
+updated_at: 2027-01-01T13:09:47.2865166Z
 completed_at: null
 reopened_at: null
 deleted_at: null
