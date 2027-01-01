@@ -7,9 +7,10 @@ priority: 30
 parent: TSK-01MB8N22B5WPD35KKV4DBCXJEF
 depends_on:
     - SUB-01MB9BFF0Q4N98DBHZG14A6RA4
+result: 'Выполнено коммитом fd23164. Добавлен встроенный crates/syringa-p/assets/fonts/neurocast-core.json: 400 glyphs + 30 combining marks; точное покрытие printable ASCII 95, Latin-1 U+00A0..00FF (96), Latin Ext-A U+0100..017F (128), базовые Greek 24 uppercase + 24 lowercase и tonos/dialytika variants. 209 glyphs используют composition, ligatures и особые формы остаются собственными vector strokes; нет TTF/bitmap и изменений Roboto. Добавлены NeurocastResource::core/resolve_all. Тесты подтверждают ranges, все links через strict validate, space/NBSP, digit advance 600, различимость I/l/1 и O/0, rn/m, optical overshoot и finite bounds/tessellation. CPU-only SVG: target/visual-diagnostics/fonts/neurocast-core.svg и neurocast-core-pairs.svg; оба визуально проверены через headless Edge PNG, толщина specimen исправлена. Проверки: fmt, clippy -p syringa-p --all-targets -D warnings, полный cargo test -p syringa-p -- --test-threads=1 — 202 unit + все integration/GPU + 4 doc tests зелёные.'
 created_at: 2027-01-01T19:26:26.3270504Z
-updated_at: 2027-01-01T19:26:26.3270504Z
-completed_at: null
+updated_at: 2027-01-01T20:08:45.1554724Z
+completed_at: 2027-01-01T20:08:45.1554724Z
 reopened_at: null
 deleted_at: null
 ---
