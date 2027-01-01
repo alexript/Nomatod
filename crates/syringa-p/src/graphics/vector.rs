@@ -111,7 +111,7 @@ impl Camera2 {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-enum PathCommand {
+pub enum PathCommand {
     MoveTo(VectorPoint),
     LineTo(VectorPoint),
     QuadraticTo(VectorPoint, VectorPoint),
@@ -126,6 +126,11 @@ pub struct VectorPath {
 }
 
 impl VectorPath {
+    /// Returns the ordered path commands without exposing mutable storage.
+    pub fn commands(&self) -> impl ExactSizeIterator<Item = &PathCommand> {
+        self.commands.iter()
+    }
+
     /// Starts a path at `start`.
     pub fn new(start: VectorPoint) -> Self {
         Self {

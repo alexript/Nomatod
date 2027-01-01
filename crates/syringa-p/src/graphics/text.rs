@@ -1,3 +1,5 @@
+pub mod native;
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -7,6 +9,7 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 use super::Color;
 use super::vector::{Fill, Paint, Scene, Transform2, VectorPath, VectorPoint};
+use native::NativeFont;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontError(pub String);
@@ -19,14 +22,19 @@ impl fmt::Display for FontError {
 
 impl Error for FontError {}
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GlyphOutline {
     pub paths: Vec<VectorPath>,
     pub advance: f32,
 }
 
+enum FontSource<'a> {
+    Ttf(Box<Face<'a>>),
+    Native(NativeFont),
+}
+
 pub struct VectorFont<'a> {
-    face: Face<'a>,
+    source: FontSource<'a>,
     glyph_cache: RefCell<BTreeMap<char, Option<GlyphOutline>>>,
 }
 
@@ -34,13 +42,26 @@ impl<'a> VectorFont<'a> {
     pub fn from_bytes(data: &'a [u8]) -> Result<Self, FontError> {
         let face = Face::parse(data, 0).map_err(|error| FontError(error.to_string()))?;
         Ok(Self {
-            face,
+            source: FontSource::Ttf(Box::new(face)),
             glyph_cache: RefCell::new(BTreeMap::new()),
         })
     }
 
     pub fn roboto() -> Result<VectorFont<'static>, FontError> {
         VectorFont::from_bytes(include_bytes!("../../assets/fonts/Roboto.ttf"))
+    }
+
+    /// Creates the embedded vector-native Neurocast font.
+    pub fn neurocast() -> Result<VectorFont<'static>, FontError> {
+        Self::with_packs(&[])
+    }
+
+    /// Creates Neurocast with later packs overriding matching glyph IDs or codepoints.
+    pub fn with_packs(packs: &[&str]) -> Result<VectorFont<'static>, FontError> {
+        Ok(VectorFont {
+            source: FontSource::Native(NativeFont::with_packs(packs)?),
+            glyph_cache: RefCell::new(BTreeMap::new()),
+        })
     }
 
     pub fn glyph(&self, character: char) -> Option<GlyphOutline> {
@@ -55,15 +76,19 @@ impl<'a> VectorFont<'a> {
     }
 
     fn compute_glyph(&self, character: char) -> Option<GlyphOutline> {
-        let glyph = self.face.glyph_index(character).unwrap_or(GlyphId(0));
+        let face = match &self.source {
+            FontSource::Native(font) => return Some(font.glyph(character)),
+            FontSource::Ttf(face) => face,
+        };
+        let glyph = face.glyph_index(character).unwrap_or(GlyphId(0));
         let mut builder = PathBuilder {
-            units: self.face.units_per_em() as f32,
+            units: face.units_per_em() as f32,
             paths: Vec::new(),
             current: None,
         };
-        self.face.outline_glyph(glyph, &mut builder);
-        let advance = self.face.glyph_hor_advance(glyph).unwrap_or(0) as f32
-            / self.face.units_per_em() as f32;
+        face.outline_glyph(glyph, &mut builder);
+        let advance =
+            face.glyph_hor_advance(glyph).unwrap_or(0) as f32 / face.units_per_em() as f32;
         let mut paths = builder.paths;
         if let Some(path) = builder.current {
             paths.push(path);
@@ -366,6 +391,28 @@ mod tests {
         );
         assert!(centered.lines[0].offset > 0.0);
         assert!(right.lines[0].offset > centered.lines[0].offset);
+    }
+
+    #[test]
+    fn neurocast_text_layout_tessellates_without_texture_atlases() {
+        let font = VectorFont::neurocast().unwrap();
+        let layout = font.layout("Neurocast Привет Ω", TextStyle::default());
+        let mut scene = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Camera2 {
+                center: VectorPoint::default(),
+                viewport: VectorPoint::new(800.0, 600.0),
+                world_height: 12.0,
+            },
+        );
+        layout.draw(
+            &mut scene,
+            VectorPoint::default(),
+            Color::rgba(1.0, 1.0, 1.0, 1.0),
+        );
+        let mesh = scene.tessellate().unwrap();
+        assert!(!mesh.vertices.is_empty());
+        assert!(!mesh.indices.is_empty());
     }
 
     #[test]
