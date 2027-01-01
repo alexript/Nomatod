@@ -107,6 +107,7 @@ pub struct FmSynth {
     next_id: u16,
     age: u64,
     stealing_count: u64,
+    mixing_gain: f32,
     telemetry: Option<Arc<EngineTelemetry>>,
     telemetry_kind: VoiceKind,
 }
@@ -130,6 +131,7 @@ impl FmSynth {
             next_id: 0,
             age: 0,
             stealing_count: 0,
+            mixing_gain: 0.0,
             telemetry: None,
             telemetry_kind: VoiceKind::Music,
         }
@@ -351,6 +353,33 @@ impl FmSynth {
         }
     }
 
+    fn target_mixing_scale(&self) -> f32 {
+        let active = self
+            .slots
+            .iter()
+            .map(|slot| {
+                slot.voice
+                    .iter()
+                    .chain(slot.fading.iter())
+                    .filter(|voice| voice.is_active())
+                    .count()
+            })
+            .sum::<usize>()
+            .max(1);
+        let active = active as f32;
+        if active <= 4.0 {
+            1.0 / active.sqrt()
+        } else {
+            1.0 / active
+        }
+    }
+
+    fn next_mixing_gain(&mut self, target: f32, step: f32) -> f32 {
+        let gain = self.mixing_gain;
+        self.mixing_gain += (target - gain).clamp(-step, step);
+        gain
+    }
+
     /// Replaces `output` with synthesized mono samples.
     pub fn render(&mut self, output: &mut [f32]) {
         output.fill(0.0);
@@ -359,8 +388,10 @@ impl FmSynth {
 
     /// Mixes synthesized mono samples into `output`, clamping to `[-1, 1]`.
     pub fn mix_into(&mut self, output: &mut [f32]) {
-        let scale = 1.0 / (self.slots.len() as f32).sqrt();
+        let target_scale = self.target_mixing_scale();
+        let gain_step = 1.0 / (self.sample_rate as f32 * 0.01).max(1.0);
         for sample in output.iter_mut() {
+            let scale = self.next_mixing_gain(target_scale, gain_step);
             for slot in &mut self.slots {
                 for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
                     *sample += voice.next_sample() * scale;
@@ -376,9 +407,11 @@ impl FmSynth {
     pub fn mix_into_interleaved(&mut self, output: &mut [f32], channels: usize) {
         let channels = channels.max(1);
         let frames = output.len() / channels;
-        let scale = 1.0 / (self.slots.len() as f32).sqrt();
+        let target_scale = self.target_mixing_scale();
+        let gain_step = 1.0 / (self.sample_rate as f32 * 0.01).max(1.0);
         for frame in 0..frames {
             let offset = frame * channels;
+            let scale = self.next_mixing_gain(target_scale, gain_step);
             for slot in &mut self.slots {
                 for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
                     let sample = voice.next_sample() * scale;
@@ -407,8 +440,10 @@ impl FmSynth {
         if left.len() != right.len() {
             return;
         }
-        let scale = 1.0 / (self.slots.len() as f32).sqrt();
+        let target_scale = self.target_mixing_scale();
+        let gain_step = 1.0 / (self.sample_rate as f32 * 0.01).max(1.0);
         for (left_sample, right_sample) in left.iter_mut().zip(right.iter_mut()) {
+            let scale = self.next_mixing_gain(target_scale, gain_step);
             for slot in &mut self.slots {
                 for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
                     let sample = voice.next_sample();
@@ -446,8 +481,10 @@ impl FmSynth {
             reverb,
             distortion,
         } = buffers;
-        let scale = 1.0 / (self.slots.len() as f32).sqrt();
+        let target_scale = self.target_mixing_scale();
+        let gain_step = 1.0 / (self.sample_rate as f32 * 0.01).max(1.0);
         for index in 0..length {
+            let scale = self.next_mixing_gain(target_scale, gain_step);
             for slot in &mut self.slots {
                 for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
                     let sample = voice.next_sample() * scale;
@@ -518,7 +555,7 @@ impl FmPatch {
                 operator(1.0, 0.3, 0.001, 0.08, 0.2, 0.06),
             ],
             algorithm: FmAlgorithm::Split,
-            master_level: 0.75,
+            master_level: 1.0,
             ..Self::simple()
         }
     }
@@ -603,8 +640,8 @@ impl FmPatch {
             ],
             algorithm: FmAlgorithm::Matrix,
             modulation,
-            carriers: [0.8, 0.0, 0.6, 0.0],
-            master_level: 0.7,
+            carriers: [1.0, 0.0, 0.8, 0.0],
+            master_level: 1.0,
             lfo: LfoSettings {
                 rate_hz: 4.5,
                 tremolo_depth: 0.08,

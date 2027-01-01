@@ -119,8 +119,8 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            music_volume: 0.8,
-            sfx_volume: 0.9,
+            music_volume: 0.7,
+            sfx_volume: 0.75,
             effect_quality: EffectQuality::High,
             effect_intensity: 1.0,
             camera_shake: true,

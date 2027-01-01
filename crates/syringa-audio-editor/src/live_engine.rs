@@ -1201,6 +1201,12 @@ mod tests {
             };
         let base_settings = MixerFxSettings::default();
         let base_render = render_for(&base_settings, &|_| {});
+        let base_norm = base_render
+            .iter()
+            .map(|sample| sample * sample)
+            .sum::<f32>()
+            .sqrt()
+            .max(1.0e-6);
 
         type FxCase = (&'static str, Box<dyn Fn(&mut MixerFxSettings)>);
         let cases: Vec<FxCase> = vec![
@@ -1264,9 +1270,10 @@ mod tests {
                 .map(|(a, b)| (a - b) * (a - b))
                 .sum::<f32>()
                 .sqrt();
+            let relative_diff = diff / base_norm;
             assert!(
-                diff > 1.0,
-                "effect param '{name}' produced tiny diff {diff}"
+                relative_diff > 0.001,
+                "effect param '{name}' produced tiny relative diff {relative_diff} (absolute {diff})"
             );
         }
 
@@ -1300,7 +1307,17 @@ mod tests {
                 .map(|(a, b)| (a - b) * (a - b))
                 .sum::<f32>()
                 .sqrt();
-            assert!(diff > 1.0, "{name} had tiny diff {diff}");
+            let reference_norm = without_bypass
+                .iter()
+                .map(|sample| sample * sample)
+                .sum::<f32>()
+                .sqrt()
+                .max(1.0e-6);
+            let relative_diff = diff / reference_norm;
+            assert!(
+                relative_diff > 0.001,
+                "{name} had tiny relative diff {relative_diff} (absolute {diff})"
+            );
             let c_b = core_for(&project, s_on);
             assert!(c_b.effects().bypassed(AudioBus::Music, kind));
         }
