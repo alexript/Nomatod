@@ -7,9 +7,10 @@ priority: 40
 parent: TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
 depends_on:
     - SUB-01MB83BQ2V144GGW6BN8VNEHX6
+result: 'Интеграция разбита на четыре последовательные части: production watermark-pump, единый SFX-маршрут, детерминированные continuity/performance проверки, нативные after-smoke и финальная приёмка.'
 created_at: 2026-12-31T22:27:42.7964593Z
-updated_at: 2027-01-01T07:58:26.7522586Z
-completed_at: null
+updated_at: 2027-01-01T09:16:27.4404286Z
+completed_at: 2027-01-01T09:16:27.4404286Z
 reopened_at: null
 deleted_at: null
 ---
