@@ -5,8 +5,11 @@ kind: task
 title: Утвердить вертикальный срез «Нейролитой механики»
 priority: 2001
 parent: STO-01MB8KPGXGCEBN7WV147K12Q45
+depends_on:
+    - TSK-01MB8KRFKJ0CS017H5PQYYK9PA
+    - TSK-01MB8KV9VRVZJA2H4BXDEV5W5M
 created_at: 2027-01-01T12:31:49.0283962Z
-updated_at: 2027-01-01T12:31:49.0283962Z
+updated_at: 2027-01-01T12:37:06.9720179Z
 completed_at: null
 reopened_at: null
 deleted_at: null
