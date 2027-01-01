@@ -5,8 +5,11 @@ kind: task
 title: Перестроить уровень 2 Flooded Foundry с водными петлями и обходом босса
 priority: 2114
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KYJW6R38JWCK1QDMMZ7C4
+    - TSK-01MB8MQ9BP7XW4V09DXPV3JBZT
 created_at: 2027-01-01T12:48:46.1292382Z
-updated_at: 2027-01-01T12:48:46.1292382Z
+updated_at: 2027-01-01T12:50:01.3453964Z
 completed_at: null
 reopened_at: null
 deleted_at: null
