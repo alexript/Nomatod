@@ -5,8 +5,10 @@ kind: task
 title: Провести приёмку редактора сущностей и обновить документацию
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
+depends_on:
+    - TSK-01MB8NCT1BNDPMGBQNKGTN47NS
 created_at: 2027-01-01T13:00:31.2900983Z
-updated_at: 2027-01-01T13:00:39.3158504Z
+updated_at: 2027-01-01T13:00:46.9908655Z
 completed_at: null
 reopened_at: null
 deleted_at: null
