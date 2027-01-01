@@ -7,9 +7,10 @@ priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
 depends_on:
     - TSK-01MB8N24VFEC4Z6PER87E875XC
+result: 'Выполнено коммитом a38a956 (39 файлов). Все вызовы в игре, движке, диагностике и редакторе переведены на VectorFont::neurocast(), включая overview_cpu_profile. Удалены Roboto.ttf, OFL.txt, roboto()/from_bytes(), TTF branch/OutlineBuilder и ttf-parser из обоих манифестов/Cargo.lock; VectorFont lifetime сохранён без публичного ломающего изменения. Grep по crates/AGENTS/манифестам и Cargo.lock не находит Roboto/ttf-parser/from_bytes; cargo tree -p syringa-p --depth 1 подтверждает удаление. Исторические записи .tasking не изменялись. Зелёные fmt, clippy --workspace --all-targets -D warnings, test --workspace --test-threads=1. Реальные сценарии: cargo run -p nomatod -- --screenshot-smoke (PNG target/visual-diagnostics/fonts/game/00001-smoke.png), --regression-smoke — 33/33; cargo run -p syringa-audio-editor -- --ui-snapshot target/visual-diagnostics/fonts/editor-ui — 8 PNG. Game/Overview/Sequencer/API PNG визуально прочитаны, текст Neurocast читаем. Рабочее дерево чистое.'
 created_at: 2027-01-01T12:54:42.9596666Z
-updated_at: 2027-01-01T12:54:54.6392047Z
-completed_at: null
+updated_at: 2027-01-01T22:19:36.7273048Z
+completed_at: 2027-01-01T22:19:36.7273048Z
 reopened_at: null
 deleted_at: null
 ---
