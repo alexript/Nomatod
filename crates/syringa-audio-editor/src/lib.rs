@@ -2357,17 +2357,20 @@ impl EditorApp {
             spectrogram_analyzer: SpectrogramAnalyzer::new(),
             last_spectrogram_pushed: 0,
         };
-        app.play_test_note()?;
-        if let Ok(initial_pcm) = app.render_offline_preview(8_192) {
-            let config = SpectrogramConfig {
-                sample_rate,
-                fft_size: 1024,
-                hop_size: 512,
-                ..Default::default()
-            };
-            app.live_spectrogram =
-                Some(app.spectrogram_analyzer.from_samples(&initial_pcm, &config));
+        let initial_pcm = app.render_offline_preview(8_192)?;
+        app.last_peak = initial_pcm
+            .iter()
+            .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        if !app.last_peak.is_finite() || app.last_peak <= 0.001 {
+            return Err("engine FM preview produced silent or non-finite samples".to_owned());
         }
+        let config = SpectrogramConfig {
+            sample_rate,
+            fft_size: 1024,
+            hop_size: 512,
+            ..Default::default()
+        };
+        app.live_spectrogram = Some(app.spectrogram_analyzer.from_samples(&initial_pcm, &config));
         Ok(app)
     }
 
@@ -2578,6 +2581,28 @@ impl EditorApp {
         Ok(samples)
     }
 
+    fn start_native_audition(
+        &mut self,
+        patch: syringa_p::audio::FmPatch,
+        frequency: f32,
+        velocity: f32,
+        duration_seconds: f32,
+    ) -> Result<(), String> {
+        let Some(audio) = &mut self.audio else {
+            return Ok(());
+        };
+        for (old_id, _) in self.active_sfx_notes.drain(..) {
+            let _ = audio.stop_fm(old_id);
+        }
+        let id = audio
+            .start_fm_patch(patch, frequency, velocity)
+            .map_err(|error| error.to_string())?;
+        self.last_note = Some(id);
+        self.active_sfx_notes
+            .push((id, duration_seconds.clamp(0.05, 2.0)));
+        Ok(())
+    }
+
     /// Plays the current test patch through native AudioOutput when available and
     /// always verifies the engine synth renders finite non-silent samples.
     pub fn play_test_note(&mut self) -> Result<f32, String> {
@@ -2596,10 +2621,7 @@ impl EditorApp {
                 .set_muted(self.state.muted)
                 .map_err(|error| error.to_string())?;
             let patch = self.state.current_patch();
-            let id = audio
-                .start_fm_patch(patch, self.state.frequency_hz, self.state.velocity)
-                .map_err(|error| error.to_string())?;
-            self.last_note = Some(id);
+            self.start_native_audition(patch, self.state.frequency_hz, self.state.velocity, 0.75)?;
         }
         self.last_peak = peak;
         self.state.status = if self.native_audio_active {
@@ -2701,18 +2723,18 @@ impl EditorApp {
         let duration_seconds = self.state.sfx.duration_seconds();
         if self.live.transport.is_playing() {
             self.live.trigger_sfx_model(&self.state.sfx)?;
-        } else if let Some(audio) = &mut self.audio {
-            let _ = audio.set_music_volume(self.state.music_volume);
-            let _ = audio.set_sfx_volume(self.state.sfx_volume);
-            let _ = audio.set_muted(self.state.muted);
-            for (old_id, _) in self.active_sfx_notes.drain(..) {
-                let _ = audio.stop_fm(old_id);
+        } else if self.audio.is_some() {
+            if let Some(audio) = &mut self.audio {
+                let _ = audio.set_music_volume(self.state.music_volume);
+                let _ = audio.set_sfx_volume(self.state.sfx_volume);
+                let _ = audio.set_muted(self.state.muted);
             }
-            let id = audio
-                .start_fm_patch(patch, render.frequency_hz, render.velocity)
-                .map_err(|error| error.to_string())?;
-            self.active_sfx_notes.push((id, duration_seconds));
-            self.last_note = Some(id);
+            self.start_native_audition(
+                patch,
+                render.frequency_hz,
+                render.velocity,
+                duration_seconds,
+            )?;
         }
         self.last_peak = render.peak;
         self.state.status = if self.native_audio_active {
@@ -2999,18 +3021,19 @@ impl EditorApp {
                 self.state.inspector.auto_audition_count =
                     self.state.inspector.auto_audition_count.saturating_add(1);
                 self.state.status = format!("Live preview peak {peak:.3}");
-                if let Some(audio) = &mut self.audio {
-                    let _ = audio.set_music_volume(self.state.music_volume);
-                    let _ = audio.set_sfx_volume(self.state.sfx_volume);
-                    let _ = audio.set_muted(self.state.muted);
-                    if peak > 0.001
-                        && let Ok(id) = audio.start_fm_patch(
+                if self.audio.is_some() {
+                    if let Some(audio) = &mut self.audio {
+                        let _ = audio.set_music_volume(self.state.music_volume);
+                        let _ = audio.set_sfx_volume(self.state.sfx_volume);
+                        let _ = audio.set_muted(self.state.muted);
+                    }
+                    if peak > 0.001 {
+                        let _ = self.start_native_audition(
                             self.state.inspector.patch,
                             self.state.frequency_hz,
                             self.state.velocity,
-                        )
-                    {
-                        self.last_note = Some(id);
+                            0.75,
+                        );
                     }
                 }
             }
@@ -4290,6 +4313,52 @@ mod tests {
         let before = app.state.audition_count;
         assert!(!app.handle_action(EditorAction::Audition).unwrap());
         assert_eq!(app.state.audition_count, before + 1);
+    }
+
+    #[test]
+    fn native_audition_is_silent_at_startup_bounded_and_expires() {
+        let mut app = EditorApp::new(true).unwrap();
+        if !app.native_audio_active {
+            return;
+        }
+        assert!(app.last_note.is_none());
+        assert!(app.active_sfx_notes.is_empty());
+        app.play_test_note().unwrap();
+        app.play_test_note().unwrap();
+        assert_eq!(app.active_sfx_notes.len(), 1);
+        app.update_sfx_note_timers(0.5);
+        assert_eq!(app.active_sfx_notes.len(), 1);
+        app.update_sfx_note_timers(0.5);
+        assert!(app.active_sfx_notes.is_empty());
+    }
+
+    #[test]
+    fn native_transport_clock_matches_wall_time_without_underrun() {
+        let mut app = EditorApp::new(true).unwrap();
+        if !app.native_audio_active {
+            return;
+        }
+        app.transport_play_pause();
+        let started = Instant::now();
+        while started.elapsed() < std::time::Duration::from_millis(1_200) {
+            app.tick_live();
+            std::thread::sleep(std::time::Duration::from_millis(4));
+        }
+        let elapsed = started.elapsed().as_secs_f64();
+        let output = app.audio.as_ref().unwrap();
+        let stats = output.callback_block_stats();
+        assert_eq!(stats.pcm_underrun_samples, 0);
+        assert_eq!(output.stream_errors(), 0);
+        let channels = f64::from(output.info().channels.max(1));
+        let unplayed_seconds = (output.queued_samples() as f64 / channels
+            + (app.native_pcm_pending.len() / 2) as f64)
+            / f64::from(app.live.sample_rate);
+        let played_seconds = app.live.audio_clock_seconds() - unplayed_seconds;
+        assert!(
+            (played_seconds - elapsed).abs() < 0.15,
+            "played={played_seconds:.3}s wall={elapsed:.3}s pending={unplayed_seconds:.3}s"
+        );
+        app.transport_stop();
     }
 
     #[test]
