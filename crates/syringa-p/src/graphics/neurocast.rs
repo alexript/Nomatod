@@ -130,7 +130,7 @@ pub struct MarkPlacement {
     pub offset: FontPoint,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MarkAnchor {
     Top,
@@ -841,6 +841,16 @@ mod tests {
         assert_ne!(resolved[&('I' as u32)], resolved[&('1' as u32)]);
         assert_ne!(resolved[&('l' as u32)], resolved[&('1' as u32)]);
         assert_ne!(resolved[&('O' as u32)], resolved[&('0' as u32)]);
+        assert_ne!(resolved[&('q' as u32)], resolved[&('p' as u32)]);
+        assert_eq!(
+            font.glyphs
+                .iter()
+                .find(|glyph| glyph.codepoint == Some('q' as u32))
+                .unwrap()
+                .mirror_x_of
+                .as_deref(),
+            Some("u0070")
+        );
         assert_eq!(
             resolved[&('m' as u32)].strokes.len(),
             resolved[&('r' as u32)].strokes.len() + resolved[&('n' as u32)].strokes.len()
@@ -930,6 +940,39 @@ mod tests {
         assert_eq!(resolved[&0x25ab].advance, resolved[&0x25a1].advance * 0.55);
         for codepoint in [0x20ac, 0x20bd, 0x20b4, 0x20ba, 0x20a9, 0x20aa, 0x20ab] {
             assert!(!resolved[&codepoint].strokes.is_empty());
+        }
+    }
+
+    #[test]
+    fn complete_resource_validates_every_composition_anchor_and_fallback() {
+        let font = NeurocastResource::core();
+        let resolved = font.resolve_all().unwrap();
+        let mut anchors = BTreeSet::new();
+        for glyph in &font.glyphs {
+            if let Some(composition) = &glyph.composition {
+                assert!(font.find_glyph(&composition.base).is_some());
+                for placement in &composition.marks {
+                    assert!(font.find_mark(&placement.id).is_some());
+                    anchors.insert(placement.anchor);
+                }
+            }
+            if let Some(source) = &glyph.mirror_x_of {
+                assert!(font.find_glyph(source).is_some());
+            }
+        }
+        assert_eq!(
+            anchors,
+            BTreeSet::from([MarkAnchor::Top, MarkAnchor::Center, MarkAnchor::Below])
+        );
+        let fallback = font.resolve_char('\u{1f642}').unwrap();
+        assert_eq!(fallback, font.resolve_id("missing").unwrap());
+        assert!(!fallback.strokes.is_empty());
+        for (codepoint, glyph) in resolved {
+            let is_whitespace = matches!(codepoint, 0x20 | 0xa0 | 0x2000..=0x200a);
+            assert!(
+                is_whitespace || !glyph.strokes.is_empty(),
+                "empty U+{codepoint:04X}"
+            );
         }
     }
 
@@ -1048,6 +1091,75 @@ mod tests {
             x += glyph.advance * 120.0 + 20.0;
         }
         save_scene_svg(&pairs, 1200, 240, output.join("neurocast-core-pairs.svg")).unwrap();
+    }
+
+    #[test]
+    fn full_specimen_page_covers_scripts_and_symbols_at_18_24_40_px() {
+        use crate::graphics::vector::{Camera2, Paint, Scene, Stroke};
+        use crate::graphics::{Color, scene_to_svg};
+
+        let font = NeurocastResource::core();
+        let resolved = font.resolve_all().unwrap();
+        let mut scene = Scene::new(
+            Color::rgba(0.018, 0.022, 0.028, 1.0),
+            Camera2 {
+                center: VectorPoint::new(960.0, 540.0),
+                viewport: VectorPoint::new(1920.0, 1080.0),
+                world_height: 1080.0,
+            },
+        );
+        let lines = [
+            "Neurocast Aa Gg Rr 0123456789 I l 1 O 0 rn m",
+            "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
+            "абвгдеёжзийклмнопрстуфхцчшщъыьэюя ЄІЇҐ Ў ЂЉЊЋЌЏ Ѓ",
+            "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ αβγδεζηθικλμνξοπρςστυφχψω",
+            "! ? ... — “ ” ‘ ’ « » † ‡ • …",
+            "€ £ ¥ ₽ ₴ ₺ ₩ ¢ ₪ ₫ ← ↑ → ↓ ↔ ↕ − ± × ÷ ≈ ≠ ≤ ≥ ∞ √ ∑ □ ▫ ▲ ▶ ▼ ◀ ◇ ○ ◎ ◉ ◯",
+        ];
+        let draw_line = |scene: &mut Scene, text: &str, y: f32, size: f32| {
+            let mut x = 50.0;
+            for character in text.chars() {
+                let glyph = &resolved[&(character as u32)];
+                let transform = Transform2 {
+                    translation: VectorPoint::new(x, y),
+                    scale: VectorPoint::new(size, size),
+                    ..Transform2::IDENTITY
+                };
+                for stroke in &glyph.strokes {
+                    scene.draw(
+                        stroke.path.clone(),
+                        transform,
+                        Paint::Stroke(Stroke {
+                            color: Color::rgba(0.86, 0.88, 0.9, 1.0),
+                            width: stroke.width,
+                        }),
+                    );
+                }
+                x += glyph.advance * size;
+            }
+            assert!(x <= 1880.0, "specimen line exceeds 1080p width: {x}");
+        };
+        let mut y = 1000.0;
+        for size in [40.0, 24.0, 18.0] {
+            for line in lines {
+                draw_line(&mut scene, line, y, size);
+                y -= size * 1.35;
+            }
+            y -= 42.0;
+        }
+        let mesh = scene.tessellate().unwrap();
+        assert!(!mesh.indices.is_empty());
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|vertex| vertex.position.into_iter().all(f32::is_finite))
+        );
+        let svg = scene_to_svg(&scene, 1920, 1080);
+        assert!(svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
+        let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/visual-diagnostics/fonts");
+        std::fs::create_dir_all(&output).unwrap();
+        std::fs::write(output.join("neurocast-specimen.svg"), svg).unwrap();
     }
 
     #[test]
