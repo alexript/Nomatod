@@ -8,6 +8,7 @@
 use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ use winit::event::WindowEvent as WinitWindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
-use crate::graphics::vector::{Camera2, Scene, VectorPoint};
+use crate::graphics::vector::{Camera2, Scene, VectorMesh, VectorPoint};
 use crate::graphics::{Color, GraphicsError, RenderOutcome, Renderer, SceneScreenshotWriter};
 use crate::input::{Input, InputSnapshot};
 use crate::time::{ClockError, FixedClock, FixedClockConfig, Tick};
@@ -124,6 +125,7 @@ pub enum WindowAction {
 pub struct Frame {
     scene: Scene,
     screenshot_label: Option<String>,
+    cached_mesh: Option<Rc<VectorMesh>>,
 }
 
 impl Frame {
@@ -138,6 +140,7 @@ impl Frame {
                 },
             ),
             screenshot_label: None,
+            cached_mesh: None,
         }
     }
 
@@ -155,12 +158,18 @@ impl Frame {
     pub fn request_screenshot(&mut self, state_label: &str) {
         self.screenshot_label = Some(state_label.to_owned());
     }
+
+    /// Reuses a mesh built from an identical scene instead of tessellating it again.
+    pub fn use_cached_mesh(&mut self, mesh: Rc<VectorMesh>) {
+        self.cached_mesh = Some(mesh);
+    }
 }
 
 struct FrameOutput {
     action: WindowAction,
     scene: Option<Scene>,
     screenshot_label: Option<String>,
+    cached_mesh: Option<Rc<VectorMesh>>,
 }
 
 impl FrameOutput {
@@ -169,6 +178,7 @@ impl FrameOutput {
             action,
             scene: None,
             screenshot_label: None,
+            cached_mesh: None,
         }
     }
 
@@ -177,11 +187,17 @@ impl FrameOutput {
             action,
             scene: Some(scene),
             screenshot_label: None,
+            cached_mesh: None,
         }
     }
 
     fn with_screenshot(mut self, label: Option<String>) -> Self {
         self.screenshot_label = label;
+        self
+    }
+
+    fn with_cached_mesh(mut self, mesh: Option<Rc<VectorMesh>>) -> Self {
+        self.cached_mesh = mesh;
         self
     }
 }
@@ -358,7 +374,8 @@ where
                     let mut frame = Frame::new(state.size);
                     let action = game.render(timing.interpolation, &mut frame);
                     return FrameOutput::with_scene(action, frame.scene)
-                        .with_screenshot(frame.screenshot_label);
+                        .with_screenshot(frame.screenshot_label)
+                        .with_cached_mesh(frame.cached_mesh);
                 }
                 _ => {}
             }
@@ -371,9 +388,13 @@ where
 fn render_scene(
     renderer: &mut Renderer,
     scene: Option<&Scene>,
+    cached_mesh: Option<&VectorMesh>,
 ) -> Result<RenderOutcome, GraphicsError> {
     match scene {
-        Some(scene) => renderer.render_scene(scene),
+        Some(scene) => match cached_mesh {
+            Some(mesh) => renderer.render_mesh(scene, mesh),
+            None => renderer.render_scene(scene),
+        },
         None => renderer.render(CLEAR_COLOR),
     }
 }
@@ -451,11 +472,15 @@ where
         Ok(())
     }
 
-    fn render_frame(&mut self, scene: Option<&Scene>) -> Result<RenderOutcome, GraphicsError> {
+    fn render_frame(
+        &mut self,
+        scene: Option<&Scene>,
+        cached_mesh: Option<&VectorMesh>,
+    ) -> Result<RenderOutcome, GraphicsError> {
         let Some(renderer) = &mut self.renderer else {
             return Ok(RenderOutcome::Skipped);
         };
-        match render_scene(renderer, scene) {
+        match render_scene(renderer, scene, cached_mesh) {
             Err(GraphicsError::Surface { source, .. })
                 if source != wgpu::SurfaceError::OutOfMemory =>
             {
@@ -464,7 +489,7 @@ where
                 self.renderer
                     .as_mut()
                     .map_or(Ok(RenderOutcome::Skipped), |renderer| {
-                        render_scene(renderer, scene)
+                        render_scene(renderer, scene, cached_mesh)
                     })
             }
             result => result,
@@ -572,7 +597,8 @@ where
                 }
                 let scene = output.scene;
                 let screenshot_label = output.screenshot_label;
-                match self.render_frame(scene.as_ref()) {
+                let cached_mesh = output.cached_mesh;
+                match self.render_frame(scene.as_ref(), cached_mesh.as_deref()) {
                     Ok(RenderOutcome::Presented) => {
                         if let (Some(scene), Some(label)) =
                             (scene.as_ref(), screenshot_label.as_deref())

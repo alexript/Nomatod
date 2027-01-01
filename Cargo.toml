@@ -22,3 +22,9 @@ syringa-p = { version = "0.1.0", path = "crates/syringa-p" }
 ttf-parser = "0.25"
 wgpu = { version = "26", default-features = false, features = ["dx12", "gles", "metal", "vulkan", "wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["rwh_06", "wayland", "x11"] }
+
+[profile.dev.package.syringa-p]
+opt-level = 2
+
+[profile.dev.package.nomatod]
+opt-level = 1

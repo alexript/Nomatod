@@ -37,6 +37,7 @@ pub struct ApplicationAudio {
     pump_sfx: Vec<f32>,
     pump_interleaved: Vec<f32>,
     pump_queue_errors: u64,
+    window_start_pending: bool,
 }
 
 impl ApplicationAudio {
@@ -52,6 +53,9 @@ impl ApplicationAudio {
                 max_voices: 16,
                 command_capacity: 1_024,
                 pcm_capacity_samples: 131_072,
+                prebuffer_frames: 19_200,
+                target_fill_frames: 24_000,
+                start_paused: true,
                 ..AudioStreamOptions::default()
             },
             Some(Arc::clone(&telemetry)),
@@ -101,6 +105,8 @@ impl ApplicationAudio {
         feedback.set_external_sfx_output(matches!(&backend, AudioBackend::Native(_)));
         let (note_producer, note_event_consumer) = note_event_ring(1_024);
         feedback.set_music_note_tap(note_producer);
+        let window_start_pending =
+            matches!(&backend, AudioBackend::Native(output) if output.is_paused());
         let mut audio = Self {
             feedback,
             backend,
@@ -118,8 +124,20 @@ impl ApplicationAudio {
             pump_sfx: vec![0.0; max_pump_frames],
             pump_interleaved: vec![0.0; max_pump_frames * channels],
             pump_queue_errors: 0,
+            window_start_pending,
         };
         audio.apply_settings(settings);
+        if audio.has_native_output() {
+            for _ in 0..8 {
+                let needs_more = audio.native_output().is_some_and(|output| {
+                    output.queued_samples() < output.pcm_target_fill_samples()
+                });
+                if !needs_more {
+                    break;
+                }
+                audio.pump_audio();
+            }
+        }
         Ok(audio)
     }
 
@@ -210,7 +228,7 @@ impl ApplicationAudio {
         let mut channels = 2;
         match &mut self.backend {
             AudioBackend::Native(output) => {
-                if output.is_paused() {
+                if output.is_paused() && !self.window_start_pending {
                     return;
                 }
                 channels = usize::from(output.info().channels).max(1);
@@ -375,6 +393,21 @@ impl ApplicationAudio {
             AudioBackend::Native(output) => Some(output),
             AudioBackend::Silent => None,
         }
+    }
+
+    pub fn window_ready(&mut self) {
+        if !self.window_start_pending {
+            return;
+        }
+        if let AudioBackend::Native(output) = &mut self.backend
+            && output.is_paused()
+            && let Err(error) = output.resume()
+        {
+            eprintln!("Audio startup resume failed: {error}");
+            return;
+        }
+        self.window_start_pending = false;
+        self.pump_audio();
     }
 
     pub fn is_paused(&self) -> bool {

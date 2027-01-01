@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
@@ -25,12 +27,16 @@ pub struct GlyphOutline {
 
 pub struct VectorFont<'a> {
     face: Face<'a>,
+    glyph_cache: RefCell<BTreeMap<char, Option<GlyphOutline>>>,
 }
 
 impl<'a> VectorFont<'a> {
     pub fn from_bytes(data: &'a [u8]) -> Result<Self, FontError> {
         let face = Face::parse(data, 0).map_err(|error| FontError(error.to_string()))?;
-        Ok(Self { face })
+        Ok(Self {
+            face,
+            glyph_cache: RefCell::new(BTreeMap::new()),
+        })
     }
 
     pub fn roboto() -> Result<VectorFont<'static>, FontError> {
@@ -38,6 +44,17 @@ impl<'a> VectorFont<'a> {
     }
 
     pub fn glyph(&self, character: char) -> Option<GlyphOutline> {
+        if let Some(cached) = self.glyph_cache.borrow().get(&character) {
+            return cached.clone();
+        }
+        let outline = self.compute_glyph(character);
+        self.glyph_cache
+            .borrow_mut()
+            .insert(character, outline.clone());
+        outline
+    }
+
+    fn compute_glyph(&self, character: char) -> Option<GlyphOutline> {
         let glyph = self.face.glyph_index(character).unwrap_or(GlyphId(0));
         let mut builder = PathBuilder {
             units: self.face.units_per_em() as f32,
@@ -55,8 +72,7 @@ impl<'a> VectorFont<'a> {
     }
 
     pub fn advance(&self, character: char) -> f32 {
-        let glyph = self.face.glyph_index(character).unwrap_or(GlyphId(0));
-        self.face.glyph_hor_advance(glyph).unwrap_or(0) as f32 / self.face.units_per_em() as f32
+        self.glyph(character).map_or(0.0, |outline| outline.advance)
     }
 
     pub fn layout(&self, text: &str, style: TextStyle) -> TextLayout {

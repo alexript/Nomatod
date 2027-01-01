@@ -9,6 +9,7 @@ use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
 };
 use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::vector::{Scene, VectorMesh};
 use syringa_p::input::{ButtonState, InputSnapshot, Key};
 use syringa_p::physics::Vec2;
 use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
@@ -39,6 +40,11 @@ impl fmt::Display for ApplicationError {
 
 impl Error for ApplicationError {}
 
+struct MenuMeshCache {
+    scene: Scene,
+    mesh: Rc<VectorMesh>,
+}
+
 pub struct NomatodApplication {
     menu: MenuController,
     settings: GameSettings,
@@ -52,9 +58,15 @@ pub struct NomatodApplication {
     save_store: SaveStore,
     save_data: SaveData,
     failure: Rc<RefCell<Option<String>>>,
+    #[cfg(debug_assertions)]
     pending_screenshot: Option<String>,
+    #[cfg(debug_assertions)]
     screenshot_smoke_ticks: u8,
+    #[cfg(debug_assertions)]
     screenshot_smoke_written: bool,
+    menu_mesh_cache: Option<MenuMeshCache>,
+    menu_cache_hits: u64,
+    menu_cache_misses: u64,
 }
 
 impl NomatodApplication {
@@ -146,17 +158,58 @@ impl NomatodApplication {
             save_store: store,
             save_data,
             failure: Rc::new(RefCell::new(None)),
+            #[cfg(debug_assertions)]
             pending_screenshot: None,
+            #[cfg(debug_assertions)]
             screenshot_smoke_ticks: u8::from(
                 cfg!(debug_assertions)
                     && std::env::args().any(|argument| argument == "--screenshot-smoke"),
             ),
+            #[cfg(debug_assertions)]
             screenshot_smoke_written: false,
+            menu_mesh_cache: None,
+            menu_cache_hits: 0,
+            menu_cache_misses: 0,
         })
     }
 }
 
 impl NomatodApplication {
+    fn cached_menu_mesh(&mut self, scene: &Scene) -> Result<(Rc<VectorMesh>, bool), String> {
+        if let Some(cache) = &self.menu_mesh_cache {
+            if cache.scene.commands == scene.commands
+                && cache.scene.camera == scene.camera
+                && cache.scene.effects == scene.effects
+            {
+                self.menu_cache_hits += 1;
+                return Ok((Rc::clone(&cache.mesh), true));
+            }
+        }
+        self.menu_cache_misses += 1;
+        let mesh = Rc::new(scene.tessellate().map_err(|error| error.to_string())?);
+        self.menu_mesh_cache = Some(MenuMeshCache {
+            scene: scene.clone(),
+            mesh: Rc::clone(&mesh),
+        });
+        Ok((mesh, false))
+    }
+
+    pub fn menu_state(&self) -> CampaignState {
+        self.menu.screens().flow().state()
+    }
+
+    pub fn native_output(&self) -> Option<&syringa_p::audio::AudioOutput> {
+        self.audio.native_output()
+    }
+
+    pub fn pump_queue_errors(&self) -> u64 {
+        self.audio.pump_queue_errors()
+    }
+
+    pub fn menu_cache_stats(&self) -> (u64, u64) {
+        (self.menu_cache_hits, self.menu_cache_misses)
+    }
+
     pub fn show_result(&mut self, model: ResultModel) -> Result<(), ApplicationError> {
         self.menu
             .show_result(model, &mut self.inventory)
@@ -334,6 +387,7 @@ impl Game for NomatodApplication {
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
+        self.audio.pump_audio();
         let mut drew_gameplay = false;
         if self.menu.view() == MenuView::Gameplay {
             if let Some(session) = self.gameplay.as_mut() {
@@ -360,6 +414,12 @@ impl Game for NomatodApplication {
             return self.fail("menu rendering failed", error);
         }
         self.audio.draw_audio_overlay(&self.font, frame.scene_mut());
+        if !drew_gameplay {
+            match self.cached_menu_mesh(frame.scene()) {
+                Ok((mesh, _)) => frame.use_cached_mesh(mesh),
+                Err(error) => return self.fail("menu tessellation failed", error),
+            }
+        }
         #[cfg(debug_assertions)]
         if let Some(label) = self.pending_screenshot.take() {
             if self.screenshot_smoke_ticks > 0 {
@@ -371,6 +431,9 @@ impl Game for NomatodApplication {
     }
 
     fn event(&mut self, event: PlatformEvent, _state: &WindowState) -> WindowAction {
+        if matches!(event, PlatformEvent::Created | PlatformEvent::Resumed) {
+            self.audio.window_ready();
+        }
         #[cfg(debug_assertions)]
         if event == PlatformEvent::FramePresented && self.screenshot_smoke_written {
             return WindowAction::Exit;
@@ -416,8 +479,11 @@ pub fn run() -> Result<(), ApplicationError> {
                 title: "Nomatod".to_owned(),
                 ..WindowConfig::default()
             },
+            clock: FixedClockConfig {
+                max_steps_per_frame: 1,
+                ..FixedClockConfig::default()
+            },
             screenshot_directory: screenshot_directory_from_args()?,
-            ..EngineConfig::default()
         },
         application,
     )
@@ -1992,5 +2058,66 @@ mod tests {
 
         tap_key(&mut application, &mut input, &mut tick, Key::F3);
         assert!(!application.audio.audio_overlay_enabled());
+    }
+
+    #[test]
+    fn operator_menu_draw_and_tessellation_cost_is_measurable() {
+        fn measure(
+            application: &mut NomatodApplication,
+        ) -> (std::time::Duration, usize, usize, usize) {
+            let started = std::time::Instant::now();
+            let mut commands = 0;
+            let mut vertices = 0;
+            let mut cache_hits = 0;
+            for _ in 0..32 {
+                let mut scene = Scene::new(
+                    Color::rgba(0.0, 0.0, 0.0, 1.0),
+                    Camera2 {
+                        center: VectorPoint::default(),
+                        viewport: VectorPoint::new(1920.0, 1080.0),
+                        world_height: 12.0,
+                    },
+                );
+                draw_menu(
+                    &mut scene,
+                    &application.font,
+                    &application.localizer,
+                    &application.menu,
+                    &application.inventory,
+                )
+                .unwrap();
+                let (mesh, reused) = application.cached_menu_mesh(&scene).unwrap();
+                cache_hits += usize::from(reused);
+                commands = scene.commands.len();
+                vertices = mesh.vertices.len();
+            }
+            (started.elapsed(), commands, vertices, cache_hits)
+        }
+
+        let mut application = test_application();
+        let (main_time, main_commands, main_vertices, main_hits) = measure(&mut application);
+        let mut input = Input::new();
+        let mut tick = 0;
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        tap_key(&mut application, &mut input, &mut tick, Key::Enter);
+        assert_eq!(
+            application.menu.screens().flow().state(),
+            CampaignState::OperatorSelect
+        );
+        let (operator_time, operator_commands, operator_vertices, operator_hits) =
+            measure(&mut application);
+        println!(
+            "menu draw+tessellate: main={:?}/{} commands/{} vertices/{} hits, operators={:?}/{} commands/{} vertices/{} hits",
+            main_time,
+            main_commands,
+            main_vertices,
+            main_hits,
+            operator_time,
+            operator_commands,
+            operator_vertices,
+            operator_hits
+        );
+        assert!(operator_commands > 0 && operator_vertices > 0);
+        assert_eq!(operator_hits, 31);
     }
 }

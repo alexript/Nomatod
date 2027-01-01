@@ -12,8 +12,8 @@ use crate::music_director::MusicDirector;
 const SAMPLE_RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
 const PCM_CAPACITY: usize = 131_072;
-const PREBUFFER_SAMPLES: usize = 14_400;
-const TARGET_SAMPLES: usize = 19_200;
+const PREBUFFER_SAMPLES: usize = 38_400;
+const TARGET_SAMPLES: usize = 48_000;
 const MAX_PUMP_FRAMES: usize = 2_400;
 const CALLBACK_SAMPLES: usize = 960;
 
@@ -197,7 +197,7 @@ fn long_stall_rebuffers_once_without_repeats_or_fade_clicks() {
     while now_us < 3_000_000 {
         let frame_us = if !stalled && now_us >= 500_000 {
             stalled = true;
-            450_000
+            650_000
         } else {
             16_667
         };
@@ -239,9 +239,10 @@ fn long_stall_rebuffers_once_without_repeats_or_fade_clicks() {
 fn pause_resume_model_preserves_the_exact_next_music_sample() {
     let mut model = PumpModel::new();
     let mut stats = ModelStats::default();
-    for _ in 0..4 {
+    for _ in 0..10 {
         model.pump(&mut stats);
     }
+    assert_eq!(model.producer.occupied_len(), TARGET_SAMPLES);
     model.consume(&mut stats);
     model.control.request_resume_fade();
     let paused_occupied = model.consumer.occupied_len();

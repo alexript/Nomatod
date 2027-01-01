@@ -236,6 +236,8 @@ pub struct AudioStreamOptions {
     pub target_fill_frames: usize,
     /// Preferred fixed OS buffer size in frames; `None` uses the platform default.
     pub preferred_os_buffer_frames: Option<u32>,
+    /// Keep the stream paused until the host explicitly resumes it.
+    pub start_paused: bool,
 }
 
 impl Default for AudioStreamOptions {
@@ -247,6 +249,7 @@ impl Default for AudioStreamOptions {
             prebuffer_frames: 7_200,
             target_fill_frames: 9_600,
             preferred_os_buffer_frames: Some(512),
+            start_paused: false,
         }
     }
 }
@@ -369,7 +372,9 @@ impl AudioOutput {
             callback_metrics,
             buffer_size_frames,
         } = built;
-        stream.play().map_err(AudioError::PlayStream)?;
+        if !options.start_paused {
+            stream.play().map_err(AudioError::PlayStream)?;
+        }
         Ok(Self {
             stream,
             producer,
@@ -390,7 +395,7 @@ impl AudioOutput {
             pcm_target_fill_samples,
             next_voice_id: 0,
             next_fm_id: 0,
-            paused: false,
+            paused: options.start_paused,
         })
     }
 

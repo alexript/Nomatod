@@ -250,6 +250,15 @@ impl Renderer {
         self.render_internal(scene.clear, Some((scene.camera, &mesh)), scene.effects)
     }
 
+    /// Presents a scene using a mesh already built from identical vector commands.
+    pub fn render_mesh(
+        &mut self,
+        scene: &Scene,
+        mesh: &VectorMesh,
+    ) -> Result<RenderOutcome, GraphicsError> {
+        self.render_internal(scene.clear, Some((scene.camera, mesh)), scene.effects)
+    }
+
     /// Presents a previously tessellated and batched vector scene.
     pub fn render_batch(&mut self, batch: &BatchedScene) -> Result<RenderOutcome, GraphicsError> {
         self.render_internal(

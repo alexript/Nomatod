@@ -50,6 +50,7 @@ mod level_loader_smoke;
 mod mage_smoke;
 mod marksman_smoke;
 mod menu_smoke;
+mod operator_menu_smoke;
 use nomatod::performance;
 mod regression_smoke;
 mod roboticist_smoke;
@@ -83,6 +84,7 @@ fn main() -> ExitCode {
         [flag, path] if flag == "--validate-content" => validate_content(path),
         [flag] if flag == "--window-smoke" => window_smoke(),
         [flag] if flag == "--game-smoke" => game_smoke::run(),
+        [flag] if flag == "--operator-menu-smoke" => operator_menu_smoke::run(),
         [flag] if flag == "--input-smoke" => input_smoke::run(),
         [flag] if flag == "--vector-smoke" => vector_smoke::run(),
         [flag] if flag == "--audio-smoke" => audio_smoke::run(),
