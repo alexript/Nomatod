@@ -1,5 +1,7 @@
 //! Pre-fix audio stutter diagnostics: deterministic game-loop queue simulation and block timing.
 
+#![allow(dead_code)]
+
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 

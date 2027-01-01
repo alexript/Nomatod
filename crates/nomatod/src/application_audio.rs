@@ -363,6 +363,20 @@ impl ApplicationAudio {
         matches!(self.backend, AudioBackend::Native(_))
     }
 
+    pub fn native_output(&self) -> Option<&AudioOutput> {
+        match &self.backend {
+            AudioBackend::Native(output) => Some(output),
+            AudioBackend::Silent => None,
+        }
+    }
+
+    pub fn native_output_mut(&mut self) -> Option<&mut AudioOutput> {
+        match &mut self.backend {
+            AudioBackend::Native(output) => Some(output),
+            AudioBackend::Silent => None,
+        }
+    }
+
     pub fn is_paused(&self) -> bool {
         match &self.backend {
             AudioBackend::Native(output) => output.is_paused(),
