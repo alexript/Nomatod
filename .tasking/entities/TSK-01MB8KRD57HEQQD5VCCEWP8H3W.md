@@ -5,8 +5,10 @@ kind: task
 title: Реализовать wgpu mesh renderer с depth и совместимостью с векторным UI
 priority: 2011
 parent: STO-01MB8KPJ83NXX4XRYBA2KRJM65
+depends_on:
+    - TSK-01MB8KRC47DEZJS50ME700JKT3
 created_at: 2027-01-01T12:31:53.5111128Z
-updated_at: 2027-01-01T12:31:53.5111128Z
+updated_at: 2027-01-01T12:36:40.8060025Z
 completed_at: null
 reopened_at: null
 deleted_at: null
