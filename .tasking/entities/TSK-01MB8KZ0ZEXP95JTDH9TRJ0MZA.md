@@ -5,8 +5,10 @@ kind: task
 title: Провести полный аудит контента, ссылок, уникальности и отсутствия растра
 priority: 2071
 parent: STO-01MB8KPVA1KYE0RQHV8KZRBRQ5
+depends_on:
+    - TSK-01MB8KYYDK6AV5EK0SGXM6CZNJ
 created_at: 2027-01-01T12:35:30.4147949Z
-updated_at: 2027-01-01T12:35:30.4147949Z
+updated_at: 2027-01-01T12:38:37.3341915Z
 completed_at: null
 reopened_at: null
 deleted_at: null
