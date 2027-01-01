@@ -956,6 +956,155 @@
           }
         ]
       }
+    },
+    {
+      "id": "mark.currency.ruble",
+      "glyph": {
+        "id": "mark.currency.ruble",
+        "advance": 0,
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -160,
+                "y": -80
+              },
+              {
+                "x": 30,
+                "y": -80
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mark.currency.hryvnia",
+      "glyph": {
+        "id": "mark.currency.hryvnia",
+        "advance": 0,
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -180,
+                "y": -80
+              },
+              {
+                "x": 180,
+                "y": -80
+              }
+            ]
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -180,
+                "y": 100
+              },
+              {
+                "x": 180,
+                "y": 100
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mark.currency.lira",
+      "glyph": {
+        "id": "mark.currency.lira",
+        "advance": 0,
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -150,
+                "y": -100
+              },
+              {
+                "x": 150,
+                "y": -100
+              }
+            ]
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -150,
+                "y": 60
+              },
+              {
+                "x": 150,
+                "y": 60
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mark.currency.won",
+      "glyph": {
+        "id": "mark.currency.won",
+        "advance": 0,
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -230,
+                "y": -80
+              },
+              {
+                "x": 230,
+                "y": -80
+              }
+            ]
+          },
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -230,
+                "y": 80
+              },
+              {
+                "x": 230,
+                "y": 80
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mark.currency.dong",
+      "glyph": {
+        "id": "mark.currency.dong",
+        "advance": 0,
+        "strokes": [
+          {
+            "kind": "polyline",
+            "points": [
+              {
+                "x": -100,
+                "y": -100
+              },
+              {
+                "x": 180,
+                "y": -100
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "fallback": {
@@ -15625,6 +15774,5882 @@
           }
         ]
       }
+    },
+    {
+      "id": "u0406",
+      "codepoint": 1030,
+      "composition": {
+        "base": "u0049",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0408",
+      "codepoint": 1032,
+      "composition": {
+        "base": "u004a",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0410",
+      "codepoint": 1040,
+      "composition": {
+        "base": "u0041",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0412",
+      "codepoint": 1042,
+      "composition": {
+        "base": "u0042",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0413",
+      "codepoint": 1043,
+      "composition": {
+        "base": "u0393",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0415",
+      "codepoint": 1045,
+      "composition": {
+        "base": "u0045",
+        "marks": []
+      }
+    },
+    {
+      "id": "u041a",
+      "codepoint": 1050,
+      "composition": {
+        "base": "u004b",
+        "marks": []
+      }
+    },
+    {
+      "id": "u041c",
+      "codepoint": 1052,
+      "composition": {
+        "base": "u004d",
+        "marks": []
+      }
+    },
+    {
+      "id": "u041d",
+      "codepoint": 1053,
+      "composition": {
+        "base": "u0048",
+        "marks": []
+      }
+    },
+    {
+      "id": "u041e",
+      "codepoint": 1054,
+      "composition": {
+        "base": "u004f",
+        "marks": []
+      }
+    },
+    {
+      "id": "u041f",
+      "codepoint": 1055,
+      "composition": {
+        "base": "u03a0",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0420",
+      "codepoint": 1056,
+      "composition": {
+        "base": "u0050",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0421",
+      "codepoint": 1057,
+      "composition": {
+        "base": "u0043",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0422",
+      "codepoint": 1058,
+      "composition": {
+        "base": "u0054",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0424",
+      "codepoint": 1060,
+      "composition": {
+        "base": "u03a6",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0425",
+      "codepoint": 1061,
+      "composition": {
+        "base": "u0058",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0430",
+      "codepoint": 1072,
+      "composition": {
+        "base": "u0061",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0435",
+      "codepoint": 1077,
+      "composition": {
+        "base": "u0065",
+        "marks": []
+      }
+    },
+    {
+      "id": "u043a",
+      "codepoint": 1082,
+      "composition": {
+        "base": "u006b",
+        "marks": []
+      }
+    },
+    {
+      "id": "u043c",
+      "codepoint": 1084,
+      "composition": {
+        "base": "u006d",
+        "marks": []
+      }
+    },
+    {
+      "id": "u043d",
+      "codepoint": 1085,
+      "composition": {
+        "base": "u0068",
+        "marks": []
+      }
+    },
+    {
+      "id": "u043e",
+      "codepoint": 1086,
+      "composition": {
+        "base": "u006f",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0440",
+      "codepoint": 1088,
+      "composition": {
+        "base": "u0070",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0441",
+      "codepoint": 1089,
+      "composition": {
+        "base": "u0063",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0442",
+      "codepoint": 1090,
+      "composition": {
+        "base": "u0074",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0443",
+      "codepoint": 1091,
+      "composition": {
+        "base": "u0079",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0444",
+      "codepoint": 1092,
+      "composition": {
+        "base": "u03c6",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0445",
+      "codepoint": 1093,
+      "composition": {
+        "base": "u0078",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0456",
+      "codepoint": 1110,
+      "composition": {
+        "base": "u0069",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0458",
+      "codepoint": 1112,
+      "composition": {
+        "base": "u006a",
+        "marks": []
+      }
+    },
+    {
+      "id": "u0400",
+      "codepoint": 1024,
+      "composition": {
+        "base": "u0045",
+        "marks": [
+          {
+            "id": "mark.0300",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0401",
+      "codepoint": 1025,
+      "composition": {
+        "base": "u0045",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0403",
+      "codepoint": 1027,
+      "composition": {
+        "base": "u0393",
+        "marks": [
+          {
+            "id": "mark.0301",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0405",
+      "codepoint": 1029,
+      "composition": {
+        "base": "u0053",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0407",
+      "codepoint": 1031,
+      "composition": {
+        "base": "u0049",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u040c",
+      "codepoint": 1036,
+      "composition": {
+        "base": "u004b",
+        "marks": [
+          {
+            "id": "mark.0301",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u040d",
+      "codepoint": 1037,
+      "composition": {
+        "base": "u0418",
+        "marks": [
+          {
+            "id": "mark.0300",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u040e",
+      "codepoint": 1038,
+      "composition": {
+        "base": "u0423",
+        "marks": [
+          {
+            "id": "mark.0306",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0419",
+      "codepoint": 1049,
+      "composition": {
+        "base": "u0418",
+        "marks": [
+          {
+            "id": "mark.0306",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0450",
+      "codepoint": 1104,
+      "composition": {
+        "base": "u0065",
+        "marks": [
+          {
+            "id": "mark.0300",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0451",
+      "codepoint": 1105,
+      "composition": {
+        "base": "u0065",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0453",
+      "codepoint": 1107,
+      "composition": {
+        "base": "u0433",
+        "marks": [
+          {
+            "id": "mark.0301",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0455",
+      "codepoint": 1109,
+      "composition": {
+        "base": "u0073",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0457",
+      "codepoint": 1111,
+      "composition": {
+        "base": "u0069",
+        "marks": [
+          {
+            "id": "mark.0308",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u045c",
+      "codepoint": 1116,
+      "composition": {
+        "base": "u043a",
+        "marks": [
+          {
+            "id": "mark.0301",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u045d",
+      "codepoint": 1117,
+      "composition": {
+        "base": "u0438",
+        "marks": [
+          {
+            "id": "mark.0300",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u045e",
+      "codepoint": 1118,
+      "composition": {
+        "base": "u0443",
+        "marks": [
+          {
+            "id": "mark.0306",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0439",
+      "codepoint": 1081,
+      "composition": {
+        "base": "u0438",
+        "marks": [
+          {
+            "id": "mark.0306",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u0418",
+      "codepoint": 1048,
+      "mirror_x_of": "u004e"
+    },
+    {
+      "id": "u042f",
+      "codepoint": 1071,
+      "mirror_x_of": "u0052"
+    },
+    {
+      "id": "u0402",
+      "codepoint": 1026,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 700
+            },
+            {
+              "x": 560,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 700
+            },
+            {
+              "x": 300,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 450,
+              "y": 700
+            },
+            {
+              "x": 450,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0404",
+      "codepoint": 1028,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 80,
+            "y": 610
+          },
+          "first": {
+            "x": 180,
+            "y": 730
+          },
+          "second": {
+            "x": 500,
+            "y": 730
+          },
+          "end": {
+            "x": 510,
+            "y": 350
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 510,
+            "y": 350
+          },
+          "first": {
+            "x": 500,
+            "y": -30
+          },
+          "second": {
+            "x": 180,
+            "y": -30
+          },
+          "end": {
+            "x": 80,
+            "y": 90
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 80,
+              "y": 350
+            },
+            {
+              "x": 470,
+              "y": 350
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0409",
+      "codepoint": 1033,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 700
+            },
+            {
+              "x": 50,
+              "y": 170
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 50,
+            "y": 170
+          },
+          "first": {
+            "x": 50,
+            "y": 0
+          },
+          "second": {
+            "x": 240,
+            "y": 0
+          },
+          "end": {
+            "x": 260,
+            "y": 150
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 260,
+              "y": 150
+            },
+            {
+              "x": 260,
+              "y": 700
+            },
+            {
+              "x": 520,
+              "y": 700
+            },
+            {
+              "x": 520,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u040a",
+      "codepoint": 1034,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 520,
+              "y": 0
+            },
+            {
+              "x": 520,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 350
+            },
+            {
+              "x": 520,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 350
+            },
+            {
+              "x": 300,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u040b",
+      "codepoint": 1035,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 700
+            },
+            {
+              "x": 560,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 700
+            },
+            {
+              "x": 300,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 450,
+              "y": 700
+            },
+            {
+              "x": 450,
+              "y": 0
+            },
+            {
+              "x": 520,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u040f",
+      "codepoint": 1039,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 700
+            },
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 280,
+              "y": 0
+            },
+            {
+              "x": 280,
+              "y": -150
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0411",
+      "codepoint": 1041,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 80,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 700
+            },
+            {
+              "x": 480,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 80,
+            "y": 350
+          },
+          "first": {
+            "x": 520,
+            "y": 350
+          },
+          "second": {
+            "x": 520,
+            "y": 0
+          },
+          "end": {
+            "x": 80,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0414",
+      "codepoint": 1044,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 180,
+              "y": 0
+            },
+            {
+              "x": 300,
+              "y": 700
+            },
+            {
+              "x": 450,
+              "y": 700
+            },
+            {
+              "x": 560,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 20,
+              "y": 0
+            },
+            {
+              "x": 20,
+              "y": -140
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 580,
+              "y": 0
+            },
+            {
+              "x": 580,
+              "y": -140
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 20,
+              "y": -140
+            },
+            {
+              "x": 580,
+              "y": -140
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0416",
+      "codepoint": 1046,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 550,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 700
+            },
+            {
+              "x": 550,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 0
+            },
+            {
+              "x": 300,
+              "y": 700
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0417",
+      "codepoint": 1047,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 100,
+            "y": 620
+          },
+          "first": {
+            "x": 220,
+            "y": 740
+          },
+          "second": {
+            "x": 500,
+            "y": 700
+          },
+          "end": {
+            "x": 490,
+            "y": 520
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 490,
+            "y": 520
+          },
+          "first": {
+            "x": 480,
+            "y": 390
+          },
+          "second": {
+            "x": 250,
+            "y": 370
+          },
+          "end": {
+            "x": 200,
+            "y": 370
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 200,
+            "y": 370
+          },
+          "first": {
+            "x": 520,
+            "y": 380
+          },
+          "second": {
+            "x": 540,
+            "y": 0
+          },
+          "end": {
+            "x": 280,
+            "y": 0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 280,
+            "y": 0
+          },
+          "first": {
+            "x": 150,
+            "y": -10
+          },
+          "second": {
+            "x": 90,
+            "y": 50
+          },
+          "end": {
+            "x": 70,
+            "y": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "u041b",
+      "codepoint": 1051,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 700
+            },
+            {
+              "x": 530,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 700
+            },
+            {
+              "x": 300,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 700
+            },
+            {
+              "x": 60,
+              "y": 170
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 60,
+            "y": 170
+          },
+          "first": {
+            "x": 60,
+            "y": 0
+          },
+          "second": {
+            "x": 180,
+            "y": 0
+          },
+          "end": {
+            "x": 210,
+            "y": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0423",
+      "codepoint": 1059,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 700
+            },
+            {
+              "x": 280,
+              "y": 350
+            },
+            {
+              "x": 510,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 280,
+            "y": 350
+          },
+          "first": {
+            "x": 260,
+            "y": 150
+          },
+          "second": {
+            "x": 200,
+            "y": 0
+          },
+          "end": {
+            "x": 80,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0426",
+      "codepoint": 1062,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 700
+            },
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 560,
+              "y": 0
+            },
+            {
+              "x": 560,
+              "y": -140
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0427",
+      "codepoint": 1063,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 80,
+              "y": 700
+            },
+            {
+              "x": 80,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 80,
+            "y": 350
+          },
+          "first": {
+            "x": 80,
+            "y": 250
+          },
+          "second": {
+            "x": 500,
+            "y": 250
+          },
+          "end": {
+            "x": 500,
+            "y": 350
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 350
+            },
+            {
+              "x": 500,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0428",
+      "codepoint": 1064,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 0
+            },
+            {
+              "x": 300,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 540,
+              "y": 0
+            },
+            {
+              "x": 540,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 540,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0429",
+      "codepoint": 1065,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 280,
+              "y": 0
+            },
+            {
+              "x": 280,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 560,
+              "y": 0
+            },
+            {
+              "x": 560,
+              "y": -140
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u042a",
+      "codepoint": 1066,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 700
+            },
+            {
+              "x": 220,
+              "y": 700
+            },
+            {
+              "x": 220,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 220,
+            "y": 380
+          },
+          "first": {
+            "x": 540,
+            "y": 380
+          },
+          "second": {
+            "x": 540,
+            "y": 0
+          },
+          "end": {
+            "x": 220,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u042b",
+      "codepoint": 1067,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 360
+          },
+          "first": {
+            "x": 380,
+            "y": 360
+          },
+          "second": {
+            "x": 380,
+            "y": 0
+          },
+          "end": {
+            "x": 70,
+            "y": 0
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 530,
+              "y": 0
+            },
+            {
+              "x": 530,
+              "y": 700
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u042c",
+      "codepoint": 1068,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 0
+            },
+            {
+              "x": 90,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 90,
+            "y": 360
+          },
+          "first": {
+            "x": 510,
+            "y": 360
+          },
+          "second": {
+            "x": 510,
+            "y": 0
+          },
+          "end": {
+            "x": 90,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u042d",
+      "codepoint": 1069,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 610
+          },
+          "first": {
+            "x": 160,
+            "y": 730
+          },
+          "second": {
+            "x": 480,
+            "y": 730
+          },
+          "end": {
+            "x": 510,
+            "y": 350
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 510,
+            "y": 350
+          },
+          "first": {
+            "x": 480,
+            "y": -30
+          },
+          "second": {
+            "x": 160,
+            "y": -30
+          },
+          "end": {
+            "x": 70,
+            "y": 90
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 350
+            },
+            {
+              "x": 500,
+              "y": 350
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u042e",
+      "codepoint": 1070,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 350
+            },
+            {
+              "x": 230,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 385.0,
+            "y": 710
+          },
+          "first": {
+            "x": 487.17267875,
+            "y": 710
+          },
+          "second": {
+            "x": 570,
+            "y": 548.82251
+          },
+          "end": {
+            "x": 570,
+            "y": 350.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 570,
+            "y": 350.0
+          },
+          "first": {
+            "x": 570,
+            "y": 151.17749
+          },
+          "second": {
+            "x": 487.17267875,
+            "y": -10
+          },
+          "end": {
+            "x": 385.0,
+            "y": -10
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 385.0,
+            "y": -10
+          },
+          "first": {
+            "x": 282.82732125,
+            "y": -10
+          },
+          "second": {
+            "x": 200,
+            "y": 151.17749
+          },
+          "end": {
+            "x": 200,
+            "y": 350.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 200,
+            "y": 350.0
+          },
+          "first": {
+            "x": 200,
+            "y": 548.82251
+          },
+          "second": {
+            "x": 282.82732125,
+            "y": 710
+          },
+          "end": {
+            "x": 385.0,
+            "y": 710
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0431",
+      "codepoint": 1073,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 520
+          },
+          "first": {
+            "x": 500,
+            "y": 520
+          },
+          "second": {
+            "x": 500,
+            "y": 0
+          },
+          "end": {
+            "x": 70,
+            "y": 0
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 400
+            },
+            {
+              "x": 420,
+              "y": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0432",
+      "codepoint": 1074,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 520
+          },
+          "first": {
+            "x": 450,
+            "y": 520
+          },
+          "second": {
+            "x": 450,
+            "y": 0
+          },
+          "end": {
+            "x": 70,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0433",
+      "codepoint": 1075,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            },
+            {
+              "x": 480,
+              "y": 520
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0434",
+      "codepoint": 1076,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 150,
+              "y": 0
+            },
+            {
+              "x": 250,
+              "y": 520
+            },
+            {
+              "x": 430,
+              "y": 520
+            },
+            {
+              "x": 520,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 20,
+              "y": 0
+            },
+            {
+              "x": 20,
+              "y": -120
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 540,
+              "y": 0
+            },
+            {
+              "x": 540,
+              "y": -120
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 20,
+              "y": -120
+            },
+            {
+              "x": 540,
+              "y": -120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0436",
+      "codepoint": 1078,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 40,
+              "y": 0
+            },
+            {
+              "x": 520,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 40,
+              "y": 520
+            },
+            {
+              "x": 520,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 280,
+              "y": 0
+            },
+            {
+              "x": 280,
+              "y": 520
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0437",
+      "codepoint": 1079,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 450
+          },
+          "first": {
+            "x": 170,
+            "y": 550
+          },
+          "second": {
+            "x": 450,
+            "y": 530
+          },
+          "end": {
+            "x": 450,
+            "y": 390
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 450,
+            "y": 390
+          },
+          "first": {
+            "x": 450,
+            "y": 290
+          },
+          "second": {
+            "x": 220,
+            "y": 290
+          },
+          "end": {
+            "x": 180,
+            "y": 290
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 180,
+            "y": 290
+          },
+          "first": {
+            "x": 460,
+            "y": 300
+          },
+          "second": {
+            "x": 470,
+            "y": 0
+          },
+          "end": {
+            "x": 260,
+            "y": 0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 260,
+            "y": 0
+          },
+          "first": {
+            "x": 130,
+            "y": 0
+          },
+          "second": {
+            "x": 70,
+            "y": 50
+          },
+          "end": {
+            "x": 60,
+            "y": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "u0438",
+      "codepoint": 1080,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 520
+            },
+            {
+              "x": 480,
+              "y": 0
+            },
+            {
+              "x": 480,
+              "y": 520
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u043b",
+      "codepoint": 1083,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 520
+            },
+            {
+              "x": 480,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 270,
+              "y": 520
+            },
+            {
+              "x": 270,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 520
+            },
+            {
+              "x": 60,
+              "y": 140
+            }
+          ]
+        },
+        {
+          "kind": "quadratic",
+          "start": {
+            "x": 60,
+            "y": 140
+          },
+          "control": {
+            "x": 60,
+            "y": 0
+          },
+          "end": {
+            "x": 160,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u043f",
+      "codepoint": 1087,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 520
+            },
+            {
+              "x": 500,
+              "y": 520
+            },
+            {
+              "x": 500,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0446",
+      "codepoint": 1094,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 520
+            },
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 480,
+              "y": 0
+            },
+            {
+              "x": 480,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 480,
+              "y": 0
+            },
+            {
+              "x": 540,
+              "y": 0
+            },
+            {
+              "x": 540,
+              "y": -120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0447",
+      "codepoint": 1095,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 520
+            },
+            {
+              "x": 70,
+              "y": 260
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 260
+          },
+          "first": {
+            "x": 70,
+            "y": 180
+          },
+          "second": {
+            "x": 470,
+            "y": 180
+          },
+          "end": {
+            "x": 470,
+            "y": 260
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 470,
+              "y": 260
+            },
+            {
+              "x": 470,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0448",
+      "codepoint": 1096,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 50,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 270,
+              "y": 0
+            },
+            {
+              "x": 270,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 490,
+              "y": 0
+            },
+            {
+              "x": 490,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 490,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0449",
+      "codepoint": 1097,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 50,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 250,
+              "y": 0
+            },
+            {
+              "x": 250,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 450,
+              "y": 0
+            },
+            {
+              "x": 450,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 520,
+              "y": 0
+            },
+            {
+              "x": 520,
+              "y": -120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u044a",
+      "codepoint": 1098,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 40,
+              "y": 520
+            },
+            {
+              "x": 200,
+              "y": 520
+            },
+            {
+              "x": 200,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 200,
+            "y": 280
+          },
+          "first": {
+            "x": 480,
+            "y": 280
+          },
+          "second": {
+            "x": 480,
+            "y": 0
+          },
+          "end": {
+            "x": 200,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u044b",
+      "codepoint": 1099,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 60,
+            "y": 280
+          },
+          "first": {
+            "x": 350,
+            "y": 280
+          },
+          "second": {
+            "x": 350,
+            "y": 0
+          },
+          "end": {
+            "x": 60,
+            "y": 0
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 520
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u044c",
+      "codepoint": 1100,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 280
+          },
+          "first": {
+            "x": 450,
+            "y": 280
+          },
+          "second": {
+            "x": 450,
+            "y": 0
+          },
+          "end": {
+            "x": 70,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "u044d",
+      "codepoint": 1101,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 450
+          },
+          "first": {
+            "x": 150,
+            "y": 540
+          },
+          "second": {
+            "x": 460,
+            "y": 540
+          },
+          "end": {
+            "x": 480,
+            "y": 260
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 480,
+            "y": 260
+          },
+          "first": {
+            "x": 460,
+            "y": -20
+          },
+          "second": {
+            "x": 150,
+            "y": -20
+          },
+          "end": {
+            "x": 70,
+            "y": 60
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 260
+            },
+            {
+              "x": 460,
+              "y": 260
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u044e",
+      "codepoint": 1102,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 260
+            },
+            {
+              "x": 190,
+              "y": 260
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 345.0,
+            "y": 520
+          },
+          "first": {
+            "x": 441.64983125000003,
+            "y": 520
+          },
+          "second": {
+            "x": 520,
+            "y": 403.59403499999996
+          },
+          "end": {
+            "x": 520,
+            "y": 260.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 520,
+            "y": 260.0
+          },
+          "first": {
+            "x": 520,
+            "y": 116.40596500000001
+          },
+          "second": {
+            "x": 441.64983125000003,
+            "y": 0
+          },
+          "end": {
+            "x": 345.0,
+            "y": 0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 345.0,
+            "y": 0
+          },
+          "first": {
+            "x": 248.35016875,
+            "y": 0
+          },
+          "second": {
+            "x": 170,
+            "y": 116.40596500000001
+          },
+          "end": {
+            "x": 170,
+            "y": 260.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 170,
+            "y": 260.0
+          },
+          "first": {
+            "x": 170,
+            "y": 403.59403499999996
+          },
+          "second": {
+            "x": 248.35016875,
+            "y": 520
+          },
+          "end": {
+            "x": 345.0,
+            "y": 520
+          }
+        }
+      ]
+    },
+    {
+      "id": "u044f",
+      "codepoint": 1103,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 520
+          },
+          "first": {
+            "x": 480,
+            "y": 520
+          },
+          "second": {
+            "x": 480,
+            "y": 260
+          },
+          "end": {
+            "x": 70,
+            "y": 260
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 280,
+              "y": 260
+            },
+            {
+              "x": 500,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0452",
+      "codepoint": 1106,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 760
+            },
+            {
+              "x": 60,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 420,
+              "y": 520
+            },
+            {
+              "x": 420,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 300
+            },
+            {
+              "x": 420,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0454",
+      "codepoint": 1108,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 450
+          },
+          "first": {
+            "x": 150,
+            "y": 540
+          },
+          "second": {
+            "x": 460,
+            "y": 540
+          },
+          "end": {
+            "x": 480,
+            "y": 260
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 480,
+            "y": 260
+          },
+          "first": {
+            "x": 460,
+            "y": -20
+          },
+          "second": {
+            "x": 150,
+            "y": -20
+          },
+          "end": {
+            "x": 70,
+            "y": 60
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 260
+            },
+            {
+              "x": 460,
+              "y": 260
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0459",
+      "codepoint": 1113,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 520
+            },
+            {
+              "x": 50,
+              "y": 130
+            }
+          ]
+        },
+        {
+          "kind": "quadratic",
+          "start": {
+            "x": 50,
+            "y": 130
+          },
+          "control": {
+            "x": 50,
+            "y": 0
+          },
+          "end": {
+            "x": 180,
+            "y": 0
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 180,
+              "y": 0
+            },
+            {
+              "x": 180,
+              "y": 520
+            },
+            {
+              "x": 500,
+              "y": 520
+            },
+            {
+              "x": 500,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u045a",
+      "codepoint": 1114,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 50,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 260
+            },
+            {
+              "x": 500,
+              "y": 260
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 270,
+              "y": 260
+            },
+            {
+              "x": 270,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u045b",
+      "codepoint": 1115,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 760
+            },
+            {
+              "x": 60,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 420,
+              "y": 520
+            },
+            {
+              "x": 420,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 280
+            },
+            {
+              "x": 420,
+              "y": 280
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u045f",
+      "codepoint": 1119,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 520
+            },
+            {
+              "x": 50,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 0
+            },
+            {
+              "x": 500,
+              "y": 520
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 270,
+              "y": 0
+            },
+            {
+              "x": 270,
+              "y": -150
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0490",
+      "codepoint": 1168,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            },
+            {
+              "x": 480,
+              "y": 520
+            },
+            {
+              "x": 480,
+              "y": 650
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u0491",
+      "codepoint": 1169,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 520
+            },
+            {
+              "x": 450,
+              "y": 520
+            },
+            {
+              "x": 450,
+              "y": 650
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2000",
+      "codepoint": 8192,
+      "advance": 500,
+      "strokes": []
+    },
+    {
+      "id": "u2001",
+      "codepoint": 8193,
+      "advance": 1000,
+      "strokes": []
+    },
+    {
+      "id": "u2002",
+      "codepoint": 8194,
+      "advance": 500,
+      "strokes": []
+    },
+    {
+      "id": "u2003",
+      "codepoint": 8195,
+      "advance": 1000,
+      "strokes": []
+    },
+    {
+      "id": "u2004",
+      "codepoint": 8196,
+      "advance": 333,
+      "strokes": []
+    },
+    {
+      "id": "u2005",
+      "codepoint": 8197,
+      "advance": 250,
+      "strokes": []
+    },
+    {
+      "id": "u2006",
+      "codepoint": 8198,
+      "advance": 167,
+      "strokes": []
+    },
+    {
+      "id": "u2007",
+      "codepoint": 8199,
+      "advance": 600,
+      "strokes": []
+    },
+    {
+      "id": "u2008",
+      "codepoint": 8200,
+      "advance": 260,
+      "strokes": []
+    },
+    {
+      "id": "u2009",
+      "codepoint": 8201,
+      "advance": 200,
+      "strokes": []
+    },
+    {
+      "id": "u200a",
+      "codepoint": 8202,
+      "advance": 100,
+      "strokes": []
+    },
+    {
+      "id": "u2010",
+      "codepoint": 8208,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 300
+            },
+            {
+              "x": 500,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2011",
+      "codepoint": 8209,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 300
+            },
+            {
+              "x": 500,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2012",
+      "codepoint": 8210,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 300
+            },
+            {
+              "x": 550,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2013",
+      "codepoint": 8211,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 300
+            },
+            {
+              "x": 550,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2014",
+      "codepoint": 8212,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 0,
+              "y": 300
+            },
+            {
+              "x": 600,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2015",
+      "codepoint": 8213,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 0,
+              "y": 300
+            },
+            {
+              "x": 600,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2016",
+      "codepoint": 8214,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 230,
+              "y": 0
+            },
+            {
+              "x": 230,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 370,
+              "y": 0
+            },
+            {
+              "x": 370,
+              "y": 700
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2017",
+      "codepoint": 8215,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": -100
+            },
+            {
+              "x": 550,
+              "y": -100
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": -180
+            },
+            {
+              "x": 550,
+              "y": -180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2018",
+      "codepoint": 8216,
+      "advance": 300,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 220,
+              "y": 720
+            },
+            {
+              "x": 160,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2019",
+      "codepoint": 8217,
+      "advance": 300,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 170,
+              "y": 720
+            },
+            {
+              "x": 230,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201a",
+      "codepoint": 8218,
+      "advance": 300,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 170,
+              "y": 100
+            },
+            {
+              "x": 230,
+              "y": -60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201b",
+      "codepoint": 8219,
+      "advance": 300,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            { "x": 170, "y": 720 },
+            { "x": 230, "y": 580 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201c",
+      "codepoint": 8220,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 220,
+              "y": 720
+            },
+            {
+              "x": 160,
+              "y": 580
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 420,
+              "y": 720
+            },
+            {
+              "x": 360,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201d",
+      "codepoint": 8221,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 170,
+              "y": 720
+            },
+            {
+              "x": 230,
+              "y": 580
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 370,
+              "y": 720
+            },
+            {
+              "x": 430,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201e",
+      "codepoint": 8222,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 170,
+              "y": 100
+            },
+            {
+              "x": 230,
+              "y": -60
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 370,
+              "y": 100
+            },
+            {
+              "x": 430,
+              "y": -60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u201f",
+      "codepoint": 8223,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 220,
+              "y": 720
+            },
+            {
+              "x": 160,
+              "y": 580
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 420,
+              "y": 720
+            },
+            {
+              "x": 360,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2020",
+      "codepoint": 8224,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 0
+            },
+            {
+              "x": 300,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 500
+            },
+            {
+              "x": 500,
+              "y": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2021",
+      "codepoint": 8225,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 0
+            },
+            {
+              "x": 300,
+              "y": 700
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 500
+            },
+            {
+              "x": 500,
+              "y": 500
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 180
+            },
+            {
+              "x": 500,
+              "y": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2022",
+      "codepoint": 8226,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 460
+          },
+          "first": {
+            "x": 366.27417,
+            "y": 460
+          },
+          "second": {
+            "x": 420,
+            "y": 406.27417
+          },
+          "end": {
+            "x": 420,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 420,
+            "y": 340.0
+          },
+          "first": {
+            "x": 420,
+            "y": 273.72583
+          },
+          "second": {
+            "x": 366.27417,
+            "y": 220
+          },
+          "end": {
+            "x": 300.0,
+            "y": 220
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 220
+          },
+          "first": {
+            "x": 233.72583,
+            "y": 220
+          },
+          "second": {
+            "x": 180,
+            "y": 273.72583
+          },
+          "end": {
+            "x": 180,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 180,
+            "y": 340.0
+          },
+          "first": {
+            "x": 180,
+            "y": 406.27417
+          },
+          "second": {
+            "x": 233.72583,
+            "y": 460
+          },
+          "end": {
+            "x": 300.0,
+            "y": 460
+          }
+        }
+      ]
+    },
+    {
+      "id": "u2023",
+      "codepoint": 8227,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 150,
+              "y": 100
+            },
+            {
+              "x": 450,
+              "y": 350
+            },
+            {
+              "x": 150,
+              "y": 600
+            },
+            {
+              "x": 150,
+              "y": 100
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2024",
+      "codepoint": 8228,
+      "advance": 300,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 197,
+              "y": 50
+            },
+            {
+              "x": 203,
+              "y": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2025",
+      "codepoint": 8229,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 147,
+              "y": 50
+            },
+            {
+              "x": 153,
+              "y": 50
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 447,
+              "y": 50
+            },
+            {
+              "x": 453,
+              "y": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2026",
+      "codepoint": 8230,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 77,
+              "y": 50
+            },
+            {
+              "x": 83,
+              "y": 50
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 297,
+              "y": 50
+            },
+            {
+              "x": 303,
+              "y": 50
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 517,
+              "y": 50
+            },
+            {
+              "x": 523,
+              "y": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2027",
+      "codepoint": 8231,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 297,
+              "y": 300
+            },
+            {
+              "x": 303,
+              "y": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u20ac",
+      "codepoint": 8364,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 500,
+            "y": 610
+          },
+          "first": {
+            "x": 400,
+            "y": 720
+          },
+          "second": {
+            "x": 100,
+            "y": 700
+          },
+          "end": {
+            "x": 80,
+            "y": 350
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 80,
+            "y": 350
+          },
+          "first": {
+            "x": 100,
+            "y": 0
+          },
+          "second": {
+            "x": 400,
+            "y": -20
+          },
+          "end": {
+            "x": 500,
+            "y": 90
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 30,
+              "y": 450
+            },
+            {
+              "x": 430,
+              "y": 450
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 30,
+              "y": 250
+            },
+            {
+              "x": 430,
+              "y": 250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u20bd",
+      "codepoint": 8381,
+      "composition": {
+        "base": "u0050",
+        "marks": [
+          {
+            "id": "mark.currency.ruble",
+            "anchor": "center",
+            "offset": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u20b4",
+      "codepoint": 8372,
+      "composition": {
+        "base": "u0053",
+        "marks": [
+          {
+            "id": "mark.currency.hryvnia",
+            "anchor": "center",
+            "offset": {
+              "x": 0,
+              "y": 90
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u20ba",
+      "codepoint": 8378,
+      "composition": {
+        "base": "u0054",
+        "marks": [
+          {
+            "id": "mark.currency.lira",
+            "anchor": "center",
+            "offset": {
+              "x": 0,
+              "y": 90
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u20a9",
+      "codepoint": 8361,
+      "composition": {
+        "base": "u0057",
+        "marks": [
+          {
+            "id": "mark.currency.won",
+            "anchor": "center",
+            "offset": {
+              "x": 0,
+              "y": 90
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u20aa",
+      "codepoint": 8362,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 700
+            },
+            {
+              "x": 500,
+              "y": 700
+            },
+            {
+              "x": 500,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 180,
+              "y": 0
+            },
+            {
+              "x": 180,
+              "y": 620
+            },
+            {
+              "x": 420,
+              "y": 620
+            },
+            {
+              "x": 420,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u20ab",
+      "codepoint": 8363,
+      "composition": {
+        "base": "u0064",
+        "marks": [
+          {
+            "id": "mark.currency.dong",
+            "anchor": "top",
+            "offset": {
+              "x": 0,
+              "y": -20
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u2190",
+      "codepoint": 8592,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 520,
+              "y": 350
+            },
+            {
+              "x": 80,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 230,
+              "y": 520
+            },
+            {
+              "x": 80,
+              "y": 350
+            },
+            {
+              "x": 230,
+              "y": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2192",
+      "codepoint": 8594,
+      "mirror_x_of": "u2190"
+    },
+    {
+      "id": "u2191",
+      "codepoint": 8593,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 40
+            },
+            {
+              "x": 300,
+              "y": 660
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 490
+            },
+            {
+              "x": 300,
+              "y": 660
+            },
+            {
+              "x": 500,
+              "y": 490
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2193",
+      "codepoint": 8595,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 660
+            },
+            {
+              "x": 300,
+              "y": 40
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 210
+            },
+            {
+              "x": 300,
+              "y": 40
+            },
+            {
+              "x": 500,
+              "y": 210
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2194",
+      "codepoint": 8596,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 350
+            },
+            {
+              "x": 540,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 200,
+              "y": 520
+            },
+            {
+              "x": 60,
+              "y": 350
+            },
+            {
+              "x": 200,
+              "y": 180
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 400,
+              "y": 520
+            },
+            {
+              "x": 540,
+              "y": 350
+            },
+            {
+              "x": 400,
+              "y": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2195",
+      "codepoint": 8597,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 40
+            },
+            {
+              "x": 300,
+              "y": 660
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 130,
+              "y": 200
+            },
+            {
+              "x": 300,
+              "y": 40
+            },
+            {
+              "x": 470,
+              "y": 200
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 130,
+              "y": 500
+            },
+            {
+              "x": 300,
+              "y": 660
+            },
+            {
+              "x": 470,
+              "y": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2196",
+      "codepoint": 8598,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 480,
+              "y": 80
+            },
+            {
+              "x": 120,
+              "y": 620
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 120,
+              "y": 390
+            },
+            {
+              "x": 120,
+              "y": 620
+            },
+            {
+              "x": 350,
+              "y": 620
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2197",
+      "codepoint": 8599,
+      "mirror_x_of": "u2196"
+    },
+    {
+      "id": "u2198",
+      "codepoint": 8600,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 120,
+              "y": 80
+            },
+            {
+              "x": 480,
+              "y": 620
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 250,
+              "y": 620
+            },
+            {
+              "x": 480,
+              "y": 620
+            },
+            {
+              "x": 480,
+              "y": 390
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2199",
+      "codepoint": 8601,
+      "mirror_x_of": "u2198"
+    },
+    {
+      "id": "u21a9",
+      "codepoint": 8617,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 520,
+              "y": 80
+            },
+            {
+              "x": 520,
+              "y": 350
+            },
+            {
+              "x": 160,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 500
+            },
+            {
+              "x": 160,
+              "y": 350
+            },
+            {
+              "x": 300,
+              "y": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21bb",
+      "codepoint": 8635,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 500,
+            "y": 500
+          },
+          "first": {
+            "x": 450,
+            "y": 700
+          },
+          "second": {
+            "x": 100,
+            "y": 700
+          },
+          "end": {
+            "x": 80,
+            "y": 350
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 80,
+            "y": 350
+          },
+          "first": {
+            "x": 100,
+            "y": 0
+          },
+          "second": {
+            "x": 450,
+            "y": 0
+          },
+          "end": {
+            "x": 500,
+            "y": 200
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 420
+            },
+            {
+              "x": 500,
+              "y": 200
+            },
+            {
+              "x": 280,
+              "y": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21c4",
+      "codepoint": 8644,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 480
+            },
+            {
+              "x": 530,
+              "y": 480
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 400,
+              "y": 620
+            },
+            {
+              "x": 530,
+              "y": 480
+            },
+            {
+              "x": 400,
+              "y": 340
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 530,
+              "y": 220
+            },
+            {
+              "x": 70,
+              "y": 220
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 200,
+              "y": 360
+            },
+            {
+              "x": 70,
+              "y": 220
+            },
+            {
+              "x": 200,
+              "y": 80
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21c5",
+      "codepoint": 8645,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 200,
+              "y": 60
+            },
+            {
+              "x": 200,
+              "y": 640
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 60,
+              "y": 500
+            },
+            {
+              "x": 200,
+              "y": 640
+            },
+            {
+              "x": 340,
+              "y": 500
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 420,
+              "y": 640
+            },
+            {
+              "x": 420,
+              "y": 60
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 280,
+              "y": 200
+            },
+            {
+              "x": 420,
+              "y": 60
+            },
+            {
+              "x": 560,
+              "y": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21c6",
+      "codepoint": 8646,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 220
+            },
+            {
+              "x": 530,
+              "y": 220
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 400,
+              "y": 80
+            },
+            {
+              "x": 530,
+              "y": 220
+            },
+            {
+              "x": 400,
+              "y": 360
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 530,
+              "y": 480
+            },
+            {
+              "x": 70,
+              "y": 480
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 200,
+              "y": 340
+            },
+            {
+              "x": 70,
+              "y": 480
+            },
+            {
+              "x": 200,
+              "y": 620
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21cb",
+      "codepoint": 8651,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 430
+            },
+            {
+              "x": 520,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 390,
+              "y": 570
+            },
+            {
+              "x": 520,
+              "y": 430
+            },
+            {
+              "x": 390,
+              "y": 290
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 530,
+              "y": 250
+            },
+            {
+              "x": 80,
+              "y": 250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21e7",
+      "codepoint": 8679,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 300
+            },
+            {
+              "x": 300,
+              "y": 650
+            },
+            {
+              "x": 530,
+              "y": 300
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 650
+            },
+            {
+              "x": 300,
+              "y": 40
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 120,
+              "y": 40
+            },
+            {
+              "x": 480,
+              "y": 40
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u21e9",
+      "codepoint": 8681,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 650
+            },
+            {
+              "x": 50,
+              "y": 350
+            },
+            {
+              "x": 400,
+              "y": 350
+            },
+            {
+              "x": 400,
+              "y": 520
+            },
+            {
+              "x": 560,
+              "y": 300
+            },
+            {
+              "x": 400,
+              "y": 80
+            },
+            {
+              "x": 400,
+              "y": 250
+            },
+            {
+              "x": 50,
+              "y": 250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2212",
+      "codepoint": 8722,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 70,
+              "y": 350
+            },
+            {
+              "x": 530,
+              "y": 350
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2248",
+      "codepoint": 8776,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 50,
+            "y": 430
+          },
+          "first": {
+            "x": 140,
+            "y": 570
+          },
+          "second": {
+            "x": 230,
+            "y": 310
+          },
+          "end": {
+            "x": 320,
+            "y": 430
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 320,
+            "y": 430
+          },
+          "first": {
+            "x": 410,
+            "y": 550
+          },
+          "second": {
+            "x": 500,
+            "y": 390
+          },
+          "end": {
+            "x": 550,
+            "y": 450
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 50,
+            "y": 210
+          },
+          "first": {
+            "x": 140,
+            "y": 350
+          },
+          "second": {
+            "x": 230,
+            "y": 90
+          },
+          "end": {
+            "x": 320,
+            "y": 210
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 320,
+            "y": 210
+          },
+          "first": {
+            "x": 410,
+            "y": 330
+          },
+          "second": {
+            "x": 500,
+            "y": 170
+          },
+          "end": {
+            "x": 550,
+            "y": 230
+          }
+        }
+      ]
+    },
+    {
+      "id": "u2260",
+      "codepoint": 8800,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 250
+            },
+            {
+              "x": 510,
+              "y": 250
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 90,
+              "y": 450
+            },
+            {
+              "x": 510,
+              "y": 450
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 150,
+              "y": 60
+            },
+            {
+              "x": 450,
+              "y": 640
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2264",
+      "codepoint": 8804,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 620
+            },
+            {
+              "x": 100,
+              "y": 400
+            },
+            {
+              "x": 500,
+              "y": 180
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 60
+            },
+            {
+              "x": 500,
+              "y": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2265",
+      "codepoint": 8805,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 620
+            },
+            {
+              "x": 500,
+              "y": 400
+            },
+            {
+              "x": 100,
+              "y": 180
+            }
+          ]
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 60
+            },
+            {
+              "x": 500,
+              "y": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u221e",
+      "codepoint": 8734,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 165.0,
+            "y": 500
+          },
+          "first": {
+            "x": 239.55844125,
+            "y": 500
+          },
+          "second": {
+            "x": 300,
+            "y": 428.36556
+          },
+          "end": {
+            "x": 300,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300,
+            "y": 340.0
+          },
+          "first": {
+            "x": 300,
+            "y": 251.63443999999998
+          },
+          "second": {
+            "x": 239.55844125,
+            "y": 180
+          },
+          "end": {
+            "x": 165.0,
+            "y": 180
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 165.0,
+            "y": 180
+          },
+          "first": {
+            "x": 90.44155875,
+            "y": 180
+          },
+          "second": {
+            "x": 30,
+            "y": 251.63443999999998
+          },
+          "end": {
+            "x": 30,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 30,
+            "y": 340.0
+          },
+          "first": {
+            "x": 30,
+            "y": 428.36556
+          },
+          "second": {
+            "x": 90.44155875,
+            "y": 500
+          },
+          "end": {
+            "x": 165.0,
+            "y": 500
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 435.0,
+            "y": 500
+          },
+          "first": {
+            "x": 509.55844125,
+            "y": 500
+          },
+          "second": {
+            "x": 570,
+            "y": 428.36556
+          },
+          "end": {
+            "x": 570,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 570,
+            "y": 340.0
+          },
+          "first": {
+            "x": 570,
+            "y": 251.63443999999998
+          },
+          "second": {
+            "x": 509.55844125,
+            "y": 180
+          },
+          "end": {
+            "x": 435.0,
+            "y": 180
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 435.0,
+            "y": 180
+          },
+          "first": {
+            "x": 360.44155875,
+            "y": 180
+          },
+          "second": {
+            "x": 300,
+            "y": 251.63443999999998
+          },
+          "end": {
+            "x": 300,
+            "y": 340.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300,
+            "y": 340.0
+          },
+          "first": {
+            "x": 300,
+            "y": 428.36556
+          },
+          "second": {
+            "x": 360.44155875,
+            "y": 500
+          },
+          "end": {
+            "x": 435.0,
+            "y": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "u221a",
+      "codepoint": 8730,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 40,
+              "y": 350
+            },
+            {
+              "x": 170,
+              "y": 350
+            },
+            {
+              "x": 280,
+              "y": 40
+            },
+            {
+              "x": 480,
+              "y": 700
+            },
+            {
+              "x": 560,
+              "y": 700
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u2211",
+      "codepoint": 8721,
+      "composition": {
+        "base": "u03a3",
+        "marks": []
+      }
+    },
+    {
+      "id": "u25a1",
+      "codepoint": 9633,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 100
+            },
+            {
+              "x": 500,
+              "y": 100
+            },
+            {
+              "x": 500,
+              "y": 500
+            },
+            {
+              "x": 100,
+              "y": 500
+            },
+            {
+              "x": 100,
+              "y": 100
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25ab",
+      "codepoint": 9643,
+      "composition": {
+        "base": "u25a1",
+        "marks": []
+      },
+      "scale": {
+        "x": 0.55,
+        "y": 0.55
+      }
+    },
+    {
+      "id": "u25b2",
+      "codepoint": 9650,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 650
+            },
+            {
+              "x": 50,
+              "y": 50
+            },
+            {
+              "x": 550,
+              "y": 50
+            },
+            {
+              "x": 300,
+              "y": 650
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25b6",
+      "codepoint": 9654,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 100,
+              "y": 650
+            },
+            {
+              "x": 550,
+              "y": 350
+            },
+            {
+              "x": 100,
+              "y": 50
+            },
+            {
+              "x": 100,
+              "y": 650
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25bc",
+      "codepoint": 9660,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 50,
+              "y": 650
+            },
+            {
+              "x": 550,
+              "y": 650
+            },
+            {
+              "x": 300,
+              "y": 50
+            },
+            {
+              "x": 50,
+              "y": 650
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25c0",
+      "codepoint": 9664,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 500,
+              "y": 650
+            },
+            {
+              "x": 50,
+              "y": 350
+            },
+            {
+              "x": 500,
+              "y": 50
+            },
+            {
+              "x": 500,
+              "y": 650
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25c7",
+      "codepoint": 9671,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 300,
+              "y": 680
+            },
+            {
+              "x": 570,
+              "y": 350
+            },
+            {
+              "x": 300,
+              "y": 20
+            },
+            {
+              "x": 30,
+              "y": 350
+            },
+            {
+              "x": 300,
+              "y": 680
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25cb",
+      "codepoint": 9675,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 510
+          },
+          "first": {
+            "x": 427.0254925,
+            "y": 510
+          },
+          "second": {
+            "x": 530,
+            "y": 407.0254925
+          },
+          "end": {
+            "x": 530,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 530,
+            "y": 280.0
+          },
+          "first": {
+            "x": 530,
+            "y": 152.97450750000002
+          },
+          "second": {
+            "x": 427.0254925,
+            "y": 50
+          },
+          "end": {
+            "x": 300.0,
+            "y": 50
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 50
+          },
+          "first": {
+            "x": 172.97450750000002,
+            "y": 50
+          },
+          "second": {
+            "x": 70,
+            "y": 152.97450750000002
+          },
+          "end": {
+            "x": 70,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 70,
+            "y": 280.0
+          },
+          "first": {
+            "x": 70,
+            "y": 407.0254925
+          },
+          "second": {
+            "x": 172.97450750000002,
+            "y": 510
+          },
+          "end": {
+            "x": 300.0,
+            "y": 510
+          }
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25ce",
+      "codepoint": 9678,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 520
+          },
+          "first": {
+            "x": 432.54834,
+            "y": 520
+          },
+          "second": {
+            "x": 540,
+            "y": 412.54834
+          },
+          "end": {
+            "x": 540,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 540,
+            "y": 280.0
+          },
+          "first": {
+            "x": 540,
+            "y": 147.45166
+          },
+          "second": {
+            "x": 432.54834,
+            "y": 40
+          },
+          "end": {
+            "x": 300.0,
+            "y": 40
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 40
+          },
+          "first": {
+            "x": 167.45166,
+            "y": 40
+          },
+          "second": {
+            "x": 60,
+            "y": 147.45166
+          },
+          "end": {
+            "x": 60,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 60,
+            "y": 280.0
+          },
+          "first": {
+            "x": 60,
+            "y": 412.54834
+          },
+          "second": {
+            "x": 167.45166,
+            "y": 520
+          },
+          "end": {
+            "x": 300.0,
+            "y": 520
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 370
+          },
+          "first": {
+            "x": 349.7056275,
+            "y": 370
+          },
+          "second": {
+            "x": 390,
+            "y": 329.7056275
+          },
+          "end": {
+            "x": 390,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 390,
+            "y": 280.0
+          },
+          "first": {
+            "x": 390,
+            "y": 230.2943725
+          },
+          "second": {
+            "x": 349.7056275,
+            "y": 190
+          },
+          "end": {
+            "x": 300.0,
+            "y": 190
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 190
+          },
+          "first": {
+            "x": 250.2943725,
+            "y": 190
+          },
+          "second": {
+            "x": 210,
+            "y": 230.2943725
+          },
+          "end": {
+            "x": 210,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 210,
+            "y": 280.0
+          },
+          "first": {
+            "x": 210,
+            "y": 329.7056275
+          },
+          "second": {
+            "x": 250.2943725,
+            "y": 370
+          },
+          "end": {
+            "x": 300.0,
+            "y": 370
+          }
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25c9",
+      "codepoint": 9673,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 520
+          },
+          "first": {
+            "x": 432.54834,
+            "y": 520
+          },
+          "second": {
+            "x": 540,
+            "y": 412.54834
+          },
+          "end": {
+            "x": 540,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 540,
+            "y": 280.0
+          },
+          "first": {
+            "x": 540,
+            "y": 147.45166
+          },
+          "second": {
+            "x": 432.54834,
+            "y": 40
+          },
+          "end": {
+            "x": 300.0,
+            "y": 40
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 40
+          },
+          "first": {
+            "x": 167.45166,
+            "y": 40
+          },
+          "second": {
+            "x": 60,
+            "y": 147.45166
+          },
+          "end": {
+            "x": 60,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 60,
+            "y": 280.0
+          },
+          "first": {
+            "x": 60,
+            "y": 412.54834
+          },
+          "second": {
+            "x": 167.45166,
+            "y": 520
+          },
+          "end": {
+            "x": 300.0,
+            "y": 520
+          }
+        },
+        {
+          "kind": "polyline",
+          "points": [
+            {
+              "x": 297,
+              "y": 280
+            },
+            {
+              "x": 303,
+              "y": 280
+            }
+          ]
+        }
+      ],
+      "closed": true
+    },
+    {
+      "id": "u25ef",
+      "codepoint": 9711,
+      "advance": 600,
+      "strokes": [
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 560
+          },
+          "first": {
+            "x": 449.1168825,
+            "y": 560
+          },
+          "second": {
+            "x": 570,
+            "y": 434.63973
+          },
+          "end": {
+            "x": 570,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 570,
+            "y": 280.0
+          },
+          "first": {
+            "x": 570,
+            "y": 125.36027000000001
+          },
+          "second": {
+            "x": 449.1168825,
+            "y": 0
+          },
+          "end": {
+            "x": 300.0,
+            "y": 0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 300.0,
+            "y": 0
+          },
+          "first": {
+            "x": 150.8831175,
+            "y": 0
+          },
+          "second": {
+            "x": 30,
+            "y": 125.36027000000001
+          },
+          "end": {
+            "x": 30,
+            "y": 280.0
+          }
+        },
+        {
+          "kind": "cubic",
+          "start": {
+            "x": 30,
+            "y": 280.0
+          },
+          "first": {
+            "x": 30,
+            "y": 434.63973
+          },
+          "second": {
+            "x": 150.8831175,
+            "y": 560
+          },
+          "end": {
+            "x": 300.0,
+            "y": 560
+          }
+        }
+      ],
+      "closed": true
     }
   ]
 }

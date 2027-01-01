@@ -549,11 +549,11 @@ fn validate_glyph(
         ));
     }
     if glyph.composition.is_none() && glyph.mirror_x_of.is_none() && glyph.strokes.is_empty() {
-        let allowed_empty = matches!(glyph.codepoint, Some(0x20 | 0xA0));
+        let allowed_empty = matches!(glyph.codepoint, Some(0x20 | 0xA0 | 0x2000..=0x200A));
         if !allowed_empty {
             return Err(NeurocastError::new(
                 format!("{path}.strokes"),
-                "only space and non-breaking space may be empty",
+                "only space, non-breaking space, and U+2000..=200A may be empty",
             ));
         }
     }
@@ -885,6 +885,55 @@ mod tests {
     }
 
     #[test]
+    fn extended_resource_covers_cyrillic_symbols_and_unicode_whitespace() {
+        let font = NeurocastResource::core();
+        let resolved = font.resolve_all().unwrap();
+        let whitespace = 0x2000..=0x200a;
+        let currencies = [
+            0xa2, 0xa3, 0xa5, 0x20a9, 0x20aa, 0x20ab, 0x20ac, 0x20b4, 0x20ba, 0x20bd,
+        ];
+        let arrows = [
+            0x2190, 0x2191, 0x2192, 0x2193, 0x2194, 0x2195, 0x2196, 0x2197, 0x2198, 0x2199, 0x21a9,
+            0x21bb, 0x21c4, 0x21c5, 0x21c6, 0x21cb, 0x21e7, 0x21e9,
+        ];
+        let math = [
+            0xb1, 0xd7, 0xf7, 0x2211, 0x2212, 0x221a, 0x221e, 0x2248, 0x2260, 0x2264, 0x2265,
+        ];
+        let hud = [
+            0x25a1, 0x25ab, 0x25b2, 0x25b6, 0x25bc, 0x25c0, 0x25c7, 0x25cb, 0x25ce, 0x25c9, 0x25ef,
+        ];
+        let required = (0x400..=0x45f)
+            .chain([0x490, 0x491])
+            .chain(whitespace.clone())
+            .chain(0x2010..=0x2027)
+            .chain(currencies)
+            .chain(arrows)
+            .chain(math)
+            .chain(hud);
+        for codepoint in required {
+            assert!(
+                resolved.contains_key(&codepoint),
+                "missing extended U+{codepoint:04X}"
+            );
+        }
+        for codepoint in whitespace {
+            let glyph = &resolved[&codepoint];
+            assert!(glyph.strokes.is_empty());
+            assert!(glyph.advance > 0.0);
+        }
+        assert!(resolved[&0x401].strokes.len() > resolved[&0x415].strokes.len());
+        assert!(resolved[&0x40d].strokes.len() > resolved[&0x418].strokes.len());
+        assert_ne!(resolved[&0x418], resolved[&('N' as u32)]);
+        assert_ne!(resolved[&0x42f], resolved[&('R' as u32)]);
+        assert!(resolved[&0x403].strokes.len() > resolved[&0x393].strokes.len());
+        assert!(resolved[&0x45c].strokes.len() > resolved[&0x43a].strokes.len());
+        assert_eq!(resolved[&0x25ab].advance, resolved[&0x25a1].advance * 0.55);
+        for codepoint in [0x20ac, 0x20bd, 0x20b4, 0x20ba, 0x20a9, 0x20aa, 0x20ab] {
+            assert!(!resolved[&codepoint].strokes.is_empty());
+        }
+    }
+
+    #[test]
     fn core_resource_exports_cpu_only_svg_specimens() {
         use crate::graphics::vector::{Camera2, Paint, Scene, Stroke};
         use crate::graphics::{Color, save_scene_svg};
@@ -901,7 +950,7 @@ mod tests {
                 world_height: 1000.0,
             },
         );
-        for (index, glyph) in font.glyphs.iter().enumerate() {
+        for (index, glyph) in font.glyphs.iter().take(400).enumerate() {
             let resolved = &resolved[&glyph.codepoint.unwrap()];
             let transform = Transform2 {
                 translation: VectorPoint::new(
@@ -930,6 +979,45 @@ mod tests {
                 .all(|vertex| vertex.position.into_iter().all(f32::is_finite))
         );
         save_scene_svg(&scene, 1600, 1000, output.join("neurocast-core.svg")).unwrap();
+
+        let mut extended = Scene::new(
+            Color::rgba(0.025, 0.035, 0.055, 1.0),
+            Camera2 {
+                center: VectorPoint::new(800.0, 250.0),
+                viewport: VectorPoint::new(1600.0, 500.0),
+                world_height: 500.0,
+            },
+        );
+        for (index, glyph) in font.glyphs.iter().skip(400).enumerate() {
+            let resolved = &resolved[&glyph.codepoint.unwrap()];
+            let transform = Transform2 {
+                translation: VectorPoint::new(
+                    30.0 + (index % 20) as f32 * 78.0,
+                    400.0 - (index / 20) as f32 * 45.0,
+                ),
+                scale: VectorPoint::new(45.0, 45.0),
+                ..Transform2::IDENTITY
+            };
+            for stroke in &resolved.strokes {
+                extended.draw(
+                    stroke.path.clone(),
+                    transform,
+                    Paint::Stroke(Stroke {
+                        color: Color::rgba(0.72, 0.82, 1.0, 1.0),
+                        width: stroke.width,
+                    }),
+                );
+            }
+        }
+        let extended_mesh = extended.tessellate().unwrap();
+        assert!(!extended_mesh.indices.is_empty());
+        assert!(
+            extended_mesh
+                .vertices
+                .iter()
+                .all(|vertex| vertex.position.into_iter().all(f32::is_finite))
+        );
+        save_scene_svg(&extended, 1600, 500, output.join("neurocast-extended.svg")).unwrap();
 
         let mut pairs = Scene::new(
             Color::rgba(0.025, 0.035, 0.055, 1.0),
