@@ -1,3 +1,5 @@
+//! Cached glyph outlines and text layout, including combining-mark clusters.
+
 pub mod native;
 
 use std::cell::RefCell;
@@ -97,7 +99,11 @@ impl<'a> VectorFont<'a> {
     }
 
     pub fn advance(&self, character: char) -> f32 {
-        self.glyph(character).map_or(0.0, |outline| outline.advance)
+        if is_combining_mark(character) {
+            0.0
+        } else {
+            self.glyph(character).map_or(0.0, |outline| outline.advance)
+        }
     }
 
     pub fn layout(&self, text: &str, style: TextStyle) -> TextLayout {
@@ -114,17 +120,36 @@ impl<'a> VectorFont<'a> {
         let mut glyphs = Vec::new();
         for (line_index, line) in lines.iter().enumerate() {
             let mut x = line.offset;
+            let line_y = line_index as f32 * line_height;
+            let mut previous_base = None;
             for character in line.text.chars() {
                 if let Some(outline) = self.glyph(character) {
-                    let advance = outline.advance;
+                    let bounds = outline_bounds(&outline);
+                    let mut position = VectorPoint::new(x, line_y);
+                    if is_combining_mark(character) {
+                        if let (Some((base_x, base_bounds)), Some(mark_bounds)) =
+                            (previous_base, bounds)
+                        {
+                            let base_center = bounds_center(base_bounds);
+                            let mark_center = bounds_center(mark_bounds);
+                            position.x = base_x + (base_center.x - mark_center.x) * style.font_size;
+                            position.y +=
+                                combining_vertical_offset(character, base_bounds, mark_bounds)
+                                    * style.font_size;
+                        }
+                    } else if !outline.paths.is_empty() {
+                        previous_base = bounds.map(|bounds| (x, bounds));
+                    } else {
+                        previous_base = None;
+                    }
                     if !outline.paths.is_empty() {
                         glyphs.push(PositionedGlyph {
                             outline,
-                            position: VectorPoint::new(x, line_index as f32 * line_height),
+                            position,
                             scale: style.font_size,
                         });
                     }
-                    x += advance * style.font_size;
+                    x += self.advance(character) * style.font_size;
                 }
             }
         }
@@ -194,6 +219,62 @@ impl<'a> VectorFont<'a> {
             .map(|character| self.advance(character))
             .sum::<f32>()
             * font_size
+    }
+}
+
+fn is_combining_mark(character: char) -> bool {
+    matches!(
+        character as u32,
+        0x0300..=0x036f
+            | 0x0483..=0x0489
+            | 0x0591..=0x05bd
+            | 0x05bf
+            | 0x05c1..=0x05c2
+            | 0x05c4..=0x05c5
+            | 0x0610..=0x061a
+            | 0x064b..=0x065f
+            | 0x0670
+            | 0x06d6..=0x06ed
+            | 0x1ab0..=0x1aff
+            | 0x1dc0..=0x1dff
+            | 0x20d0..=0x20f0
+            | 0xfe00..=0xfe0f
+            | 0xfe20..=0xfe2f
+    )
+}
+
+fn outline_bounds(outline: &GlyphOutline) -> Option<(VectorPoint, VectorPoint)> {
+    outline
+        .paths
+        .iter()
+        .filter_map(|path| path.bounds(Transform2::IDENTITY))
+        .reduce(|(first_min, first_max), (minimum, maximum)| {
+            (
+                VectorPoint::new(first_min.x.min(minimum.x), first_min.y.min(minimum.y)),
+                VectorPoint::new(first_max.x.max(maximum.x), first_max.y.max(maximum.y)),
+            )
+        })
+}
+
+fn bounds_center(bounds: (VectorPoint, VectorPoint)) -> VectorPoint {
+    VectorPoint::new(
+        (bounds.0.x + bounds.1.x) * 0.5,
+        (bounds.0.y + bounds.1.y) * 0.5,
+    )
+}
+
+fn combining_vertical_offset(
+    character: char,
+    base: (VectorPoint, VectorPoint),
+    mark: (VectorPoint, VectorPoint),
+) -> f32 {
+    let codepoint = character as u32;
+    if matches!(codepoint, 0x0323..=0x032e | 0x0331) {
+        base.0.y - mark.1.y - 0.02
+    } else if matches!(codepoint, 0x0335..=0x0338) {
+        bounds_center(base).y - bounds_center(mark).y
+    } else {
+        base.1.y - mark.0.y + 0.02
     }
 }
 
@@ -340,7 +421,7 @@ mod tests {
 
     #[test]
     fn glyph_outlines_are_normalized_vector_paths() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let glyph = font.glyph('A').unwrap();
         assert!(!glyph.paths.is_empty());
         assert!(glyph.advance > 0.0 && glyph.advance < 2.0);
@@ -348,7 +429,7 @@ mod tests {
 
     #[test]
     fn long_localized_text_wraps_within_max_width() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let style = TextStyle {
             max_width: Some(2.0),
             ..TextStyle::default()
@@ -364,7 +445,7 @@ mod tests {
 
     #[test]
     fn unicode_text_and_explicit_newlines_are_supported() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let layout = font.layout("Привет мир\nEvacuation", TextStyle::default());
         assert_eq!(layout.lines.len(), 2);
         assert!(!layout.glyphs.is_empty());
@@ -372,7 +453,7 @@ mod tests {
 
     #[test]
     fn alignment_offsets_are_relative_to_layout_width() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let centered = font.layout(
             "Centered",
             TextStyle {
@@ -391,6 +472,80 @@ mod tests {
         );
         assert!(centered.lines[0].offset > 0.0);
         assert!(right.lines[0].offset > centered.lines[0].offset);
+    }
+
+    #[test]
+    fn neurocast_bmp_sample_never_panics_or_produces_non_finite_outlines() {
+        let font = VectorFont::neurocast().unwrap();
+        for codepoint in (0..=0xffff).step_by(31) {
+            let Some(character) = char::from_u32(codepoint) else {
+                continue;
+            };
+            let glyph = font.glyph(character).unwrap();
+            assert!(glyph.advance.is_finite() && glyph.advance >= 0.0);
+            for path in &glyph.paths {
+                if let Some((minimum, maximum)) = path.bounds(Transform2::IDENTITY) {
+                    assert!(
+                        [minimum.x, minimum.y, maximum.x, maximum.y]
+                            .into_iter()
+                            .all(f32::is_finite)
+                    );
+                }
+            }
+        }
+        for character in ['A', 'я', 'Ж', 'Ω', 'α', 'é', 'ё'] {
+            assert!(!font.glyph(character).unwrap().paths.is_empty());
+        }
+        assert_eq!(font.glyph('🙂').unwrap().advance, 0.6);
+        assert_eq!(font.advance('\u{301}'), 0.0);
+        assert_eq!(font.advance('\u{fe0f}'), 0.0);
+    }
+
+    #[test]
+    fn combining_marks_attach_to_the_base_without_advancing() {
+        let font = VectorFont::neurocast().unwrap();
+        let plain = font.layout("e", TextStyle::default());
+        let combined = font.layout("e\u{301}\u{327}", TextStyle::default());
+        assert_eq!(plain.width, combined.width);
+        assert_eq!(combined.glyphs.len(), 3);
+        let base = &combined.glyphs[0];
+        let acute = &combined.glyphs[1];
+        let cedilla = &combined.glyphs[2];
+        assert!(acute.position.y > base.position.y);
+        assert!(cedilla.position.y < base.position.y);
+        assert!((acute.position.x - base.position.x).abs() < 0.2);
+        assert!((cedilla.position.x - base.position.x).abs() < 0.2);
+        let leading = font.layout("\u{301}A", TextStyle::default());
+        assert!(
+            leading
+                .glyphs
+                .iter()
+                .all(|glyph| glyph.position.x.is_finite() && glyph.position.y.is_finite())
+        );
+    }
+
+    #[test]
+    fn mixed_neurocast_text_preserves_wrapping_and_digit_metrics() {
+        let font = VectorFont::neurocast().unwrap();
+        let layout = font.layout(
+            "Ekran Привет Ω±∞",
+            TextStyle {
+                max_width: Some(2.0),
+                ..TextStyle::default()
+            },
+        );
+        assert!(layout.lines.len() > 1);
+        assert!(layout.lines.iter().all(|line| line.width <= 2.0));
+        let actual = layout
+            .lines
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect::<String>();
+        assert_eq!(actual, "Ekran Привет Ω±∞".replace(' ', ""));
+        let advances: std::collections::BTreeSet<u32> = ('0'..='9')
+            .map(|digit| (font.advance(digit) * 1000.0).round() as u32)
+            .collect();
+        assert_eq!(advances, std::collections::BTreeSet::from([600]));
     }
 
     #[test]
@@ -417,7 +572,7 @@ mod tests {
 
     #[test]
     fn text_layout_tessellates_without_texture_atlases() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let layout = font.layout("Vector UI", TextStyle::default());
         let mut scene = Scene::new(
             Color::rgba(0.0, 0.0, 0.0, 1.0),
