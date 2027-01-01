@@ -5,8 +5,12 @@ kind: task
 title: Удалить level-specific runtime и доказать data-only масштабирование до 30+
 priority: 2120
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KYYDK6AV5EK0SGXM6CZNJ
+    - TSK-01MB8MR2T77KYZJAQKBW7BSYX3
+    - TSK-01MB8MR3EXQ8X59575TK85ETVC
 created_at: 2027-01-01T12:49:12.8154029Z
-updated_at: 2027-01-01T12:49:12.8154029Z
+updated_at: 2027-01-01T12:50:05.6260792Z
 completed_at: null
 reopened_at: null
 deleted_at: null
