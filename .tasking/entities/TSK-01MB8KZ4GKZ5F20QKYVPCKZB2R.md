@@ -5,8 +5,10 @@ kind: task
 title: Подтвердить производительность и кроссплатформенную готовность
 priority: 2073
 parent: STO-01MB8KPVA1KYE0RQHV8KZRBRQ5
+depends_on:
+    - TSK-01MB8KZ2WKWQM6AHJ6CN5313PH
 created_at: 2027-01-01T12:35:34.0354603Z
-updated_at: 2027-01-01T12:35:34.0354603Z
+updated_at: 2027-01-01T12:38:41.0557223Z
 completed_at: null
 reopened_at: null
 deleted_at: null
