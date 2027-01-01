@@ -443,6 +443,9 @@ impl NeurocastResource {
                 )
             })?;
             let mut resolved = self.resolve_internal(base, stack, false)?;
+            let composition_advance = glyph.advance.map_or(resolved.advance, |advance| {
+                advance / self.metrics.units_per_em
+            });
             for placement in &composition.marks {
                 let mark = self.find_mark(&placement.id).ok_or_else(|| {
                     NeurocastError::new(
@@ -458,7 +461,8 @@ impl NeurocastResource {
                 };
                 let translation = Transform2 {
                     translation: VectorPoint::new(
-                        (resolved.advance * self.metrics.units_per_em * 0.5 + placement.offset.x)
+                        (composition_advance * self.metrics.units_per_em * 0.5
+                            + placement.offset.x)
                             / self.metrics.units_per_em,
                         (y + placement.offset.y) / self.metrics.units_per_em,
                     ),
@@ -1094,14 +1098,59 @@ mod tests {
     }
 
     #[test]
-    fn full_specimen_page_covers_scripts_and_symbols_at_18_24_40_px() {
-        use crate::graphics::vector::{Camera2, Paint, Scene, Stroke};
-        use crate::graphics::{Color, scene_to_svg};
+    fn typography_metrics_side_clearance_and_fallback_are_stable() {
+        let resource = NeurocastResource::core();
+        assert_eq!(resource.metrics.x_height, 520.0);
+        assert_eq!(resource.metrics.cap_height, 700.0);
+        let resolved = resource.resolve_all().unwrap();
+        let fallback = resource.resolve_char('🙂').unwrap();
+        for (codepoint, glyph) in &resolved {
+            let character = char::from_u32(*codepoint).unwrap();
+            assert_ne!(glyph, &fallback, "unexpected fallback U+{codepoint:04X}");
+            if !(character.is_alphabetic() || character.is_ascii_digit())
+                || glyph.strokes.is_empty()
+            {
+                continue;
+            }
+            let bounds = bounds(glyph);
+            let minimum_x = bounds
+                .iter()
+                .map(|(minimum, _)| minimum.x)
+                .fold(f32::INFINITY, f32::min);
+            let maximum_x = bounds
+                .iter()
+                .map(|(_, maximum)| maximum.x)
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!(
+                minimum_x >= 0.039,
+                "left clearance U+{codepoint:04X}: {minimum_x}"
+            );
+            assert!(
+                glyph.advance - maximum_x >= 0.039,
+                "right clearance U+{codepoint:04X}: {}",
+                glyph.advance - maximum_x
+            );
+        }
+        let x_bounds = bounds(&resolved[&('x' as u32)]);
+        let h_bounds = bounds(&resolved[&('H' as u32)]);
+        assert_eq!(x_bounds[0].1.y, 0.52);
+        assert_eq!(h_bounds[0].1.y, 0.7);
 
-        let font = NeurocastResource::core();
-        let resolved = font.resolve_all().unwrap();
+        let first = crate::graphics::text::VectorFont::neurocast().unwrap();
+        let second = crate::graphics::text::VectorFont::neurocast().unwrap();
+        for character in ['神', '語', '🙂', '🚀'] {
+            assert_eq!(first.glyph(character), second.glyph(character));
+            assert_eq!(first.glyph(character), first.glyph('\u{10fffd}'));
+        }
+    }
+
+    fn native_specimen_scene() -> crate::graphics::vector::Scene {
+        use crate::graphics::text::{TextRun, TextStyle, VectorFont};
+        use crate::graphics::vector::{Camera2, Scene};
+
+        let font = VectorFont::neurocast().unwrap();
         let mut scene = Scene::new(
-            Color::rgba(0.018, 0.022, 0.028, 1.0),
+            crate::graphics::Color::rgba(0.018, 0.022, 0.028, 1.0),
             Camera2 {
                 center: VectorPoint::new(960.0, 540.0),
                 viewport: VectorPoint::new(1920.0, 1080.0),
@@ -1114,39 +1163,57 @@ mod tests {
             "абвгдеёжзийклмнопрстуфхцчшщъыьэюя ЄІЇҐ Ў ЂЉЊЋЌЏ Ѓ",
             "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ αβγδεζηθικλμνξοπρςστυφχψω",
             "! ? ... — “ ” ‘ ’ « » † ‡ • …",
-            "€ £ ¥ ₽ ₴ ₺ ₩ ¢ ₪ ₫ ← ↑ → ↓ ↔ ↕ − ± × ÷ ≈ ≠ ≤ ≥ ∞ √ ∑ □ ▫ ▲ ▶ ▼ ◀ ◇ ○ ◎ ◉ ◯",
+            "€ £ ¥ ₽ ₴ ₺ ₩ ¢ ₪ ₫ ← ↑ → ↓ ↔ ↕ − ± × ÷ ≈ ≠ ≤ ≥ ∞ √ ∑",
+            "□ ▫ ▲ ▶ ▼ ◀ ◇ ○ ◎ ◉ ◯",
+            "神 語 🙂 🚀 Ekran Привет Ω±∞",
         ];
-        let draw_line = |scene: &mut Scene, text: &str, y: f32, size: f32| {
-            let mut x = 50.0;
-            for character in text.chars() {
-                let glyph = &resolved[&(character as u32)];
-                let transform = Transform2 {
-                    translation: VectorPoint::new(x, y),
-                    scale: VectorPoint::new(size, size),
-                    ..Transform2::IDENTITY
-                };
-                for stroke in &glyph.strokes {
-                    scene.draw(
-                        stroke.path.clone(),
-                        transform,
-                        Paint::Stroke(Stroke {
-                            color: Color::rgba(0.86, 0.88, 0.9, 1.0),
-                            width: stroke.width,
-                        }),
-                    );
-                }
-                x += glyph.advance * size;
-            }
-            assert!(x <= 1880.0, "specimen line exceeds 1080p width: {x}");
-        };
         let mut y = 1000.0;
         for size in [40.0, 24.0, 18.0] {
             for line in lines {
-                draw_line(&mut scene, line, y, size);
+                let layout = TextRun {
+                    origin: VectorPoint::new(50.0, y),
+                    color: crate::graphics::Color::rgba(0.86, 0.88, 0.9, 1.0),
+                    style: TextStyle {
+                        font_size: size,
+                        line_height: size * 1.35,
+                        max_width: None,
+                        align: crate::graphics::text::TextAlign::Left,
+                    },
+                }
+                .draw(&font, &mut scene, line);
+                assert!(
+                    layout.width <= 1830.0,
+                    "specimen line width {}",
+                    layout.width
+                );
                 y -= size * 1.35;
             }
             y -= 42.0;
         }
+        for (index, digit) in ('0'..='9').enumerate() {
+            TextRun {
+                origin: VectorPoint::new(1840.0, 1000.0 - index as f32 * 28.0),
+                color: crate::graphics::Color::rgba(0.95, 0.95, 0.95, 1.0),
+                style: TextStyle {
+                    font_size: 24.0,
+                    line_height: 32.0,
+                    max_width: None,
+                    align: crate::graphics::text::TextAlign::Left,
+                },
+            }
+            .draw(&font, &mut scene, &digit.to_string());
+        }
+        scene
+    }
+
+    fn specimen_output_dir() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/visual-diagnostics/fonts")
+    }
+
+    #[test]
+    fn full_specimen_page_covers_scripts_and_symbols_at_18_24_40_px() {
+        let scene = native_specimen_scene();
         let mesh = scene.tessellate().unwrap();
         assert!(!mesh.indices.is_empty());
         assert!(
@@ -1154,12 +1221,23 @@ mod tests {
                 .iter()
                 .all(|vertex| vertex.position.into_iter().all(f32::is_finite))
         );
-        let svg = scene_to_svg(&scene, 1920, 1080);
+        let svg = crate::graphics::scene_to_svg(&scene, 1920, 1080);
         assert!(svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
-        let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/visual-diagnostics/fonts");
+        let output = specimen_output_dir();
         std::fs::create_dir_all(&output).unwrap();
         std::fs::write(output.join("neurocast-specimen.svg"), svg).unwrap();
+    }
+
+    #[test]
+    fn full_specimen_page_exports_one_locked_offscreen_png() {
+        let _guard = crate::graphics::offscreen::offscreen_test_lock();
+        let scene = native_specimen_scene();
+        let output = specimen_output_dir();
+        std::fs::create_dir_all(&output).unwrap();
+        let mut renderer = crate::graphics::OffscreenSceneRenderer::new(1920, 1080).unwrap();
+        renderer
+            .save_scene_png(&scene, output.join("neurocast-specimen.png"))
+            .unwrap();
     }
 
     #[test]
