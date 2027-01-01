@@ -329,7 +329,7 @@ pub fn draw_score_grid(
     let track_count = project.tracks.len().clamp(1, MAX_PROJECT_TRACKS);
     let track_h = ((tracks_top - tracks_bottom) / track_count as f32).max(0.05);
 
-    let (win_start, win_end, step) = grid_window(state, VISIBLE_GRID_STEPS);
+    let (win_start, win_end, step) = grid_window(state, state.grid_visible_steps);
     let span_ticks = (win_end - win_start).max(1) as f32;
     let tpb = project.ticks_per_beat.max(1);
 

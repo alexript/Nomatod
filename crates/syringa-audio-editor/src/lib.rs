@@ -561,6 +561,7 @@ pub struct EditorState {
     pub cursor_tick: u32,
     pub cursor_pitch_hz: f32,
     pub selected_note: Option<usize>,
+    pub grid_visible_steps: usize,
     pub playhead_tick: u32,
     pub inspector: PatchInspector,
     pub patch_library: PatchLibrary,
@@ -616,6 +617,7 @@ impl Default for EditorState {
             cursor_tick: 0,
             cursor_pitch_hz: 261.63,
             selected_note: Some(0),
+            grid_visible_steps: score_view::VISIBLE_GRID_STEPS,
             playhead_tick: 0,
             inspector: PatchInspector::new(),
             patch_library: PatchLibrary::new(),
@@ -2283,12 +2285,42 @@ fn just_pressed(input: &InputSnapshot, key: Key, gamepad: GamepadButton) -> bool
         || input.any_gamepad_button(gamepad) == ButtonState::JustPressed
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SequencerDragKind {
+    Move,
+    Duration,
+    Velocity,
+}
+
+#[derive(Clone)]
+struct SequencerDrag {
+    kind: SequencerDragKind,
+    track: usize,
+    note_index: usize,
+    tick: u32,
+    note: syringa_p::audio::Note,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SequencerGridGeometry {
+    left: f32,
+    right: f32,
+    top: f32,
+    bottom: f32,
+    track_height: f32,
+    track_count: usize,
+    window_start: u32,
+    window_end: u32,
+    step: u32,
+}
+
 /// Host state combining pure UI state with native AudioOutput (optional) and
 /// offline FmSynth validation of every audition.
 pub struct EditorApp {
     pub state: EditorState,
     pub pointer: PointerDispatcher,
     pointer_viewport: Vec2,
+    sequencer_drag: Option<SequencerDrag>,
     native_live: Option<NativeLiveAudio>,
     native_snapshot: Option<NativeLiveSnapshot>,
     last_note: Option<FmNoteId>,
@@ -2350,6 +2382,7 @@ impl EditorApp {
             state,
             pointer: PointerDispatcher::new(),
             pointer_viewport: Vec2::new(1280.0, 720.0),
+            sequencer_drag: None,
             native_live,
             native_snapshot: None,
             last_note: None,
@@ -3237,6 +3270,69 @@ impl EditorApp {
         pointer::LogicalRect::new(logical(x0, y0), logical(x1, y1))
     }
 
+    fn pointer_world(&self, position: Vec2) -> VectorPoint {
+        let world_height = 12.0;
+        let world_width = world_height * self.pointer_viewport.x / self.pointer_viewport.y.max(1.0);
+        VectorPoint::new(
+            (position.x / self.pointer_viewport.x - 0.5) * world_width,
+            (0.5 - position.y / self.pointer_viewport.y) * world_height,
+        )
+    }
+
+    fn sequencer_grid_geometry(&self) -> SequencerGridGeometry {
+        let height = 12.0;
+        let half_width = height * self.pointer_viewport.x / self.pointer_viewport.y.max(1.0) * 0.5;
+        let left = -half_width + 0.35;
+        let right = half_width - 0.35;
+        let params_w = (right - left) * 0.32;
+        let x0 = left + params_w + 0.25;
+        let y0 = -height * 0.5 + 1.05;
+        let y1 = height * 0.5 - 2.05;
+        let width = (right - x0).max(1.0);
+        let gx0 = x0 + 0.16;
+        let labels_w = 2.75_f32.min(width * 0.32);
+        let grid_left = gx0 + labels_w + 0.12;
+        let grid_right = right - 0.2;
+        let tracks_top = y1 - 1.32 - 0.06;
+        let tracks_bottom = y0 + 0.66;
+        let track_count = self.state.project.tracks.len().clamp(1, 8);
+        let track_height = ((tracks_top - tracks_bottom) / track_count as f32).max(0.05);
+        let (window_start, window_end, step) =
+            score_view::grid_window(&self.state, self.state.grid_visible_steps);
+        SequencerGridGeometry {
+            left: grid_left,
+            right: grid_right,
+            top: tracks_top,
+            bottom: tracks_bottom,
+            track_height,
+            track_count,
+            window_start,
+            window_end,
+            step,
+        }
+    }
+
+    fn sequencer_cell_at(&self, position: Vec2) -> Option<(usize, u32)> {
+        let grid = self.sequencer_grid_geometry();
+        let point = self.pointer_world(position);
+        if point.x < grid.left
+            || point.x > grid.right
+            || point.y < grid.bottom
+            || point.y > grid.top
+        {
+            return None;
+        }
+        let track = ((grid.top - point.y) / grid.track_height).floor().max(0.0) as usize;
+        let ratio = ((point.x - grid.left) / (grid.right - grid.left).max(0.001)).clamp(0.0, 1.0);
+        let steps = ((grid.window_end - grid.window_start) / grid.step.max(1)).max(1);
+        let step_index = (ratio * steps as f32).floor() as u32;
+        let tick = grid
+            .window_start
+            .saturating_add(step_index.saturating_mul(grid.step.max(1)))
+            .min(grid.window_end.saturating_sub(1));
+        Some((track.min(grid.track_count - 1), tick))
+    }
+
     fn rebuild_pointer_zones(&mut self) {
         let height = 12.0;
         let half_width = height * self.pointer_viewport.x / self.pointer_viewport.y.max(1.0) * 0.5;
@@ -3283,13 +3379,254 @@ impl EditorApp {
                     row_y -= 0.48;
                 }
             }
+        } else if self.state.panel == EditorPanel::Sequencer {
+            let grid = self.sequencer_grid_geometry();
+            let span = (grid.window_end - grid.window_start).max(1) as f32;
+            let cell_width = (grid.right - grid.left).max(0.001)
+                / ((grid.window_end - grid.window_start) / grid.step.max(1)).max(1) as f32;
+            for track in 0..grid.track_count {
+                let row_top = grid.top - track as f32 * grid.track_height;
+                let row_bottom = row_top - grid.track_height;
+                for (note_index, note) in self.state.project.track_notes(track).iter().enumerate() {
+                    let note_end = note.start_tick.saturating_add(note.duration_ticks);
+                    if note_end <= grid.window_start || note.start_tick >= grid.window_end {
+                        continue;
+                    }
+                    let visible_start = note.start_tick.max(grid.window_start);
+                    let visible_end = note_end.min(grid.window_end).max(visible_start);
+                    let nx0 = grid.left
+                        + (visible_start - grid.window_start) as f32 / span
+                            * (grid.right - grid.left);
+                    let nx1 = (grid.left
+                        + (visible_end - grid.window_start) as f32 / span
+                            * (grid.right - grid.left))
+                        .max(nx0 + 0.03)
+                        .min(grid.right);
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::SequencerDuration {
+                            track,
+                            note_index,
+                            tick: note.start_tick,
+                        },
+                        self.pointer_rect(
+                            (nx1 - cell_width * 0.25).max(nx0),
+                            row_bottom + 0.05,
+                            nx1,
+                            row_top - 0.05,
+                        ),
+                        EditorPanel::Sequencer,
+                    ));
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::SequencerNote {
+                            track,
+                            note_index,
+                            tick: note.start_tick,
+                        },
+                        self.pointer_rect(nx0, row_bottom + 0.05, nx1, row_top - 0.05),
+                        EditorPanel::Sequencer,
+                    ));
+                }
+            }
+            let steps = ((grid.window_end - grid.window_start) / grid.step.max(1)).max(1);
+            for track in 0..grid.track_count {
+                let row_top = grid.top - track as f32 * grid.track_height;
+                let row_bottom = row_top - grid.track_height;
+                for step_index in 0..steps {
+                    let tick = grid.window_start + step_index * grid.step.max(1);
+                    let x0 = grid.left + step_index as f32 * cell_width;
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::SequencerCell { track, tick },
+                        self.pointer_rect(x0, row_bottom, x0 + cell_width, row_top),
+                        EditorPanel::Sequencer,
+                    ));
+                }
+            }
         }
         self.pointer.set_zones(zones);
+    }
+
+    fn select_sequencer_cell(&mut self, track: usize, tick: u32) {
+        self.state
+            .handle_action(EditorAction::SetGridCursor(track, tick));
+        self.state.sequencer_focus = SequencerFocus::Grid;
+    }
+
+    fn select_sequencer_note(&mut self, track: usize, tick: u32) {
+        self.select_sequencer_cell(track, tick);
+    }
+
+    fn finish_sequencer_edit(&mut self) -> Result<(), String> {
+        self.state.sync_after_project_change();
+        self.sync_live_from_state()
+    }
+
+    fn click_sequencer_cell(&mut self, track: usize, tick: u32) -> Result<(), String> {
+        self.select_sequencer_cell(track, tick);
+        if self.state.project.find_note_at(track, tick).is_none() {
+            self.state.project.add_note(
+                track,
+                tick,
+                self.state.project.step_ticks.max(1),
+                self.state.cursor_pitch_hz,
+                self.state.velocity,
+            );
+            self.select_sequencer_cell(track, tick);
+            self.finish_sequencer_edit()?;
+        }
+        Ok(())
+    }
+
+    fn remove_sequencer_target(&mut self, target: PointerTarget) -> Result<(), String> {
+        let (track, note_index) = match target {
+            PointerTarget::SequencerNote {
+                track, note_index, ..
+            }
+            | PointerTarget::SequencerDuration {
+                track, note_index, ..
+            } => (track, note_index),
+            PointerTarget::SequencerCell { track, tick } => {
+                let Some(note_index) = self.state.project.find_note_at(track, tick) else {
+                    return Ok(());
+                };
+                (track, note_index)
+            }
+            _ => return Ok(()),
+        };
+        if self.state.project.remove_note(track, note_index) {
+            self.select_sequencer_cell(track, self.state.cursor_tick);
+            self.finish_sequencer_edit()?;
+        }
+        Ok(())
+    }
+
+    fn begin_sequencer_drag(&mut self, target: PointerTarget, shift_down: bool) {
+        let (kind, track, note_index, tick) = match target {
+            PointerTarget::SequencerDuration {
+                track,
+                note_index,
+                tick,
+            } => (SequencerDragKind::Duration, track, note_index, tick),
+            PointerTarget::SequencerNote {
+                track,
+                note_index,
+                tick,
+            } => (
+                if shift_down {
+                    SequencerDragKind::Velocity
+                } else {
+                    SequencerDragKind::Move
+                },
+                track,
+                note_index,
+                tick,
+            ),
+            _ => return,
+        };
+        let Some(note) = self
+            .state
+            .project
+            .track_notes(track)
+            .get(note_index)
+            .copied()
+        else {
+            return;
+        };
+        self.select_sequencer_note(track, tick);
+        self.sequencer_drag = Some(SequencerDrag {
+            kind,
+            track,
+            note_index,
+            tick,
+            note,
+        });
+    }
+
+    fn move_sequencer_drag(&mut self, current: Vec2) {
+        let Some(drag) = &self.sequencer_drag else {
+            return;
+        };
+        match drag.kind {
+            SequencerDragKind::Move | SequencerDragKind::Duration => {
+                if let Some((track, tick)) = self.sequencer_cell_at(current) {
+                    let track = if drag.kind == SequencerDragKind::Move {
+                        track
+                    } else {
+                        drag.track
+                    };
+                    self.select_sequencer_cell(track, tick);
+                }
+            }
+            SequencerDragKind::Velocity => {}
+        }
+    }
+
+    fn end_sequencer_drag(&mut self, origin: Vec2, current: Vec2) -> Result<(), String> {
+        let Some(drag) = self.sequencer_drag.take() else {
+            return Ok(());
+        };
+        match drag.kind {
+            SequencerDragKind::Move => {
+                if let Some((_track, tick)) = self.sequencer_cell_at(current) {
+                    self.state.project.move_note(
+                        drag.track,
+                        drag.note_index,
+                        tick,
+                        drag.note.frequency,
+                    );
+                    self.select_sequencer_cell(drag.track, tick);
+                }
+            }
+            SequencerDragKind::Duration => {
+                if let Some((_track, tick)) = self.sequencer_cell_at(current) {
+                    let delta = i64::from(tick) - i64::from(drag.tick);
+                    let step = i64::from(self.state.project.step_ticks.max(1));
+                    let duration = (i64::from(drag.note.duration_ticks) + delta).max(step);
+                    self.state.project.set_note_duration(
+                        drag.track,
+                        drag.note_index,
+                        duration.min(i64::from(u32::MAX)) as u32,
+                    );
+                    self.select_sequencer_cell(drag.track, drag.tick);
+                }
+            }
+            SequencerDragKind::Velocity => {
+                let velocity = drag.note.velocity + (origin.y - current.y) / 200.0;
+                self.state
+                    .project
+                    .set_note_velocity(drag.track, drag.note_index, velocity);
+                self.select_sequencer_cell(drag.track, drag.tick);
+            }
+        }
+        self.finish_sequencer_edit()
+    }
+
+    fn handle_sequencer_wheel(&mut self, delta: Vec2, shift_down: bool) {
+        if shift_down {
+            let direction = if delta.y != 0.0 { delta.y } else { delta.x };
+            if direction == 0.0 {
+                return;
+            }
+            let current = self.state.grid_visible_steps.max(1);
+            self.state.grid_visible_steps = if direction > 0.0 {
+                (current / 2).max(1)
+            } else {
+                current.saturating_mul(2).min(64)
+            };
+            return;
+        }
+        if delta.y == 0.0 {
+            return;
+        }
+        let direction = if delta.y > 0.0 { -1 } else { 1 };
+        for _ in 0..(delta.y.abs().ceil() as usize).clamp(1, 64) {
+            self.state.move_cursor_steps(0, direction);
+        }
     }
 
     fn handle_pointer_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
         self.rebuild_pointer_zones();
         let events = self.pointer.process(input);
+        let shift_down = input.key(Key::ShiftLeft).is_down();
         let mut consumed = false;
         for event in events {
             match event {
@@ -3332,7 +3669,30 @@ impl EditorApp {
                     }
                     consumed = true;
                 }
+                PointerEvent::Click(PointerTarget::SequencerCell { track, tick }) => {
+                    self.click_sequencer_cell(track, tick)?;
+                    consumed = true;
+                }
+                PointerEvent::Click(PointerTarget::SequencerNote { track, tick, .. })
+                | PointerEvent::Click(PointerTarget::SequencerDuration { track, tick, .. }) => {
+                    self.select_sequencer_note(track, tick);
+                    consumed = true;
+                }
+                PointerEvent::SecondaryClick(target) => {
+                    self.remove_sequencer_target(target)?;
+                    consumed = true;
+                }
                 PointerEvent::Wheel { target, delta } => {
+                    if matches!(
+                        target,
+                        PointerTarget::SequencerCell { .. }
+                            | PointerTarget::SequencerNote { .. }
+                            | PointerTarget::SequencerDuration { .. }
+                    ) {
+                        self.handle_sequencer_wheel(delta, shift_down);
+                        consumed = true;
+                        continue;
+                    }
                     if delta.y == 0.0 {
                         continue;
                     }
@@ -3341,6 +3701,7 @@ impl EditorApp {
                             self.state.row_count()
                         }
                         PointerTarget::Tab(_) => EditorPanel::ALL.len(),
+                        _ => continue,
                     };
                     let steps = (delta.y.abs().ceil() as usize).clamp(1, rows.max(1));
                     let action = if delta.y > 0.0 {
@@ -3353,10 +3714,22 @@ impl EditorApp {
                     }
                     consumed = true;
                 }
-                PointerEvent::DragCancel { .. } => consumed = true,
-                PointerEvent::DragStart { .. }
-                | PointerEvent::DragMove { .. }
-                | PointerEvent::DragEnd { .. } => {}
+                PointerEvent::DragCancel { .. } => {
+                    self.sequencer_drag = None;
+                    consumed = true;
+                }
+                PointerEvent::DragStart { target, .. } => {
+                    self.begin_sequencer_drag(target, shift_down);
+                }
+                PointerEvent::DragMove { current, .. } => {
+                    self.move_sequencer_drag(current);
+                }
+                PointerEvent::DragEnd {
+                    origin, current, ..
+                } => {
+                    self.end_sequencer_drag(origin, current)?;
+                    consumed = true;
+                }
             }
         }
         Ok(consumed)

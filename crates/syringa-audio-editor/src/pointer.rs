@@ -27,6 +27,20 @@ pub enum PointerTarget {
     Tab(usize),
     OverviewRow(usize),
     ResourceRow(usize),
+    SequencerCell {
+        track: usize,
+        tick: u32,
+    },
+    SequencerNote {
+        track: usize,
+        note_index: usize,
+        tick: u32,
+    },
+    SequencerDuration {
+        track: usize,
+        note_index: usize,
+        tick: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -50,6 +64,7 @@ impl PointerZone {
 pub enum PointerEvent {
     Focus(EditorPanel),
     Click(PointerTarget),
+    SecondaryClick(PointerTarget),
     Wheel {
         target: PointerTarget,
         delta: Vec2,
@@ -87,6 +102,7 @@ pub struct PointerDispatcher {
     position: Vec2,
     inside: bool,
     drag: Option<DragState>,
+    secondary_pressed: Option<PointerTarget>,
     drag_threshold_px: f32,
 }
 
@@ -105,6 +121,7 @@ impl PointerDispatcher {
             position: Vec2::ZERO,
             inside: false,
             drag: None,
+            secondary_pressed: None,
             drag_threshold_px: 5.0,
         }
     }
@@ -215,6 +232,25 @@ impl PointerDispatcher {
             } else if self.hovered == Some(drag.target) {
                 events.push(PointerEvent::Click(drag.target));
             }
+        }
+
+        let right = input.mouse_button(MouseButton::Right);
+        if right == ButtonState::JustPressed {
+            self.secondary_pressed = self.hovered;
+            if let Some(zone) = self
+                .zones
+                .iter()
+                .find(|zone| Some(zone.target) == self.hovered)
+            {
+                self.focused_panel = zone.panel;
+                events.push(PointerEvent::Focus(zone.panel));
+            }
+        }
+        if right == ButtonState::JustReleased
+            && let Some(target) = self.secondary_pressed.take()
+            && self.hovered == Some(target)
+        {
+            events.push(PointerEvent::SecondaryClick(target));
         }
 
         let wheel = input.wheel_delta();
