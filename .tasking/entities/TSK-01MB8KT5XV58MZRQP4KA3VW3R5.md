@@ -5,8 +5,12 @@ kind: task
 title: Реализовать редактор ригов и анимационных клипов
 priority: 2034
 parent: STO-01MB8KPM0ZFZ1Q8Y1JE0RPTTF9
+depends_on:
+    - TSK-01MB8KREWQ6A1KCD5N23E0DAN8
+    - TSK-01MB8KT1YTNJ5204KT1TFN034R
+    - TSK-01MB8KT3ND9ZTX8FHARG5X266D
 created_at: 2027-01-01T12:32:51.6430222Z
-updated_at: 2027-01-01T12:32:51.6430222Z
+updated_at: 2027-01-01T12:37:02.318246Z
 completed_at: null
 reopened_at: null
 deleted_at: null
