@@ -5,8 +5,9 @@ kind: story
 title: 15. Собственный фирменный шрифт вместо Roboto
 priority: 30
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
+result: 'История завершена. Neurocast реализован как собственный JSON/vector backend syringa-p: 577 glyphs + 35 marks, composition/mirror/scale, combining layout, stable Unicode fallback и packs. Все production/diagnostic вызовы переведены, Roboto/OFL/ttf-parser удалены. Коммиты 6c131a3, fd23164, fc96892, b4e4831, 10dff0b, fe8b89f, a38a956, 870d21a, c0d5249. Workspace fmt/clippy/test и audio smoke зелёные; постоянные specimen SVG/PNG, 6 реальных game-state кадров и 8 editor snapshots визуально приняты в target/visual-diagnostics/fonts/. Wrap Y дефект исправлен regression-тестом.'
 created_at: 2027-01-01T12:54:03.7752482Z
-updated_at: 2027-01-01T23:32:14.4583657Z
+updated_at: 2027-01-01T23:33:08.2354258Z
 completed_at: 2027-01-01T23:32:14.4583657Z
 reopened_at: null
 deleted_at: null
