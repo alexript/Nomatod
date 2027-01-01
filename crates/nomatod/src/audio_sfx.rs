@@ -145,6 +145,35 @@ struct ActiveSound {
     remaining_ticks: u32,
 }
 
+/// Destination for native SFX commands; implemented by `AudioOutput` and CPU test doubles.
+pub trait SfxOutput {
+    fn start_fm_patch_with_id(
+        &mut self,
+        id: FmNoteId,
+        patch: FmPatch,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<(), AudioError>;
+
+    fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError>;
+}
+
+impl SfxOutput for AudioOutput {
+    fn start_fm_patch_with_id(
+        &mut self,
+        id: FmNoteId,
+        patch: FmPatch,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<(), AudioError> {
+        AudioOutput::start_fm_patch_with_id(self, id, patch, frequency, velocity)
+    }
+
+    fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError> {
+        AudioOutput::stop_fm(self, id)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SfxDirector {
     voices: Vec<ActiveSound>,
@@ -237,10 +266,10 @@ impl SfxDirector {
         Some(command.start.id)
     }
 
-    pub fn trigger_with_output(
+    pub fn trigger_with_output<O: SfxOutput>(
         &mut self,
         sound: GameSound,
-        output: &mut AudioOutput,
+        output: &mut O,
     ) -> Result<Option<FmNoteId>, AudioError> {
         let Some(command) = self.trigger(sound) else {
             return Ok(None);
@@ -274,7 +303,7 @@ impl SfxDirector {
         }
     }
 
-    pub fn tick_with_output(&mut self, output: &mut AudioOutput) -> Result<(), AudioError> {
+    pub fn tick_with_output<O: SfxOutput>(&mut self, output: &mut O) -> Result<(), AudioError> {
         self.tick();
         for id in &self.stopped {
             output.stop_fm(*id)?;
@@ -332,7 +361,10 @@ pub fn apply_to_synth(synth: &mut FmSynth, command: &SoundCommand) {
     );
 }
 
-pub fn apply_to_output(output: &mut AudioOutput, command: &SoundCommand) -> Result<(), AudioError> {
+pub fn apply_to_output<O: SfxOutput>(
+    output: &mut O,
+    command: &SoundCommand,
+) -> Result<(), AudioError> {
     if let Some(replace) = command.replace {
         output.stop_fm(replace)?;
     }

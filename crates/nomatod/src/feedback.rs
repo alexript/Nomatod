@@ -1,6 +1,6 @@
 use syringa_p::audio::{
-    AudioError, AudioOutput, FmSynth, NoteEventProducer, SequencerSnapshot, SfxEngineSnapshot,
-    VoiceKind, VoiceSnapshot,
+    AudioError, FmSynth, NoteEventProducer, SequencerSnapshot, SfxEngineSnapshot, VoiceKind,
+    VoiceSnapshot,
 };
 use syringa_p::graphics::camera::GameCamera;
 use syringa_p::graphics::shadows::{ShadowSettings, draw_dynamic_shadow};
@@ -10,7 +10,7 @@ use syringa_p::particles::{
 };
 use syringa_p::physics::{Aabb, Vec2};
 
-use crate::audio_sfx::{GameSound, SfxDirector, SfxStats};
+use crate::audio_sfx::{GameSound, SfxDirector, SfxOutput, SfxStats};
 use crate::campaign_music::MusicCue;
 use crate::character_animation::{
     CharacterAnimation, CharacterAnimationState, CharacterVisualState, OperatorAnimationProfile,
@@ -30,6 +30,7 @@ pub struct GameFeedback {
     sfx: SfxDirector,
     synth: FmSynth,
     music: MusicDirector,
+    external_sfx_output: bool,
     attack_ticks: u16,
     hit_ticks: u16,
 }
@@ -61,16 +62,21 @@ impl GameFeedback {
             sfx: SfxDirector::new(4, 0x5eed),
             synth,
             music: MusicDirector::new(cue, sample_rate)?,
+            external_sfx_output: false,
             attack_ticks: 0,
             hit_ticks: 0,
         })
+    }
+
+    pub fn set_external_sfx_output(&mut self, external: bool) {
+        self.external_sfx_output = external;
     }
 
     pub fn handle_event(
         &mut self,
         event: &VerticalSliceEvent,
         position: Vec2,
-    ) -> Result<(), MusicDirectorError> {
+    ) -> Result<GameSound, MusicDirectorError> {
         let (sound, profile, space) = match event {
             VerticalSliceEvent::ShotFired | VerticalSliceEvent::SpecialUsed(_) => {
                 self.attack_ticks = 6;
@@ -141,10 +147,12 @@ impl GameFeedback {
                 )
             }
         };
-        self.sfx.trigger_with_synth(sound, &mut self.synth);
+        if !self.external_sfx_output {
+            self.sfx.trigger_with_synth(sound, &mut self.synth);
+        }
         self.particles
             .emit(ParticleEmission::new(profile, space, position));
-        Ok(())
+        Ok(sound)
     }
 
     pub fn apply_settings(&mut self, settings: GameSettings) {
@@ -164,18 +172,20 @@ impl GameFeedback {
         });
         self.animation.step();
         self.particles.step(fixed_dt);
-        self.sfx.tick_with_synth(&mut self.synth);
+        if !self.external_sfx_output {
+            self.sfx.tick_with_synth(&mut self.synth);
+        }
     }
 
-    pub fn trigger_output(
+    pub fn trigger_output<O: SfxOutput>(
         &mut self,
         sound: GameSound,
-        output: &mut AudioOutput,
+        output: &mut O,
     ) -> Result<(), AudioError> {
         self.sfx.trigger_with_output(sound, output).map(|_| ())
     }
 
-    pub fn tick_output(&mut self, output: &mut AudioOutput) -> Result<(), AudioError> {
+    pub fn tick_output<O: SfxOutput>(&mut self, output: &mut O) -> Result<(), AudioError> {
         self.sfx.tick_with_output(output)
     }
 
@@ -301,6 +311,7 @@ pub fn attack_sound(role: OperatorRole) -> GameSound {
 mod tests {
     use std::collections::BTreeSet;
 
+    use syringa_p::audio::{FmNoteId, FmPatch};
     use syringa_p::graphics::Color;
     use syringa_p::graphics::camera::CameraParameters;
     use syringa_p::graphics::vector::{Camera2, VectorPoint};
@@ -310,6 +321,61 @@ mod tests {
     use crate::settings::EffectQuality;
 
     use super::*;
+
+    #[derive(Default)]
+    struct RecordingSfxOutput {
+        started: Vec<FmNoteId>,
+        stopped: Vec<FmNoteId>,
+    }
+
+    impl SfxOutput for RecordingSfxOutput {
+        fn start_fm_patch_with_id(
+            &mut self,
+            id: FmNoteId,
+            _patch: FmPatch,
+            _frequency: f32,
+            _velocity: f32,
+        ) -> Result<(), AudioError> {
+            self.started.push(id);
+            Ok(())
+        }
+
+        fn stop_fm(&mut self, id: FmNoteId) -> Result<(), AudioError> {
+            self.stopped.push(id);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn external_sfx_event_runs_once_and_expires_after_exact_duration() {
+        let operator = balance_operators().remove(0);
+        let mut feedback =
+            GameFeedback::new(&operator, 1, GameSettings::default(), 48_000).unwrap();
+        feedback.set_external_sfx_output(true);
+        let mut output = RecordingSfxOutput::default();
+
+        let sound = feedback
+            .handle_event(&VerticalSliceEvent::ShotFired, Vec2::ZERO)
+            .unwrap();
+        assert_eq!(sound, attack_sound(operator.role));
+        feedback.trigger_output(sound, &mut output).unwrap();
+        assert_eq!(output.started.len(), 1);
+        assert_eq!(feedback.sfx_stats().triggered, 1);
+        assert_eq!(feedback.sfx_voice_snapshot().active_voices, 0);
+
+        let duration = sound.definition().duration_ticks;
+        for _ in 1..duration {
+            feedback.step(0.0, true, 1.0 / 60.0);
+            feedback.tick_output(&mut output).unwrap();
+        }
+        assert_eq!(feedback.sfx_stats().expired, 0);
+        assert!(output.stopped.is_empty());
+        feedback.step(0.0, true, 1.0 / 60.0);
+        feedback.tick_output(&mut output).unwrap();
+        assert_eq!(feedback.sfx_stats().expired, 1);
+        assert_eq!(output.stopped, output.started);
+        assert_eq!(feedback.sfx_voice_snapshot().active_voices, 0);
+    }
 
     #[test]
     fn all_specializations_have_distinct_attack_sound_and_feedback() {

@@ -71,6 +71,7 @@ impl ApplicationAudio {
         };
         let max_pump_frames = (sample_rate as usize / 20).max(128);
         let mut feedback = GameFeedback::new(operator, level_order, settings.clone(), sample_rate)?;
+        feedback.set_external_sfx_output(matches!(&backend, AudioBackend::Native(_)));
         let (note_producer, note_event_consumer) = note_event_ring(1_024);
         feedback.set_music_note_tap(note_producer);
         let mut audio = Self {
@@ -162,10 +163,8 @@ impl ApplicationAudio {
         event: &VerticalSliceEvent,
         position: Vec2,
     ) -> Result<(), MusicDirectorError> {
-        self.feedback.handle_event(event, position)?;
-        if let Some(sound) = event_sound(event) {
-            self.play_sound(sound);
-        }
+        let sound = self.feedback.handle_event(event, position)?;
+        self.play_sound(sound);
         Ok(())
     }
 

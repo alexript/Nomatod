@@ -1391,9 +1391,15 @@ mod tests {
             tap_key(&mut application, &mut input, &mut tick, Key::Enter);
         }
         input.set_key(Key::J, true);
+        let triggered_before = application.audio.sfx_stats().triggered;
         assert_eq!(
             update(&mut application, &mut input, &mut tick),
             WindowAction::Continue
+        );
+        assert_eq!(
+            application.audio.sfx_stats().triggered,
+            triggered_before + 1,
+            "one shot must produce one role-specific SFX"
         );
         input.set_key(Key::J, false);
         assert_eq!(
