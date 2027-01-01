@@ -5,8 +5,13 @@ kind: task
 title: Добавить playtest, replay и сквозные проверки в редактор уровней
 priority: 2112
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNJJ4ZCA3F1TDZ63Q1KMJ
+    - TSK-01MB8MNMEW12H285MRZHCZNJCE
+    - TSK-01MB8MPD3M262ZTVB4KRT5VDY0
+    - TSK-01MB8MPF9XJTRJR2DJYZ7Q6F1Y
 created_at: 2027-01-01T12:48:20.3404338Z
-updated_at: 2027-01-01T12:48:20.3404338Z
+updated_at: 2027-01-01T12:49:45.3920626Z
 completed_at: null
 reopened_at: null
 deleted_at: null
