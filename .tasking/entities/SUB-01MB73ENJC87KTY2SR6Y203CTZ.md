@@ -5,9 +5,10 @@ kind: subtask
 title: 'Ядро AudioOutput и PCM-кольца движка: атомарный push, пребуфер/плавное восстановление, стерео FM без удвоения питча, честные метрики и ноль аллокаций/dealloc в callback'
 priority: 40
 parent: TSK-01MB5QXZSD6ANCB2JPRKAHB0B6
+result: 'Объём разбит на четыре последовательно проверяемые подзадачи: атомарная PCM-запись и конфигурация, пребуфер и метрики callback, стерео FM-микширование, интеграционные проверки и полный регрессионный прогон.'
 created_at: 2026-12-31T22:27:42.7964593Z
-updated_at: 2026-12-31T22:27:42.7964593Z
-completed_at: null
+updated_at: 2027-01-01T07:45:22.3479014Z
+completed_at: 2027-01-01T07:45:22.3479014Z
 reopened_at: null
 deleted_at: null
 ---
