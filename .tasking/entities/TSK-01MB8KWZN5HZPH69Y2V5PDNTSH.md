@@ -5,8 +5,10 @@ kind: task
 title: Пересоздать босса Relay Warden с фазовой геометрией
 priority: 2056
 parent: STO-01MB8KPQRQPMPY37F7T3YZVMSJ
+depends_on:
+    - TSK-01MB8KWR96MMMS2085QPX9V8YR
 created_at: 2027-01-01T12:34:23.5251801Z
-updated_at: 2027-01-01T12:34:23.5251801Z
+updated_at: 2027-01-01T12:37:55.1007097Z
 completed_at: null
 reopened_at: null
 deleted_at: null
