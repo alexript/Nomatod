@@ -1048,6 +1048,72 @@ pub fn patch_graph_frame_rects(panel_rect: (f32, f32, f32, f32)) -> [UiRect; 3] 
     ]
 }
 
+pub fn draw_modulation_matrix(
+    font: &VectorFont<'_>,
+    scene: &mut Scene,
+    rect: UiRect,
+    state: &EditorState,
+) {
+    let inspector = &state.inspector;
+    fill_rect(
+        scene,
+        rect.min.x,
+        rect.min.y,
+        rect.max.x,
+        rect.max.y,
+        Color::rgba(0.04, 0.06, 0.1, 1.0),
+    );
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(rect.min.x + 0.18, rect.max.y - 0.34),
+        0.2,
+        rect.max.x - rect.min.x - 0.36,
+        Color::rgba(0.45, 0.92, 0.85, 1.0),
+        "Modulation matrix: click/drag sets -8..+8",
+    );
+    let cell_w = (rect.max.x - rect.min.x - 0.36) / 4.0;
+    let cell_h = (rect.max.y - rect.min.y - 0.78) / 4.0;
+    for row in 0..4 {
+        for col in 0..4 {
+            let x0 = rect.min.x + 0.18 + col as f32 * cell_w;
+            let y1 = rect.max.y - 0.6 - row as f32 * cell_h;
+            let x1 = x0 + cell_w - 0.05;
+            let y0 = y1 - cell_h + 0.05;
+            let weight = inspector.patch.modulation[row][col];
+            let intensity = (weight.abs() / 8.0).clamp(0.05, 1.0);
+            let color = if weight >= 0.0 {
+                Color::rgba(0.12, 0.65 * intensity, 0.72 * intensity, 1.0)
+            } else {
+                Color::rgba(0.85 * intensity, 0.32 * intensity, 0.24 * intensity, 1.0)
+            };
+            fill_rect(scene, x0, y0, x1, y1, color);
+            if (inspector.matrix_row == row && inspector.matrix_col == col)
+                || state.hovered_matrix_cell == Some((row, col))
+            {
+                stroke_rect(
+                    scene,
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    Color::rgba(0.72, 0.98, 0.9, 1.0),
+                    0.025,
+                );
+            }
+            draw_fitted_text(
+                font,
+                scene,
+                VectorPoint::new(x0 + 0.06, y0 + cell_h * 0.4),
+                0.16,
+                cell_w - 0.12,
+                Color::rgba(0.92, 0.95, 0.98, 1.0),
+                &format!("{}/{}\n{weight:.1}", row + 1, col + 1),
+            );
+        }
+    }
+}
+
 pub fn draw_patch_panel(
     font: &VectorFont<'_>,
     scene: &mut Scene,
@@ -1147,7 +1213,7 @@ pub fn draw_patch_panel(
         } else {
             inspector.param_label_value(*param)
         };
-        if row == selected {
+        if row == selected || state.hovered_parameter_row == Some(row) {
             fill_rect(
                 scene,
                 x0 + 0.1,
@@ -1185,27 +1251,31 @@ pub fn draw_patch_panel(
 
     let frames = patch_graph_frame_rects(rect);
 
-    let adsr_max_t = inspector
-        .adsr_points
-        .last()
-        .map(|p| p.0)
-        .unwrap_or(0.5)
-        .max(0.05);
-    let adsr_legend = [AudioLegendItem::new("ADSR", VIZ_CYAN)];
-    let adsr_area: PlotArea = draw_audio_frame(
-        font,
-        scene,
-        frames[0],
-        AudioAxesSpec {
-            title: "ADSR",
-            x_range: (0.0, adsr_max_t),
-            x_unit: "s",
-            y_range: (0.0, 1.05),
-            y_unit: "lvl",
-            legend: &adsr_legend,
-        },
-    );
-    adsr_area.draw_polyline(scene, &inspector.adsr_points, VIZ_CYAN, 0.032, 512);
+    if inspector.scope == PatchInspectorScope::Matrix {
+        draw_modulation_matrix(font, scene, frames[0], state);
+    } else {
+        let adsr_max_t = inspector
+            .adsr_points
+            .last()
+            .map(|p| p.0)
+            .unwrap_or(0.5)
+            .max(0.05);
+        let adsr_legend = [AudioLegendItem::new("ADSR", VIZ_CYAN)];
+        let adsr_area: PlotArea = draw_audio_frame(
+            font,
+            scene,
+            frames[0],
+            AudioAxesSpec {
+                title: "ADSR",
+                x_range: (0.0, adsr_max_t),
+                x_unit: "s",
+                y_range: (0.0, 1.05),
+                y_unit: "lvl",
+                legend: &adsr_legend,
+            },
+        );
+        adsr_area.draw_polyline(scene, &inspector.adsr_points, VIZ_CYAN, 0.032, 512);
+    }
 
     let mut m_min = 0.0_f32;
     let mut m_max = 0.0_f32;

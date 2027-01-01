@@ -562,6 +562,8 @@ pub struct EditorState {
     pub cursor_pitch_hz: f32,
     pub selected_note: Option<usize>,
     pub grid_visible_steps: usize,
+    pub hovered_parameter_row: Option<usize>,
+    pub hovered_matrix_cell: Option<(usize, usize)>,
     pub playhead_tick: u32,
     pub inspector: PatchInspector,
     pub patch_library: PatchLibrary,
@@ -618,6 +620,8 @@ impl Default for EditorState {
             cursor_pitch_hz: 261.63,
             selected_note: Some(0),
             grid_visible_steps: score_view::VISIBLE_GRID_STEPS,
+            hovered_parameter_row: None,
+            hovered_matrix_cell: None,
             playhead_tick: 0,
             inspector: PatchInspector::new(),
             patch_library: PatchLibrary::new(),
@@ -2321,6 +2325,8 @@ pub struct EditorApp {
     pub pointer: PointerDispatcher,
     pointer_viewport: Vec2,
     sequencer_drag: Option<SequencerDrag>,
+    parameter_drag: Option<PointerTarget>,
+    overview_drag: Option<GraphViewState>,
     native_live: Option<NativeLiveAudio>,
     native_snapshot: Option<NativeLiveSnapshot>,
     last_note: Option<FmNoteId>,
@@ -2383,6 +2389,8 @@ impl EditorApp {
             pointer: PointerDispatcher::new(),
             pointer_viewport: Vec2::new(1280.0, 720.0),
             sequencer_drag: None,
+            parameter_drag: None,
+            overview_drag: None,
             native_live,
             native_snapshot: None,
             last_note: None,
@@ -3378,6 +3386,22 @@ impl EditorApp {
                     ));
                     row_y -= 0.48;
                 }
+                if self.state.graph_view.page == OverviewGraphPage::TracksEffects {
+                    let y0 = -height * 0.5 + 1.05;
+                    let y1 = height * 0.5 - 2.05;
+                    let px1 = left + (right - left) * 0.31;
+                    let timeline = visualization::grid_2x2((px1 + 0.24, y0, right, y1))[0];
+                    zones.push(pointer::PointerZone::new(
+                        PointerTarget::OverviewTimeline,
+                        self.pointer_rect(
+                            timeline.min.x,
+                            timeline.min.y,
+                            timeline.max.x,
+                            timeline.max.y,
+                        ),
+                        EditorPanel::Overview,
+                    ));
+                }
             }
         } else if self.state.panel == EditorPanel::Sequencer {
             let grid = self.sequencer_grid_geometry();
@@ -3439,6 +3463,67 @@ impl EditorApp {
                         self.pointer_rect(x0, row_bottom, x0 + cell_width, row_top),
                         EditorPanel::Sequencer,
                     ));
+                }
+            }
+        } else if matches!(
+            self.state.panel,
+            EditorPanel::Patches
+                | EditorPanel::SfxVoices
+                | EditorPanel::EffectsMixer
+                | EditorPanel::Capabilities
+        ) {
+            let panel = self.state.panel;
+            let y1 = height * 0.5 - 2.05;
+            let left_w = (right - left)
+                * match panel {
+                    EditorPanel::EffectsMixer => 0.32,
+                    EditorPanel::Capabilities => 0.68,
+                    _ => 0.35,
+                };
+            let px1 = left + left_w;
+            let rows = self.state.row_count();
+            let visible = if panel == EditorPanel::Capabilities {
+                13
+            } else {
+                12
+            };
+            let start_row = score_view::param_scroll_start(self.state.selected_row, rows, visible);
+            let end_row = (start_row + visible).min(rows);
+            let (mut row_y, row_step) = match panel {
+                EditorPanel::EffectsMixer => (y1 - 1.2, 0.56),
+                EditorPanel::Capabilities => (y1 - 1.24, 0.51),
+                _ => (y1 - 1.3, 0.57),
+            };
+            for row in start_row..end_row {
+                zones.push(pointer::PointerZone::new(
+                    PointerTarget::ParameterRow { panel, row },
+                    self.pointer_rect(left + 0.1, row_y - 0.14, px1 - 0.1, row_y + 0.38),
+                    panel,
+                ));
+                row_y -= row_step;
+            }
+            if panel == EditorPanel::Patches
+                && self.state.inspector.scope == PatchInspectorScope::Matrix
+            {
+                let frame =
+                    patch_lab::patch_graph_frame_rects((left, -height * 0.5 + 1.05, right, y1))[0];
+                let cell_w = (frame.max.x - frame.min.x - 0.36) / 4.0;
+                let cell_h = (frame.max.y - frame.min.y - 0.78) / 4.0;
+                for row in 0..4 {
+                    for col in 0..4 {
+                        let x0 = frame.min.x + 0.18 + col as f32 * cell_w;
+                        let cell_y1 = frame.max.y - 0.6 - row as f32 * cell_h;
+                        zones.push(pointer::PointerZone::new(
+                            PointerTarget::PatchMatrixCell { row, col },
+                            self.pointer_rect(
+                                x0,
+                                cell_y1 - cell_h + 0.05,
+                                x0 + cell_w - 0.05,
+                                cell_y1,
+                            ),
+                            EditorPanel::Patches,
+                        ));
+                    }
                 }
             }
         }
@@ -3623,9 +3708,157 @@ impl EditorApp {
         }
     }
 
+    fn click_parameter_row(&mut self, panel: EditorPanel, row: usize) -> Result<(), String> {
+        self.state.selected_row = row.min(self.state.row_count().saturating_sub(1));
+        if panel == EditorPanel::Capabilities {
+            return self.run_app_command(AppCommandKind::ApplyCapability);
+        }
+        let activate = match panel {
+            EditorPanel::Patches => self
+                .state
+                .inspector
+                .param_rows()
+                .get(self.state.selected_row)
+                .is_some_and(|param| {
+                    matches!(
+                        param,
+                        PatchParam::Scope
+                            | PatchParam::LoadLibraryEntry
+                            | PatchParam::SaveToLibrary
+                            | PatchParam::LiveAudition
+                    )
+                }),
+            EditorPanel::EffectsMixer => self
+                .state
+                .fx_settings
+                .param_rows()
+                .get(self.state.selected_row)
+                .is_some_and(|param| {
+                    matches!(
+                        param,
+                        FxMixerParam::FxBus
+                            | FxMixerParam::DelayBypass
+                            | FxMixerParam::ReverbBypass
+                            | FxMixerParam::DistBypass
+                            | FxMixerParam::MasterMute
+                            | FxMixerParam::TrackMute
+                            | FxMixerParam::TrackSolo
+                    )
+                }),
+            _ => false,
+        };
+        if activate {
+            self.state.handle_action(EditorAction::Increase);
+            self.finish_sequencer_edit()?;
+        }
+        Ok(())
+    }
+
+    fn apply_matrix_pointer(
+        &mut self,
+        row: usize,
+        col: usize,
+        position: Vec2,
+    ) -> Result<(), String> {
+        let Some(rect) = self
+            .pointer
+            .zone_rect(PointerTarget::PatchMatrixCell { row, col })
+        else {
+            return Ok(());
+        };
+        let ratio =
+            ((position.x - rect.min.x) / (rect.max.x - rect.min.x).max(0.001)).clamp(0.0, 1.0);
+        let weight = ratio * 16.0 - 8.0;
+        self.state.inspector.matrix_row = row;
+        self.state.inspector.matrix_col = col;
+        if let Some(selected) = self
+            .state
+            .inspector
+            .param_rows()
+            .iter()
+            .position(|param| *param == PatchParam::ModWeight)
+        {
+            self.state.selected_row = selected;
+        }
+        self.state.inspector.set_modulation_weight(row, col, weight);
+        self.finish_sequencer_edit()
+    }
+
+    fn drag_parameter(
+        &mut self,
+        target: PointerTarget,
+        origin: Vec2,
+        current: Vec2,
+    ) -> Result<(), String> {
+        match target {
+            PointerTarget::PatchMatrixCell { row, col } => {
+                self.apply_matrix_pointer(row, col, current)?;
+            }
+            PointerTarget::ParameterRow { panel: _, row } => {
+                self.state.selected_row = row.min(self.state.row_count().saturating_sub(1));
+                let distance = (current.x - origin.x) / 48.0 + (origin.y - current.y) / 24.0;
+                let steps = distance.round() as i32;
+                if steps != 0 {
+                    let action = if steps > 0 {
+                        EditorAction::Increase
+                    } else {
+                        EditorAction::Decrease
+                    };
+                    for _ in 0..steps.unsigned_abs().min(64) {
+                        self.state.handle_action(action);
+                    }
+                    self.finish_sequencer_edit()?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn seek_overview_timeline(&mut self, position: Vec2) {
+        let Some(rect) = self.pointer.zone_rect(PointerTarget::OverviewTimeline) else {
+            return;
+        };
+        if !self.state.graph_view.is_recording() {
+            self.state
+                .graph_view
+                .set_mode(syringa_p::audio::viz::GraphViewMode::Recording {
+                    cursor: self.state.graph_view.cursor,
+                });
+        }
+        let ratio =
+            ((position.x - rect.min.x) / (rect.max.x - rect.min.x).max(0.001)).clamp(0.0, 1.0);
+        let duration = self.state.graph_view.recording_duration_seconds.max(0.05);
+        let window = self.state.graph_view.cursor.window_seconds;
+        self.state
+            .graph_view
+            .seek_recording(ratio * duration - window * 0.5);
+        self.refresh_visualizations();
+    }
+
+    fn wheel_overview_timeline(&mut self, delta: Vec2, shift_down: bool) {
+        if shift_down {
+            let direction = if delta.y != 0.0 { delta.y } else { delta.x };
+            self.state
+                .graph_view
+                .zoom_recording(if direction > 0.0 { 1.25 } else { 0.8 });
+        } else {
+            self.state.graph_view.pan_recording(delta.y * 0.1);
+        }
+        self.refresh_visualizations();
+    }
+
     fn handle_pointer_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
         self.rebuild_pointer_zones();
         let events = self.pointer.process(input);
+        self.state.hovered_parameter_row = match self.pointer.hovered() {
+            Some(PointerTarget::ParameterRow { row, .. }) => Some(row),
+            _ => None,
+        };
+        self.state.hovered_matrix_cell = match self.pointer.hovered() {
+            Some(PointerTarget::PatchMatrixCell { row, col }) => Some((row, col)),
+            _ => None,
+        };
         let shift_down = input.key(Key::ShiftLeft).is_down();
         let mut consumed = false;
         for event in events {
@@ -3678,11 +3911,54 @@ impl EditorApp {
                     self.select_sequencer_note(track, tick);
                     consumed = true;
                 }
+                PointerEvent::Click(PointerTarget::ParameterRow { panel, row }) => {
+                    self.click_parameter_row(panel, row)?;
+                    consumed = true;
+                }
+                PointerEvent::Click(PointerTarget::PatchMatrixCell { row, col }) => {
+                    self.apply_matrix_pointer(row, col, self.pointer.position())?;
+                    consumed = true;
+                }
+                PointerEvent::Click(PointerTarget::OverviewTimeline) => {
+                    self.seek_overview_timeline(self.pointer.position());
+                    consumed = true;
+                }
                 PointerEvent::SecondaryClick(target) => {
                     self.remove_sequencer_target(target)?;
                     consumed = true;
                 }
                 PointerEvent::Wheel { target, delta } => {
+                    if target == PointerTarget::OverviewTimeline {
+                        self.wheel_overview_timeline(delta, shift_down);
+                        consumed = true;
+                        continue;
+                    }
+                    if let PointerTarget::PatchMatrixCell { row, col } = target {
+                        self.state.inspector.adjust_modulation_weight(
+                            row,
+                            col,
+                            delta.y.signum() * 0.2,
+                        );
+                        self.finish_sequencer_edit()?;
+                        consumed = true;
+                        continue;
+                    }
+                    if let PointerTarget::ParameterRow { row, .. } = target {
+                        self.state.selected_row = row.min(self.state.row_count().saturating_sub(1));
+                        if delta.y != 0.0 {
+                            let action = if delta.y > 0.0 {
+                                EditorAction::Increase
+                            } else {
+                                EditorAction::Decrease
+                            };
+                            for _ in 0..(delta.y.abs().ceil() as usize).clamp(1, 64) {
+                                self.state.handle_action(action);
+                            }
+                            self.finish_sequencer_edit()?;
+                        }
+                        consumed = true;
+                        continue;
+                    }
                     if matches!(
                         target,
                         PointerTarget::SequencerCell { .. }
@@ -3716,18 +3992,41 @@ impl EditorApp {
                 }
                 PointerEvent::DragCancel { .. } => {
                     self.sequencer_drag = None;
+                    self.parameter_drag = None;
+                    if let Some(graph) = self.overview_drag.take() {
+                        self.state.graph_view = graph;
+                        self.refresh_visualizations();
+                    }
                     consumed = true;
                 }
-                PointerEvent::DragStart { target, .. } => {
-                    self.begin_sequencer_drag(target, shift_down);
-                }
+                PointerEvent::DragStart { target, .. } => match target {
+                    PointerTarget::ParameterRow { .. } | PointerTarget::PatchMatrixCell { .. } => {
+                        self.parameter_drag = Some(target);
+                    }
+                    PointerTarget::OverviewTimeline => {
+                        self.overview_drag = Some(self.state.graph_view);
+                    }
+                    _ => self.begin_sequencer_drag(target, shift_down),
+                },
                 PointerEvent::DragMove { current, .. } => {
-                    self.move_sequencer_drag(current);
+                    if self.overview_drag.is_some() {
+                        self.seek_overview_timeline(current);
+                    } else {
+                        self.move_sequencer_drag(current);
+                    }
                 }
                 PointerEvent::DragEnd {
-                    origin, current, ..
+                    target,
+                    origin,
+                    current,
                 } => {
-                    self.end_sequencer_drag(origin, current)?;
+                    if self.parameter_drag.take() == Some(target) {
+                        self.drag_parameter(target, origin, current)?;
+                    } else if self.overview_drag.take().is_some() {
+                        self.seek_overview_timeline(current);
+                    } else {
+                        self.end_sequencer_drag(origin, current)?;
+                    }
                     consumed = true;
                 }
             }
@@ -3903,7 +4202,7 @@ impl EditorApp {
                 break;
             }
             let selected_row = offset == selected;
-            if selected_row {
+            if selected_row || self.state.hovered_parameter_row == Some(offset) {
                 score_view::fill_rect(
                     scene,
                     x0 + 0.1,
@@ -4752,7 +5051,7 @@ impl EditorApp {
             let mut y = box_top - 1.2;
             for row in start_row..end_row {
                 let (label, value, _) = self.state.row_label_value(row);
-                if row == selected {
+                if row == selected || self.state.hovered_parameter_row == Some(row) {
                     score_view::fill_rect(
                         scene,
                         left + 0.1,

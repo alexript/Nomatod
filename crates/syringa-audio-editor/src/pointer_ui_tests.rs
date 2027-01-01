@@ -81,7 +81,10 @@ fn tabs_resource_rows_wheel_and_vector_cursor_work_without_gpu() {
 
 fn zone_center(app: &mut EditorApp, target: PointerTarget) -> Vec2 {
     app.rebuild_pointer_zones();
-    let rect = app.pointer.zone_rect(target).expect("pointer zone");
+    let rect = app
+        .pointer
+        .zone_rect(target)
+        .unwrap_or_else(|| panic!("missing pointer zone {target:?}"));
     (rect.min + rect.max) * 0.5
 }
 
@@ -291,4 +294,254 @@ fn sequencer_move_duration_velocity_drags_commit_once_and_escape_cancels() {
         serde_json::to_string(&app.state.project).unwrap(),
         before_cancel
     );
+}
+
+fn drag(app: &mut EditorApp, input: &mut Input, origin: Vec2, current: Vec2, shift: bool) {
+    input.set_cursor_inside(true);
+    input.set_key(Key::ShiftLeft, shift);
+    input.set_cursor_position(origin);
+    input.set_mouse_button(MouseButton::Left, true);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_cursor_position(current);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_mouse_button(MouseButton::Left, false);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::ShiftLeft, false);
+    input.snapshot();
+}
+
+#[test]
+fn patch_rows_matrix_and_library_accept_mouse_without_gpu() {
+    let mut app = EditorApp::new(false).unwrap();
+    let mut input = Input::new();
+    app.state.handle_action(crate::EditorAction::SelectPanel(1));
+    let attack_row = app
+        .state
+        .inspector
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::PatchParam::Attack)
+        .unwrap();
+    let origin = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::Patches,
+            row: attack_row,
+        },
+    );
+    let before = app.state.inspector.patch;
+    drag(
+        &mut app,
+        &mut input,
+        origin,
+        origin + Vec2::new(48.0, 0.0),
+        false,
+    );
+    assert_ne!(app.state.inspector.patch, before);
+    assert!(app.state.inspector.patch.validate().is_ok());
+
+    app.state.inspector.scope = crate::PatchInspectorScope::Library;
+    let load_row = app
+        .state
+        .inspector
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::PatchParam::LoadLibraryEntry)
+        .unwrap();
+    app.state.inspector.library_index = 1;
+    let expected = app.state.patch_library.entry(1).unwrap().patch;
+    let load = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::Patches,
+            row: load_row,
+        },
+    );
+    click(&mut app, &mut input, load);
+    assert_eq!(app.state.inspector.patch, expected);
+
+    app.state.inspector.scope = crate::PatchInspectorScope::Matrix;
+    let cell = zone_center(&mut app, PointerTarget::PatchMatrixCell { row: 2, col: 1 });
+    let rect = app
+        .pointer
+        .zone_rect(PointerTarget::PatchMatrixCell { row: 2, col: 1 })
+        .unwrap();
+    click(
+        &mut app,
+        &mut input,
+        Vec2::new(rect.min.x + (rect.max.x - rect.min.x) * 0.75, cell.y),
+    );
+    assert_eq!(app.state.inspector.matrix_row, 2);
+    assert_eq!(app.state.inspector.matrix_col, 1);
+    assert!((app.state.inspector.patch.modulation[2][1] - 4.0).abs() < 0.001);
+
+    let before_cancel = app.state.inspector.patch.modulation[2][1];
+    input.set_cursor_position(cell);
+    input.set_mouse_button(MouseButton::Left, true);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_cursor_position(rect.min);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::Escape, true);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::Escape, false);
+    input.set_mouse_button(MouseButton::Left, false);
+    app.handle_input(&input.snapshot()).unwrap();
+    assert_eq!(app.state.inspector.patch.modulation[2][1], before_cancel);
+
+    drag(
+        &mut app,
+        &mut input,
+        cell,
+        Vec2::new(rect.min.x + (rect.max.x - rect.min.x) * 0.25, cell.y),
+        false,
+    );
+    assert!((app.state.inspector.patch.modulation[2][1] + 4.0).abs() < 0.001);
+}
+
+#[test]
+fn sfx_fx_and_overview_controls_use_existing_models() {
+    let mut app = EditorApp::new(false).unwrap();
+    let mut input = Input::new();
+    app.state.handle_action(crate::EditorAction::SelectPanel(4));
+    let frequency_row = app
+        .state
+        .sfx
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::SfxParam::Frequency)
+        .unwrap();
+    let frequency_origin = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::SfxVoices,
+            row: frequency_row,
+        },
+    );
+    let frequency_before = app.state.sfx.resource.frequency;
+    drag(
+        &mut app,
+        &mut input,
+        frequency_origin,
+        frequency_origin + Vec2::new(48.0, 0.0),
+        false,
+    );
+    assert!(app.state.sfx.resource.frequency > frequency_before);
+
+    app.state.handle_action(crate::EditorAction::SelectPanel(3));
+    let volume_row = app
+        .state
+        .fx_settings
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::FxMixerParam::MusicVolume)
+        .unwrap();
+    app.state.selected_row = volume_row;
+    let volume_origin = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::EffectsMixer,
+            row: volume_row,
+        },
+    );
+    let volume_before = app.state.fx_settings.music_volume;
+    drag(
+        &mut app,
+        &mut input,
+        volume_origin,
+        volume_origin + Vec2::new(48.0, 0.0),
+        false,
+    );
+    assert!(app.state.fx_settings.music_volume > volume_before);
+    let mute_row = app
+        .state
+        .fx_settings
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::FxMixerParam::MasterMute)
+        .unwrap();
+    let mute = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::EffectsMixer,
+            row: mute_row,
+        },
+    );
+    click(&mut app, &mut input, mute);
+    assert!(app.state.muted);
+    let bypass_row = app
+        .state
+        .fx_settings
+        .param_rows()
+        .iter()
+        .position(|param| *param == crate::FxMixerParam::DelayBypass)
+        .unwrap();
+    let bypass = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::EffectsMixer,
+            row: bypass_row,
+        },
+    );
+    click(&mut app, &mut input, bypass);
+    assert!(app.state.fx_settings.active_bus_params().delay_bypass);
+
+    app.state.handle_action(crate::EditorAction::SelectPanel(5));
+    let activation_before = app.state.capability_activation_count;
+    let capability = zone_center(
+        &mut app,
+        PointerTarget::ParameterRow {
+            panel: EditorPanel::Capabilities,
+            row: 0,
+        },
+    );
+    click(&mut app, &mut input, capability);
+    assert!(app.state.capability_activation_count > activation_before);
+
+    app.state.handle_action(crate::EditorAction::SelectPanel(0));
+    app.state.graph_view.page = crate::OverviewGraphPage::TracksEffects;
+    app.transport_play_pause();
+    for _ in 0..5 {
+        app.advance_live(0.2);
+    }
+    let timeline = zone_center(&mut app, PointerTarget::OverviewTimeline);
+    let rect = app
+        .pointer
+        .zone_rect(PointerTarget::OverviewTimeline)
+        .unwrap();
+    click(
+        &mut app,
+        &mut input,
+        Vec2::new(rect.min.x + (rect.max.x - rect.min.x) * 0.75, timeline.y),
+    );
+    assert!(app.state.graph_view.is_recording());
+    assert!(
+        app.state.graph_view.cursor.start_seconds > 0.0,
+        "duration={} cursor={:?} position={:?} rect={rect:?}",
+        app.state.graph_view.recording_duration_seconds,
+        app.state.graph_view.cursor,
+        app.pointer.position()
+    );
+    let before_pan = app.state.graph_view.cursor.start_seconds;
+    input.add_wheel_delta(Vec2::new(0.0, -1.0));
+    app.handle_input(&input.snapshot()).unwrap();
+    assert!(app.state.graph_view.cursor.start_seconds < before_pan);
+    input.set_key(Key::ShiftLeft, true);
+    input.add_wheel_delta(Vec2::new(1.0, 0.0));
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::ShiftLeft, false);
+    input.snapshot();
+    assert!(app.state.graph_view.cursor.window_seconds < 0.5);
+
+    let before_cancel = app.state.graph_view;
+    input.set_cursor_position(timeline);
+    input.set_mouse_button(MouseButton::Left, true);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_cursor_position(Vec2::new(rect.min.x, timeline.y));
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::Escape, true);
+    app.handle_input(&input.snapshot()).unwrap();
+    input.set_key(Key::Escape, false);
+    input.set_mouse_button(MouseButton::Left, false);
+    app.handle_input(&input.snapshot()).unwrap();
+    assert_eq!(app.state.graph_view, before_cancel);
 }

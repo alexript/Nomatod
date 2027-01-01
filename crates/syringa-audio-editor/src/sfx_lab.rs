@@ -719,7 +719,7 @@ pub fn draw_sfx_panel(
         } else {
             sfx.param_label_value(*param)
         };
-        if row == selected {
+        if row == selected || state.hovered_parameter_row == Some(row) {
             fill_rect(
                 scene,
                 x0 + 0.1,

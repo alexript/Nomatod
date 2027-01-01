@@ -41,6 +41,15 @@ pub enum PointerTarget {
         note_index: usize,
         tick: u32,
     },
+    ParameterRow {
+        panel: EditorPanel,
+        row: usize,
+    },
+    PatchMatrixCell {
+        row: usize,
+        col: usize,
+    },
+    OverviewTimeline,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
