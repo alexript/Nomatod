@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::vector::{Transform2, VectorPath, VectorPoint};
 
 const SMOKE_RESOURCE: &str = include_str!("../../assets/fonts/neurocast-smoke.json");
+const CORE_RESOURCE: &str = include_str!("../../assets/fonts/neurocast-core.json");
 const MAX_COORDINATE_EMS: f32 = 4.0;
 
 /// A complete Neurocast font resource. Coordinates and advances use font units.
@@ -214,6 +215,11 @@ impl NeurocastResource {
         Self::from_json(SMOKE_RESOURCE).expect("built-in Neurocast smoke resource must be valid")
     }
 
+    /// Loads the embedded ASCII, Latin-1, Latin Extended-A, and Greek core set.
+    pub fn core() -> Self {
+        Self::from_json(CORE_RESOURCE).expect("embedded Neurocast core resource must be valid")
+    }
+
     /// Validates identifiers, Unicode mappings, geometry, advances, and references.
     pub fn validate(&self) -> Result<(), NeurocastError> {
         if self.schema_version != 1 {
@@ -309,6 +315,23 @@ impl NeurocastResource {
             }
             None => self.resolve_internal(&self.fallback, &mut Vec::new(), true),
         }
+    }
+
+    /// Resolves every mapped codepoint after one shared validation pass.
+    pub fn resolve_all(&self) -> Result<BTreeMap<u32, ResolvedGlyph>, NeurocastError> {
+        self.validate()?;
+        self.glyphs
+            .iter()
+            .map(|glyph| (glyph, false))
+            .chain(self.marks.iter().map(|mark| (&mark.glyph, true)))
+            .filter_map(|(glyph, is_mark)| {
+                glyph.codepoint.map(|codepoint| (glyph, codepoint, is_mark))
+            })
+            .map(|(glyph, codepoint, is_mark)| {
+                self.resolve_internal(glyph, &mut Vec::new(), is_mark)
+                    .map(|resolved| (codepoint, resolved))
+            })
+            .collect()
     }
 
     fn validate_metrics(&self) -> Result<(), NeurocastError> {
@@ -791,6 +814,152 @@ mod tests {
         let scaled = font.resolve_id("smoke.scaled").unwrap();
         assert_eq!(scaled.advance, curve.advance * 0.5);
         assert_eq!(scaled.strokes.len(), curve.strokes.len());
+    }
+
+    #[test]
+    fn core_resource_covers_ascii_latin_and_greek_with_distinct_forms() {
+        let font = NeurocastResource::core();
+        let resolved = font.resolve_all().unwrap();
+        let required = (0x20..=0x7e)
+            .chain(0xa0..=0xff)
+            .chain(0x100..=0x17f)
+            .chain((0x391..=0x3a9).filter(|codepoint| *codepoint != 0x3a2))
+            .chain(0x3b1..=0x3c9);
+        for codepoint in required {
+            assert!(
+                resolved.contains_key(&codepoint),
+                "missing U+{codepoint:04X}"
+            );
+        }
+        assert!(resolved[&0x20].strokes.is_empty());
+        assert!(resolved[&0xa0].strokes.is_empty());
+        let digit_advances: BTreeSet<u32> = ('0'..='9')
+            .map(|digit| (resolved[&(digit as u32)].advance * 1000.0).round() as u32)
+            .collect();
+        assert_eq!(digit_advances, BTreeSet::from([600]));
+        assert_ne!(resolved[&('I' as u32)], resolved[&('l' as u32)]);
+        assert_ne!(resolved[&('I' as u32)], resolved[&('1' as u32)]);
+        assert_ne!(resolved[&('l' as u32)], resolved[&('1' as u32)]);
+        assert_ne!(resolved[&('O' as u32)], resolved[&('0' as u32)]);
+        assert_eq!(
+            resolved[&('m' as u32)].strokes.len(),
+            resolved[&('r' as u32)].strokes.len() + resolved[&('n' as u32)].strokes.len()
+        );
+        assert!(resolved[&('Á' as u32)].strokes.len() > resolved[&('A' as u32)].strokes.len());
+        assert_eq!(
+            resolved[&('Á' as u32)].advance,
+            resolved[&('A' as u32)].advance
+        );
+        assert_eq!(
+            resolved[&('Ά' as u32)].strokes.len(),
+            resolved[&('Α' as u32)].strokes.len() + 1
+        );
+
+        let round_bounds = bounds(&resolved[&('O' as u32)]);
+        let flat_bounds = bounds(&resolved[&('H' as u32)]);
+        let round_y: Vec<f32> = round_bounds
+            .iter()
+            .flat_map(|(minimum, maximum)| [minimum.y, maximum.y])
+            .collect();
+        let flat_y: Vec<f32> = flat_bounds
+            .iter()
+            .flat_map(|(minimum, maximum)| [minimum.y, maximum.y])
+            .collect();
+        let minimum = |values: &[f32]| values.iter().copied().fold(f32::INFINITY, f32::min);
+        let maximum = |values: &[f32]| values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        assert!(minimum(&round_y) < minimum(&flat_y));
+        assert!(maximum(&round_y) > maximum(&flat_y));
+        for glyph in resolved.values() {
+            assert!(glyph.advance.is_finite() && glyph.advance >= 0.0);
+            for stroke in &glyph.strokes {
+                assert!(stroke.width.is_finite() && stroke.width > 0.0);
+                if let Some((minimum, maximum)) = stroke.path.bounds(Transform2::IDENTITY) {
+                    assert!(
+                        [minimum.x, minimum.y, maximum.x, maximum.y]
+                            .into_iter()
+                            .all(f32::is_finite)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn core_resource_exports_cpu_only_svg_specimens() {
+        use crate::graphics::vector::{Camera2, Paint, Scene, Stroke};
+        use crate::graphics::{Color, save_scene_svg};
+
+        let font = NeurocastResource::core();
+        let resolved = font.resolve_all().unwrap();
+        let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/visual-diagnostics/fonts");
+        let mut scene = Scene::new(
+            Color::rgba(0.025, 0.035, 0.055, 1.0),
+            Camera2 {
+                center: VectorPoint::new(800.0, 500.0),
+                viewport: VectorPoint::new(1600.0, 1000.0),
+                world_height: 1000.0,
+            },
+        );
+        for (index, glyph) in font.glyphs.iter().enumerate() {
+            let resolved = &resolved[&glyph.codepoint.unwrap()];
+            let transform = Transform2 {
+                translation: VectorPoint::new(
+                    30.0 + (index % 20) as f32 * 78.0,
+                    900.0 - (index / 20) as f32 * 45.0,
+                ),
+                scale: VectorPoint::new(45.0, 45.0),
+                ..Transform2::IDENTITY
+            };
+            for stroke in &resolved.strokes {
+                scene.draw(
+                    stroke.path.clone(),
+                    transform,
+                    Paint::Stroke(Stroke {
+                        color: Color::rgba(0.65, 0.95, 0.88, 1.0),
+                        width: stroke.width,
+                    }),
+                );
+            }
+        }
+        let mesh = scene.tessellate().unwrap();
+        assert!(!mesh.indices.is_empty());
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|vertex| vertex.position.into_iter().all(f32::is_finite))
+        );
+        save_scene_svg(&scene, 1600, 1000, output.join("neurocast-core.svg")).unwrap();
+
+        let mut pairs = Scene::new(
+            Color::rgba(0.025, 0.035, 0.055, 1.0),
+            Camera2 {
+                center: VectorPoint::new(600.0, 120.0),
+                viewport: VectorPoint::new(1200.0, 240.0),
+                world_height: 240.0,
+            },
+        );
+        let mut x = 30.0;
+        for character in ['I', 'l', '1', 'O', '0', 'r', 'n', 'm', 'C', 'G', 'c', 'e'] {
+            let glyph = &resolved[&(character as u32)];
+            let transform = Transform2 {
+                translation: VectorPoint::new(x, 55.0),
+                scale: VectorPoint::new(120.0, 120.0),
+                ..Transform2::IDENTITY
+            };
+            for stroke in &glyph.strokes {
+                pairs.draw(
+                    stroke.path.clone(),
+                    transform,
+                    Paint::Stroke(Stroke {
+                        color: Color::rgba(0.95, 0.8, 0.45, 1.0),
+                        width: stroke.width,
+                    }),
+                );
+            }
+            x += glyph.advance * 120.0 + 20.0;
+        }
+        save_scene_svg(&pairs, 1200, 240, output.join("neurocast-core-pairs.svg")).unwrap();
     }
 
     #[test]
