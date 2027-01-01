@@ -5,8 +5,10 @@ kind: task
 title: Реализовать проектное хранилище редактора, undo/redo и атомарные JSON
 priority: 2109
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MPBHY7AKBH2AQHB76R45N
 created_at: 2027-01-01T12:48:15.5892655Z
-updated_at: 2027-01-01T12:48:15.5892655Z
+updated_at: 2027-01-01T12:49:43.3500356Z
 completed_at: null
 reopened_at: null
 deleted_at: null
