@@ -5,8 +5,10 @@ kind: task
 title: Пересоздать Arden Vale — узкую вертикаль и точную стабилизацию
 priority: 2041
 parent: STO-01MB8KPNZN5GFSXQR7SZT3H6ST
+depends_on:
+    - TSK-01MB8KV8Y6MRHW3CHTREBYT8V7
 created_at: 2027-01-01T12:33:28.4406696Z
-updated_at: 2027-01-01T12:33:28.4406696Z
+updated_at: 2027-01-01T12:37:04.6473187Z
 completed_at: null
 reopened_at: null
 deleted_at: null
