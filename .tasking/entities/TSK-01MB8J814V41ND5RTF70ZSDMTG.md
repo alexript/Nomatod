@@ -7,9 +7,10 @@ priority: 30
 parent: STO-01MB8J7GNVYRV5GYCKJGBS28EQ
 depends_on:
     - TSK-01MB8J7TRMSSW9VJJZHRS53P9G
+result: 'Коммит 20386d7 Document the music editor user workflow. Добавлен английский `crates/syringa-audio-editor/docs/user-guide.md`: quick start, все 6 панелей, track/pattern/section/loop editing, FM operators/matrix/library, SFX, FX/mixer, Live/Recording/export, resource browser и undo/redo; полный CLI reference со всеми текущими флагами (--project, window/pointer/overview-audio/scenario/ui-snapshot/resource/resource-e2e, music/sfx-id, version/help), keyboard/gamepad/mouse tables, resource schemas и troubleshooting. README содержит quick start, ссылку на гайд и новые native diagnostic commands. AGENTS.md ссылается на оба документа. Инструкции mouse/панелей соответствуют ранее пройденному native pointer-smoke (37/37 на реальном окне), CLI сверен с фактическим `cargo run -p syringa-audio-editor -- --help`. Изменения только docs/README/AGENTS. Пройдены fmt/diff check, clippy --workspace --all-targets -D warnings и cargo test --workspace -- --test-threads=1 (252 Nomatod + 6 bin, 80 editor, 196 engine, integration/doc tests). git status чистый.'
 created_at: 2027-01-01T12:05:28.3478546Z
-updated_at: 2027-01-01T12:05:35.1331701Z
-completed_at: null
+updated_at: 2027-01-01T19:15:55.5640993Z
+completed_at: 2027-01-01T19:15:55.5640993Z
 reopened_at: null
 deleted_at: null
 ---

@@ -6,8 +6,8 @@ title: 09. Мышь и документация пользователя ред�
 priority: 30
 parent: EPI-01MB5QW48XAP0ZFJP0740T5S04
 created_at: 2027-01-01T12:05:11.4836835Z
-updated_at: 2027-01-01T12:05:11.4836835Z
-completed_at: null
+updated_at: 2027-01-01T19:15:55.5640993Z
+completed_at: 2027-01-01T19:15:55.5640993Z
 reopened_at: null
 deleted_at: null
 ---
