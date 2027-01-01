@@ -5,8 +5,10 @@ kind: subtask
 title: Принять реальные игровые и editor экраны
 priority: 30
 parent: TSK-01MB8N27N2SY0ST64HP1F5N0RT
+depends_on:
+    - SUB-01MB9ND8RVCTYZ3V7TXDMYPBPZ
 created_at: 2027-01-01T22:20:10.7056059Z
-updated_at: 2027-01-01T22:20:10.7056059Z
+updated_at: 2027-01-01T22:20:25.2647445Z
 completed_at: null
 reopened_at: null
 deleted_at: null
