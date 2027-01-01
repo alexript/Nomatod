@@ -5,8 +5,10 @@ kind: task
 title: Реализовать песочницу поведения с реальной симуляцией
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
+depends_on:
+    - TSK-01MB8NCSB07CTN8HJVHW8GSXKT
 created_at: 2027-01-01T13:00:30.6352816Z
-updated_at: 2027-01-01T13:00:30.6352816Z
+updated_at: 2027-01-01T13:00:41.0581921Z
 completed_at: null
 reopened_at: null
 deleted_at: null
