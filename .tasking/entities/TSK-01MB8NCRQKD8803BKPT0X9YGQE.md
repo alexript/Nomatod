@@ -5,8 +5,10 @@ kind: task
 title: Создать каркас редактора nomatod-entity-editor
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
+depends_on:
+    - TSK-01MB8NCQZS1GAMXZ7CH239VCKN
 created_at: 2027-01-01T13:00:29.2996632Z
-updated_at: 2027-01-01T13:00:29.2996632Z
+updated_at: 2027-01-01T13:00:39.8937589Z
 completed_at: null
 reopened_at: null
 deleted_at: null
