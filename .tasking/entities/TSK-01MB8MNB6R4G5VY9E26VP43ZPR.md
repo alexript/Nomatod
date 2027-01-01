@@ -5,8 +5,10 @@ kind: task
 title: Спроектировать пространственную норму и маршрутные графы пяти уровней
 priority: 2101
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNAKZM8QCSGYA14SSE20Y
 created_at: 2027-01-01T12:47:41.7847471Z
-updated_at: 2027-01-01T12:47:41.7847471Z
+updated_at: 2027-01-01T12:49:37.7968151Z
 completed_at: null
 reopened_at: null
 deleted_at: null
