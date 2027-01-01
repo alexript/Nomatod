@@ -5,8 +5,10 @@ kind: task
 title: Добавить структурный валидатор графа, ссылок и обязательной доступности
 priority: 2105
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNC9TGYV0SHTTH7VDHE8S
 created_at: 2027-01-01T12:47:47.6716726Z
-updated_at: 2027-01-01T12:47:47.6716726Z
+updated_at: 2027-01-01T12:49:40.6600672Z
 completed_at: null
 reopened_at: null
 deleted_at: null
