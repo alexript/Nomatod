@@ -5,8 +5,14 @@ kind: task
 title: Провести финальную приёмку текстовых экранов и обновить документацию
 priority: 35
 parent: STO-01MB8NV2NJAJJP0508ATQME2VP
+depends_on:
+    - TSK-01MB8NVPBQAJRT2GHYA16J73MY
+    - TSK-01MB8NVW467AERKH84RDBKEX9Y
+    - TSK-01MB8NW0EVFP25S81Z74YSDZBS
+    - TSK-01MB8NW7FVPB96SBTK2VTWHC3N
+    - TSK-01MB8NWBNPBW8FN5KW7VPTGH2B
 created_at: 2027-01-01T13:09:07.7957789Z
-updated_at: 2027-01-01T13:09:07.7957789Z
+updated_at: 2027-01-01T13:10:03.9009338Z
 completed_at: null
 reopened_at: null
 deleted_at: null
