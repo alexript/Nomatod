@@ -252,7 +252,7 @@ fn run_source(source: Source) -> Result<Signature, String> {
         CampaignScreens::new(levels, operators, 6).map_err(|error| error.to_string())?;
     let localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
         .map_err(|error| error.to_string())?;
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let mut scene = Scene::new(
         Color::rgba(0.0, 0.0, 0.0, 1.0),
         Camera2 {

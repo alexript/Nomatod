@@ -622,7 +622,7 @@ fn run() -> Result<(), String> {
 
     let mut png_exported = false;
     if let (Ok(font), Ok(mut renderer)) =
-        (VectorFont::roboto(), OffscreenSceneRenderer::new(1_280, 720))
+        (VectorFont::neurocast(), OffscreenSceneRenderer::new(1_280, 720))
     {
         let music_scene = music_spec.to_scene(&font, &scene_opts);
         let sfx_scene = sfx_spec.to_scene(&font, &scene_opts);

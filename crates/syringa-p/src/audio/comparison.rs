@@ -1555,7 +1555,7 @@ mod tests {
             config: cfg.clone(),
             ..SpectrogramCompareOptions::default()
         };
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
 
         for case in defect_cases() {
             let expected = case.expected_override.as_deref().unwrap_or(&base);

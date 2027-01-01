@@ -48,7 +48,7 @@ struct Renderer {
 impl Renderer {
     fn new() -> Result<Self, String> {
         Ok(Self {
-            font: VectorFont::roboto().map_err(|error| error.to_string())?,
+            font: VectorFont::neurocast().map_err(|error| error.to_string())?,
             localizer: Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
                 .map_err(|error| error.to_string())?,
             scene: Scene::new(

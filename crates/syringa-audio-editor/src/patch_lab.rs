@@ -1754,7 +1754,7 @@ mod tests {
         assert_ne!(inspector.signal_envelope_points, sig0);
 
         // Engine-drawn graph frames have valid plot rects and map points inside.
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         app.handle_action(EditorAction::SelectPanel(1)).unwrap();
         for scope in PatchInspectorScope::ALL {
@@ -2038,7 +2038,7 @@ mod tests {
 
     #[test]
     fn patch_panel_draw_tessellates_for_all_scopes_and_extreme_rows() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         app.handle_action(EditorAction::SelectPanel(1)).unwrap();
         for scope in PatchInspectorScope::ALL {

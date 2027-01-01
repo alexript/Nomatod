@@ -132,7 +132,7 @@ pub fn run_editor_acceptance_scenario(
     let spectrogram_time_bins = spec.matrix.time_bins;
     let spectrogram_peak_db = spec.peak_level_db();
 
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let mut scene = Scene::new(
         Color::rgba(0.035, 0.047, 0.075, 1.0),
         Camera2 {

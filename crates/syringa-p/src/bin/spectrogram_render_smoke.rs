@@ -111,7 +111,7 @@ fn run_smoke() -> Result<String, String> {
         height: 600.0,
         ..SpectrogramSceneOptions::default()
     };
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let scene = log_view.to_scene(&font, &options);
     let mesh = scene.tessellate().map_err(|error| error.to_string())?;
     if mesh.indices.is_empty() {

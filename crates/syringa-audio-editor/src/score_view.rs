@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn fitted_text_respects_max_width() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let long = "This is a very long tracker label that must not overflow the column";
         let fitted = truncate_to_width(&font, long, 0.22, 2.0);
         assert!(fitted.chars().count() < long.chars().count());

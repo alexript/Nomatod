@@ -138,7 +138,7 @@ impl NomatodApplication {
         menu.set_settings_menu(SettingsMenu::new(settings.clone(), vec!["en".to_owned()]));
         let localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
             .map_err(|error| ApplicationError(format!("English UI localization: {error}")))?;
-        let font = VectorFont::roboto()
+        let font = VectorFont::neurocast()
             .map_err(|error| ApplicationError(format!("embedded vector font: {error}")))?;
         let mut audio = ApplicationAudio::new(&operators[0], 0, settings.clone())
             .map_err(|error| ApplicationError(format!("audio initialization: {error}")))?;

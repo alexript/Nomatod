@@ -478,7 +478,7 @@ pub fn run_audio_coverage_matrix(
     out_dir: &Path,
 ) -> AudioCoverageReport {
     let mut items: Vec<AudioCoverageItemResult> = Vec::new();
-    let font = match VectorFont::roboto() {
+    let font = match VectorFont::neurocast() {
         Ok(font) => font,
         Err(error) => {
             return AudioCoverageReport {
@@ -549,7 +549,7 @@ pub fn run_sfx_catalog_coverage(
     patch_catalog: &[PatchResource],
     out_dir: &Path,
 ) -> AudioCoverageReport {
-    let font = VectorFont::roboto().expect("Roboto font embedded");
+    let font = VectorFont::neurocast().expect("Neurocast font embedded");
     let mut renderer =
         OffscreenSceneRenderer::new(PANEL_WIDTH, PANEL_HEIGHT).expect("offscreen renderer");
     std::fs::create_dir_all(out_dir).expect("coverage output dir");

@@ -2,7 +2,7 @@
 //!
 //! UI approach: native window and fixed-tick loop via `syringa_p::app::run_game`,
 //! vector geometry through `Scene`/`VectorPath` tessellated by the engine's wgpu
-//! renderer, text outlines through `VectorFont::roboto()`/`TextRun`, and full
+//! renderer, text outlines through `VectorFont::neurocast()`/`TextRun`, and full
 //! keyboard and gamepad navigation via `InputSnapshot` (mouse optional).
 
 use syringa_p::audio::spectrogram::{Spectrogram, SpectrogramAnalyzer, SpectrogramConfig};
@@ -5426,7 +5426,7 @@ mod tests {
 
     #[test]
     fn vector_ui_scene_tessellates_for_every_panel() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         for panel in EditorPanel::ALL {
             app.state.handle_action(EditorAction::SelectPanel(
@@ -5650,7 +5650,7 @@ mod tests {
 
     #[test]
     fn all_panels_and_sequencer_states_tessellate_finite() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         let camera = syringa_p::graphics::vector::Camera2 {
             center: VectorPoint::default(),
@@ -5858,7 +5858,7 @@ mod live_ui_tests {
 
     #[test]
     fn overview_and_effects_mixer_draw_with_voice_panel_finite() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         app.handle_action(EditorAction::TransportPlayPause).unwrap();
         app.advance_live(0.25);
@@ -5965,7 +5965,7 @@ mod graph_ui_tests {
         assert!((dur0 - dur1).abs() > 0.005, "dur0={dur0} dur1={dur1}");
 
         // Shared draw path: draw Signal page in Live and Recording (2 tessellations).
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         app.state.graph_view.page = OverviewGraphPage::Signal;
         for recording in [false, true] {
             if recording {

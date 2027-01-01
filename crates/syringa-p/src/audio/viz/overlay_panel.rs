@@ -896,7 +896,7 @@ mod tests {
             });
         }
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut overlay = AudioDebugOverlay::new(sr, 4.0);
         overlay.set_enabled(true);
         overlay.snapshot = AudioDiagnosticsSnapshot::from_telemetry(&telemetry);
@@ -986,7 +986,7 @@ mod tests {
         assert_eq!(snap.metrics.underrun_count, 3);
         assert_eq!(snap.metrics.budget_overruns, 5);
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let camera = Camera2 {
             center: VectorPoint::default(),
             viewport: VectorPoint::new(1200.0, 800.0),

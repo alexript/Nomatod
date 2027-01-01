@@ -993,7 +993,7 @@ mod tests {
         );
         history.record(0.05, &music_snapshot);
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut scene = make_test_scene();
         let rect = UiRect::new(VectorPoint::new(-6.0, -3.0), VectorPoint::new(6.0, 3.0));
         let summary = draw_voice_polyphony_panel(
@@ -1130,7 +1130,7 @@ mod tests {
         );
         assert_eq!(anomalies.missing_off_count, 2);
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut scene = make_test_scene();
         let rect = UiRect::new(VectorPoint::new(-6.0, -3.0), VectorPoint::new(6.0, 3.0));
         let summary = draw_note_timeline_panel(
@@ -1197,7 +1197,7 @@ mod tests {
                 active_instances: 7,
             },
         ];
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut scene = make_test_scene();
         let rect = UiRect::new(VectorPoint::new(-6.0, -3.0), VectorPoint::new(6.0, 3.0));
         let summary = draw_sfx_events_panel(

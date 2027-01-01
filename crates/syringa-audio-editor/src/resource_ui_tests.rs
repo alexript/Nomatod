@@ -277,7 +277,7 @@ fn gamepad_save_revert_music_persistence_drafts_and_validation_draw() {
 
     let mut app = EditorApp::new(false).unwrap();
     app.set_resource_workspace(ws);
-    let font = VectorFont::roboto().unwrap();
+    let font = VectorFont::neurocast().unwrap();
     let mut input = Input::new();
     let pad = GamepadId(7);
 

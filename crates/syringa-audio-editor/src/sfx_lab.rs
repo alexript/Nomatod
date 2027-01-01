@@ -1234,7 +1234,7 @@ mod tests {
         let mut app = EditorApp::new(false).unwrap();
         app.handle_action(EditorAction::SelectPanel(4)).unwrap();
         app.state.sfx.resource.frequency = -1.0;
-        let font = syringa_p::graphics::text::VectorFont::roboto().unwrap();
+        let font = syringa_p::graphics::text::VectorFont::neurocast().unwrap();
         let mut scene = syringa_p::graphics::vector::Scene::new(
             Color::rgba(0.0, 0.0, 0.0, 1.0),
             syringa_p::graphics::vector::Camera2 {
@@ -1412,7 +1412,7 @@ mod tests {
         assert_ne!(app.state.muted, muted0);
 
         // Draw across both patch sources and row positions.
-        let font = syringa_p::graphics::text::VectorFont::roboto().unwrap();
+        let font = syringa_p::graphics::text::VectorFont::neurocast().unwrap();
         for inline in [false, true] {
             if inline {
                 assert!(

@@ -706,7 +706,7 @@ mod tests {
             }
         }
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut scene = Scene::new(
             crate::graphics::Color::rgba(0.0, 0.0, 0.0, 1.0),
             Camera2 {

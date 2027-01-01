@@ -1691,7 +1691,7 @@ mod tests {
         let recorded = RecordedAudio::new(SR, 1, samples.clone());
         let wav_bytes = recorded.to_wav_bytes(WavFormat::Pcm16);
         let config = test_config();
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
 
         let mut analyzer = SpectrogramAnalyzer::new();
         let from_wav = analyzer.from_wav_bytes(&wav_bytes, &config).unwrap();

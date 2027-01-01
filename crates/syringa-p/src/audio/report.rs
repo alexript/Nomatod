@@ -1318,7 +1318,7 @@ fn export_report_files(
     render.audio.write_wav(&wav_path, options.wav_format)?;
 
     let font =
-        VectorFont::roboto().map_err(|error| AudioReportError::Scenario(error.to_string()))?;
+        VectorFont::neurocast().map_err(|error| AudioReportError::Scenario(error.to_string()))?;
     let camera = Camera2 {
         center: VectorPoint::default(),
         viewport: VectorPoint::new(REPORT_PX_WIDTH as f32, REPORT_PX_HEIGHT as f32),

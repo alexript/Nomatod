@@ -15,7 +15,6 @@ pollster.workspace = true
 ringbuf.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ttf-parser.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 

@@ -380,7 +380,7 @@ fn run_diagnostic() -> Result<String, String> {
 
     let mut renderer = OffscreenSceneRenderer::new(1_600, 800)
         .map_err(|error| format!("offscreen renderer: {error}"))?;
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let options = default_svg_options();
     let mut output_files = export_audio(
         &native_audio,

@@ -259,7 +259,7 @@ fn run_smoke() -> Result<String, String> {
         &graph.right[right_start..],
     );
 
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let standalone = overlay.to_scene(&font, (1600.0, 1000.0), 16.0);
     let mesh = standalone.tessellate().map_err(|error| error.to_string())?;
     if mesh.indices.is_empty() {

@@ -1375,7 +1375,7 @@ mod tests {
         let p2 = d2.capability_audio_probe(0);
         assert_eq!(p1, p2, "control renders are deterministic");
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut failures = Vec::new();
         for (index, cap) in ENGINE_CAPABILITY_REGISTRY
             .iter()
@@ -1644,7 +1644,7 @@ mod tests {
     #[test]
     fn capabilities_draw_all_groups_hints_and_gamepad_row_commands() {
         use syringa_p::input::{GamepadButton, GamepadId, Input};
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut app = EditorApp::new(false).unwrap();
         app.handle_action(EditorAction::SelectPanel(5)).unwrap();
         for group in 0..crate::CapabilityGroup::ALL.len() {

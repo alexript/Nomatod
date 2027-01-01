@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn all_result_kinds_tessellate() {
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let localizer =
             Localizer::from_json_catalog(include_str!("../content/locales/en.json")).unwrap();
         for kind in [

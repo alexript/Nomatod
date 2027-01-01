@@ -1496,7 +1496,7 @@ mod tests {
             *sample = (*sample * 8.0).clamp(-1.0, 1.0);
         }
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let window = AudioGraphWindow::from_mono(&damaged, SR, 0.0);
         let (mut scene, rect) = test_scene_and_rect();
         let summary = draw_waveform_panel(
@@ -1548,7 +1548,7 @@ mod tests {
             .map(|i| (TAU * 1_000.0 * i as f32 / sr as f32).sin() * 0.5)
             .collect();
         let window = AudioGraphWindow::from_mono(&tone, sr, 0.0);
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
 
         for scale in [
             SpectrogramFrequencyScale::Linear,
@@ -1583,7 +1583,7 @@ mod tests {
             .map(|i| (TAU * 330.0 * i as f32 / SR as f32).sin() * 0.5)
             .collect();
         let inverted: Vec<f32> = mono.iter().map(|s| -*s).collect();
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
 
         let in_phase = AudioGraphWindow {
             left: &mono,
@@ -1644,7 +1644,7 @@ mod tests {
         assert_eq!(recording_window.left, live_window.left);
         assert!((recording_window.start_seconds - live_window.start_seconds).abs() < 1e-4);
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let mut scene_a = Scene::new(
             Color::rgba(0.0, 0.0, 0.0, 1.0),
             Camera2 {

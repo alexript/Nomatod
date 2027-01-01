@@ -231,7 +231,7 @@ fn run_performance_check() -> Result<PerformanceReport, String> {
     )?;
     let mut renderer = OffscreenSceneRenderer::new(1_600, 800)
         .map_err(|error| format!("offscreen renderer: {error}"))?;
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     renderer
         .save_scene_png(
             &build_spectrogram(&reference, 2_048, 256).to_scene(&font, &options),

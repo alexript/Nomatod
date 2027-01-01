@@ -114,7 +114,7 @@ fn profile_live_audio_and_overview() {
     });
     let refresh = Timing::measure(16, || app.refresh_visualizations());
 
-    let font = VectorFont::roboto().unwrap();
+    let font = VectorFont::neurocast().unwrap();
     let scene_build = Timing::measure(16, || {
         let scene = overview_scene(&app, &font);
         std::hint::black_box(scene);

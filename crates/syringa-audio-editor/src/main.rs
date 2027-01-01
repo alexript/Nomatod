@@ -293,7 +293,7 @@ fn run_editor(
     pointer_smoke: bool,
     project_dir: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let mut app = EditorApp::new(true).map_err(|error| error.to_string())?;
     if let Some(dir) = project_dir {
         let workspace = ResourceWorkspace::open(dir)
@@ -414,7 +414,7 @@ fn run_scenario_smoke() -> Result<(), String> {
 fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
     let out_dir = PathBuf::from(dir);
     std::fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
-    let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+    let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let mut app = EditorApp::new(false)?;
     app.transport_play_pause();
     for _ in 0..6 {

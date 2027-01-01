@@ -313,7 +313,7 @@ impl EditorApp {
             .save_svg(&paths.spectrogram_svg, &spec_options)
             .map_err(|error| error.to_string())?;
 
-        let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+        let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
         let dashboard_scene =
             self.build_export_dashboard_scene(&bundle, &spectrogram, &font, EXPORT_W, EXPORT_H);
         save_scene_svg(&dashboard_scene, EXPORT_W, EXPORT_H, &paths.dashboard_svg)
@@ -336,7 +336,7 @@ impl EditorApp {
     ) -> Result<EditorExportPaths, String> {
         let (paths, spectrogram, dashboard_scene, spec_options) =
             self.prepare_cpu_exports(out_dir.as_ref(), &EditorExportOptions::default())?;
-        let font = VectorFont::roboto().map_err(|error| error.to_string())?;
+        let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
         let spectrogram_scene = spectrogram.to_scene(&font, &spec_options);
 
         for png_path in [&paths.dashboard_png, &paths.spectrogram_png] {

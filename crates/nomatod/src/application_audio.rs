@@ -657,7 +657,7 @@ mod tests {
         use syringa_p::graphics::text::VectorFont;
         use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let camera = Camera2 {
             center: VectorPoint::new(12.0, 30.0),
             viewport: VectorPoint::new(1600.0, 900.0),

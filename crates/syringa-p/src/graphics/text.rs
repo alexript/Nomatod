@@ -6,8 +6,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
-
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
+use std::marker::PhantomData;
 
 use super::Color;
 use super::vector::{Fill, Paint, Scene, Transform2, VectorPath, VectorPoint};
@@ -30,29 +29,13 @@ pub struct GlyphOutline {
     pub advance: f32,
 }
 
-enum FontSource<'a> {
-    Ttf(Box<Face<'a>>),
-    Native(NativeFont),
-}
-
 pub struct VectorFont<'a> {
-    source: FontSource<'a>,
+    font: NativeFont,
     glyph_cache: RefCell<BTreeMap<char, Option<GlyphOutline>>>,
+    lifetime: PhantomData<&'a ()>,
 }
 
 impl<'a> VectorFont<'a> {
-    pub fn from_bytes(data: &'a [u8]) -> Result<Self, FontError> {
-        let face = Face::parse(data, 0).map_err(|error| FontError(error.to_string()))?;
-        Ok(Self {
-            source: FontSource::Ttf(Box::new(face)),
-            glyph_cache: RefCell::new(BTreeMap::new()),
-        })
-    }
-
-    pub fn roboto() -> Result<VectorFont<'static>, FontError> {
-        VectorFont::from_bytes(include_bytes!("../../assets/fonts/Roboto.ttf"))
-    }
-
     /// Creates the embedded vector-native Neurocast font.
     pub fn neurocast() -> Result<VectorFont<'static>, FontError> {
         Self::with_packs(&[])
@@ -61,8 +44,9 @@ impl<'a> VectorFont<'a> {
     /// Creates Neurocast with later packs overriding matching glyph IDs or codepoints.
     pub fn with_packs(packs: &[&str]) -> Result<VectorFont<'static>, FontError> {
         Ok(VectorFont {
-            source: FontSource::Native(NativeFont::with_packs(packs)?),
+            font: NativeFont::with_packs(packs)?,
             glyph_cache: RefCell::new(BTreeMap::new()),
+            lifetime: PhantomData,
         })
     }
 
@@ -78,24 +62,7 @@ impl<'a> VectorFont<'a> {
     }
 
     fn compute_glyph(&self, character: char) -> Option<GlyphOutline> {
-        let face = match &self.source {
-            FontSource::Native(font) => return Some(font.glyph(character)),
-            FontSource::Ttf(face) => face,
-        };
-        let glyph = face.glyph_index(character).unwrap_or(GlyphId(0));
-        let mut builder = PathBuilder {
-            units: face.units_per_em() as f32,
-            paths: Vec::new(),
-            current: None,
-        };
-        face.outline_glyph(glyph, &mut builder);
-        let advance =
-            face.glyph_hor_advance(glyph).unwrap_or(0) as f32 / face.units_per_em() as f32;
-        let mut paths = builder.paths;
-        if let Some(path) = builder.current {
-            paths.push(path);
-        }
-        Some(GlyphOutline { paths, advance })
+        Some(self.font.glyph(character))
     }
 
     pub fn advance(&self, character: char) -> f32 {
@@ -359,58 +326,6 @@ impl TextRun {
         let layout = font.layout(text, self.style);
         layout.draw(scene, self.origin, self.color);
         layout
-    }
-}
-
-struct PathBuilder {
-    units: f32,
-    paths: Vec<VectorPath>,
-    current: Option<VectorPath>,
-}
-
-impl PathBuilder {
-    fn point(&self, x: f32, y: f32) -> VectorPoint {
-        VectorPoint::new(x / self.units, y / self.units)
-    }
-}
-
-impl OutlineBuilder for PathBuilder {
-    fn move_to(&mut self, x: f32, y: f32) {
-        if let Some(path) = self.current.take() {
-            self.paths.push(path);
-        }
-        self.current = Some(VectorPath::new(self.point(x, y)));
-    }
-
-    fn line_to(&mut self, x: f32, y: f32) {
-        let point = self.point(x, y);
-        if let Some(path) = &mut self.current {
-            path.line_to(point);
-        }
-    }
-
-    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
-        let control = self.point(x1, y1);
-        let point = self.point(x, y);
-        if let Some(path) = &mut self.current {
-            path.quadratic_to(control, point);
-        }
-    }
-
-    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
-        let first = self.point(x1, y1);
-        let second = self.point(x2, y2);
-        let point = self.point(x, y);
-        if let Some(path) = &mut self.current {
-            path.cubic_to(first, second, point);
-        }
-    }
-
-    fn close(&mut self) {
-        if let Some(mut path) = self.current.take() {
-            path.close();
-            self.paths.push(path);
-        }
     }
 }
 

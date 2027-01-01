@@ -116,7 +116,7 @@ impl Harness {
             controller,
             inventory,
             input,
-            font: VectorFont::roboto().map_err(|error| error.to_string())?,
+            font: VectorFont::neurocast().map_err(|error| error.to_string())?,
             localizer,
             scene: Scene::new(
                 Color::rgba(0.0, 0.0, 0.0, 1.0),

@@ -449,7 +449,7 @@ mod tests {
                 width: 0.15,
             }),
         );
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         TextRun {
             origin: VectorPoint::new(-7.0, 3.6),
             color: Color::rgba(0.95, 0.95, 0.95, 1.0),
@@ -540,7 +540,7 @@ mod tests {
         let _guard = super::offscreen_test_lock();
         let samples: Vec<f32> = (0..24_000).map(|i| (i as f32 * 0.07).sin() * 0.5).collect();
         let view = SpectrogramAnalyzer::new().from_samples(&samples, &SpectrogramConfig::default());
-        let font = VectorFont::roboto().unwrap();
+        let font = VectorFont::neurocast().unwrap();
         let options = SpectrogramSceneOptions {
             width: 640.0,
             height: 400.0,

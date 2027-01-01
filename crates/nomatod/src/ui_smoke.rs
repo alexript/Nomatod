@@ -115,7 +115,7 @@ impl Game for UiSmoke {
 pub fn run() -> ExitCode {
     let stats = Rc::new(RefCell::new(SmokeStats::default()));
     let game = UiSmoke {
-        font: VectorFont::roboto().unwrap(),
+        font: VectorFont::neurocast().unwrap(),
         localizer: Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
             .unwrap(),
         stats: Rc::clone(&stats),
