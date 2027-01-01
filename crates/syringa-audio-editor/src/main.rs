@@ -1,34 +1,129 @@
+use std::cell::RefCell;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::rc::Rc;
+use std::time::Instant;
+
+use serde::Serialize;
 
 use syringa_audio_editor::acceptance::{default_editor_output_dir, run_editor_acceptance_scenario};
 use syringa_audio_editor::{
-    EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, OverviewGraphPage,
-    PatchInspectorScope, PatchParam, ResourceE2eOptions, ResourceWorkspace, parse_editor_cli,
-    run_resource_e2e_verification, run_resource_smoke,
+    EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, LiveRenderChunk,
+    NativeLiveSnapshot, OverviewGraphPage, PatchInspectorScope, PatchParam, ResourceE2eOptions,
+    ResourceWorkspace, parse_editor_cli, run_resource_e2e_verification, run_resource_smoke,
 };
 use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowSize, WindowState,
     run_game,
 };
+use syringa_p::audio::{AudioWorkerStatsSnapshot, CallbackBlockStats, OutputMetricsSnapshot};
 use syringa_p::graphics::OffscreenSceneRenderer;
 use syringa_p::graphics::text::VectorFont;
 use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 use syringa_p::input::InputSnapshot;
 use syringa_p::time::Tick;
 
+#[derive(Default)]
+struct OverviewSmokeState {
+    started: Option<Instant>,
+    presented_frames: u32,
+    steady_started: Option<Instant>,
+    steady_consumed_samples: u64,
+    last_consumed_samples: u64,
+    last_consumption_observed: Option<Instant>,
+    last_produced_samples: u64,
+    snapshot_updates: u64,
+    repeated_production_frames: u64,
+    latest: Option<NativeLiveSnapshot>,
+    worker_stats: Option<AudioWorkerStatsSnapshot>,
+}
+
+impl OverviewSmokeState {
+    fn record(&mut self, app: &EditorApp) {
+        let Some(snapshot) = app.native_live_snapshot() else {
+            return;
+        };
+        if self
+            .latest
+            .as_ref()
+            .is_some_and(|previous| previous.sequence == snapshot.sequence)
+        {
+            return;
+        }
+        if self.started.is_none() {
+            self.started = Some(Instant::now());
+        }
+        let consumed_samples = snapshot.callback_stats.pcm_consumed_samples;
+        if consumed_samples > self.last_consumed_samples {
+            let now = Instant::now();
+            if self.steady_started.is_none() {
+                self.steady_started = Some(now);
+                self.steady_consumed_samples = consumed_samples;
+            }
+            self.last_consumption_observed = Some(now);
+            self.last_consumed_samples = consumed_samples;
+        }
+        self.snapshot_updates = self.snapshot_updates.saturating_add(1);
+        if snapshot.chunk.is_some()
+            && self.last_produced_samples != 0
+            && snapshot.music_total_samples <= self.last_produced_samples
+        {
+            self.repeated_production_frames = self
+                .repeated_production_frames
+                .saturating_add(snapshot.chunk.as_ref().map_or(0, LiveRenderChunk::frames) as u64);
+        }
+        self.last_produced_samples = snapshot.music_total_samples;
+        self.latest = Some(snapshot.clone());
+        self.worker_stats = app.native_worker_stats();
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct OverviewAudioSmokeReport {
+    presented_frames: u32,
+    wall_seconds: f64,
+    played_seconds: f64,
+    wall_played_error_seconds: f64,
+    sample_rate: u32,
+    produced_frames: u64,
+    consumed_frames: u64,
+    queued_frames: usize,
+    pcm_accounting_error_frames: u64,
+    position_ticks: u32,
+    position_seconds: f64,
+    expected_position_seconds: f64,
+    snapshot_updates: u64,
+    latest_sequence: u64,
+    repeated_production_frames: u64,
+    snapshot_channel_capacity: usize,
+    callback_stats: CallbackBlockStats,
+    output_metrics: OutputMetricsSnapshot,
+    worker_stats: AudioWorkerStatsSnapshot,
+}
+
 struct EditorWindow {
     app: EditorApp,
     font: VectorFont<'static>,
     frames_remaining: Option<u32>,
     smoke_updates: u32,
+    overview: Option<Rc<RefCell<OverviewSmokeState>>>,
 }
 
 impl Game for EditorWindow {
     fn update(&mut self, _tick: Tick, input: &InputSnapshot) -> WindowAction {
+        let overview_autostart = self
+            .overview
+            .as_ref()
+            .is_some_and(|state| state.borrow().started.is_none());
+        if overview_autostart && !self.app.live.transport.is_playing() {
+            self.app.transport_play_pause();
+        }
         self.app.tick_live();
-        if self.frames_remaining.is_some() {
+        if let Some(overview) = &self.overview {
+            overview.borrow_mut().record(&self.app);
+        }
+        if self.frames_remaining.is_some() && self.overview.is_none() {
             let panel_index = match self.smoke_updates {
                 0..=5 => 0_usize,
                 6..=11 => 2,
@@ -59,6 +154,9 @@ impl Game for EditorWindow {
         match event {
             PlatformEvent::CloseRequested => WindowAction::Exit,
             PlatformEvent::FramePresented => {
+                if let Some(overview) = &self.overview {
+                    overview.borrow_mut().presented_frames += 1;
+                }
                 if let Some(remaining) = &mut self.frames_remaining {
                     *remaining = remaining.saturating_sub(1);
                     if *remaining == 0 {
@@ -72,7 +170,107 @@ impl Game for EditorWindow {
     }
 }
 
-fn run_editor(window_smoke: bool, project_dir: Option<&Path>) -> Result<(), Box<dyn Error>> {
+fn write_overview_report(
+    state: &OverviewSmokeState,
+    expected_frames: u32,
+) -> Result<PathBuf, String> {
+    let presented_frames = state.presented_frames;
+    if presented_frames != expected_frames {
+        return Err(format!(
+            "Overview smoke presented {presented_frames} frames instead of {expected_frames}"
+        ));
+    }
+    let latest = state
+        .latest
+        .as_ref()
+        .ok_or("missing latest native snapshot")?;
+    let worker_stats = state.worker_stats.ok_or("missing audio worker stats")?;
+    let sample_rate = latest.output_info.sample_rate.max(1);
+    let channels = f64::from(latest.output_info.channels.max(1));
+    let rate = f64::from(sample_rate);
+    let steady_started = state
+        .steady_started
+        .ok_or("native callback did not consume PCM")?;
+    let last_consumption = state
+        .last_consumption_observed
+        .ok_or("missing last PCM consumption observation")?;
+    let played_seconds =
+        (state.last_consumed_samples - state.steady_consumed_samples) as f64 / channels / rate;
+    let wall_seconds = last_consumption
+        .duration_since(steady_started)
+        .as_secs_f64();
+    let expected_position_seconds = latest.music_total_samples as f64 / rate;
+    let consumed_frames = latest.callback_stats.pcm_consumed_frames;
+    let queued_frames = latest.queued_samples / channels as usize;
+    let pcm_accounting_error_frames = latest
+        .music_total_samples
+        .abs_diff(consumed_frames.saturating_add(queued_frames as u64));
+    let report = OverviewAudioSmokeReport {
+        presented_frames,
+        wall_seconds,
+        played_seconds,
+        wall_played_error_seconds: (played_seconds - wall_seconds).abs(),
+        sample_rate,
+        produced_frames: latest.music_total_samples,
+        consumed_frames,
+        queued_frames,
+        pcm_accounting_error_frames,
+        position_ticks: latest.position_ticks,
+        position_seconds: latest.position.position_seconds,
+        expected_position_seconds,
+        snapshot_updates: state.snapshot_updates,
+        latest_sequence: latest.sequence,
+        repeated_production_frames: state.repeated_production_frames,
+        snapshot_channel_capacity: 1,
+        callback_stats: latest.callback_stats,
+        output_metrics: latest.output_metrics,
+        worker_stats,
+    };
+    let out_dir = PathBuf::from("target/audio-diagnostics/overview-worker");
+    std::fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
+    let path = out_dir.join("native_overview_smoke.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+    if report.callback_stats.pcm_underrun_samples != 0
+        || report.callback_stats.pcm_rebuffer_count != 0
+        || report.output_metrics.stream_errors != 0
+        || latest.pump_queue_errors != 0
+        || report.repeated_production_frames != 0
+        || report.pcm_accounting_error_frames > report.callback_stats.max_frames as u64
+    {
+        return Err(format!("Overview native audio defects: {report:?}"));
+    }
+    if report.wall_seconds < 1.0 {
+        return Err("Overview steady-state audio interval is too short".to_owned());
+    }
+    if report.wall_played_error_seconds >= 0.25 {
+        return Err(format!(
+            "Overview audio tempo drift: played={played_seconds:.3}s wall={wall_seconds:.3}s"
+        ));
+    }
+    if (report.position_seconds - report.expected_position_seconds).abs() > 1.0 / rate {
+        return Err("Overview musical position diverged from rendered samples".to_owned());
+    }
+    if report.snapshot_updates == 0 || report.worker_stats.pump_calls == 0 {
+        return Err("Overview worker did not publish production snapshots".to_owned());
+    }
+    println!(
+        "Overview audio smoke passed: {presented_frames} frames, played={played_seconds:.3}s wall={wall_seconds:.3}s, underruns=0 repeats=0, snapshots={}, coalesced={}, report={}",
+        report.snapshot_updates,
+        report.worker_stats.snapshots_coalesced,
+        path.display()
+    );
+    Ok(path)
+}
+
+fn run_editor(
+    window_smoke: bool,
+    overview_audio_smoke: bool,
+    project_dir: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
     let font = VectorFont::roboto().map_err(|error| error.to_string())?;
     let mut app = EditorApp::new(true).map_err(|error| error.to_string())?;
     if let Some(dir) = project_dir {
@@ -85,11 +283,15 @@ fn run_editor(window_smoke: bool, project_dir: Option<&Path>) -> Result<(), Box<
     }
     let peak = app.last_peak;
     let native = app.native_audio_active;
-    let smoke_frames: u32 = 24;
+    let smoke_frames: u32 = if overview_audio_smoke { 120 } else { 24 };
+    let overview =
+        overview_audio_smoke.then(|| Rc::new(RefCell::new(OverviewSmokeState::default())));
     run_game(
         EngineConfig {
             window: WindowConfig {
-                title: if window_smoke {
+                title: if overview_audio_smoke {
+                    "syringa-p audio editor (Overview audio smoke)".to_owned()
+                } else if window_smoke {
                     "syringa-p audio editor (window smoke)".to_owned()
                 } else {
                     "syringa-p Music & SFX Editor".to_owned()
@@ -102,15 +304,15 @@ fn run_editor(window_smoke: bool, project_dir: Option<&Path>) -> Result<(), Box<
         EditorWindow {
             app,
             font,
-            frames_remaining: if window_smoke {
-                Some(smoke_frames)
-            } else {
-                None
-            },
+            frames_remaining: (window_smoke || overview_audio_smoke).then_some(smoke_frames),
             smoke_updates: 0,
+            overview: overview.clone(),
         },
     )
     .map_err(|error| error.to_string())?;
+    if let Some(overview) = overview {
+        write_overview_report(&overview.borrow(), smoke_frames)?;
+    }
     if window_smoke {
         println!(
             "Editor window smoke passed: opened window, presented {smoke_frames} vector text frames across 4 panels, test note peak={peak:.3} (native_audio={native})"
@@ -252,13 +454,24 @@ fn main() -> ExitCode {
             );
             ExitCode::SUCCESS
         }
-        EditorRunMode::WindowSmoke => match run_editor(true, options.project_dir.as_deref()) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("Editor window smoke failed: {error}");
-                ExitCode::FAILURE
+        EditorRunMode::WindowSmoke => {
+            match run_editor(true, false, options.project_dir.as_deref()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Editor window smoke failed: {error}");
+                    ExitCode::FAILURE
+                }
             }
-        },
+        }
+        EditorRunMode::OverviewAudioSmoke => {
+            match run_editor(false, true, options.project_dir.as_deref()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Overview audio smoke failed: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         EditorRunMode::ScenarioSmoke => match run_scenario_smoke() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -353,12 +566,14 @@ fn main() -> ExitCode {
                 }
             }
         }
-        EditorRunMode::Interactive => match run_editor(false, options.project_dir.as_deref()) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("Editor failed: {error}");
-                ExitCode::FAILURE
+        EditorRunMode::Interactive => {
+            match run_editor(false, false, options.project_dir.as_deref()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Editor failed: {error}");
+                    ExitCode::FAILURE
+                }
             }
-        },
+        }
     }
 }

@@ -962,11 +962,11 @@ impl EditorApp {
         format!(
             "{base}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{}|{}",
             self.live.transport,
-            self.live.sequencer.snapshot(),
-            self.live.music_voice_snapshot(),
-            self.live.sfx_voice_snapshot(),
+            self.live_sequencer_snapshot(),
+            self.live_music_voice_snapshot(),
+            self.live_sfx_voice_snapshot(),
             self.live.last_steal_demo,
-            self.live.aux_music_voice_snapshot(),
+            self.live_aux_music_voice_snapshot(),
             self.state.inspector.patch_roundtrip_count,
             self.state.sfx.sfx_roundtrip_count,
         )
@@ -1223,26 +1223,36 @@ impl EditorApp {
                 );
             }
             crate::AppCommandKind::StealDemo => {
-                let report = self.live.run_steal_demo();
+                if let Some(native) = &mut self.native_live {
+                    native.send(crate::native_live::NativeLiveCommand::RunStealDemo)?;
+                    self.state.status = "Steal demo queued on audio worker".to_owned();
+                } else {
+                    let report = self.live.run_steal_demo();
+                    self.state.live_demo_summary = Some(format!(
+                        "steals {} active {}",
+                        report.steals_after, report.active_voices_after
+                    ));
+                    self.state.status =
+                        format!("Steal demo: {} steals (8 ms fade)", report.steals_after);
+                }
                 self.state.demo_counter = self.state.demo_counter.saturating_add(1);
-                self.state.live_demo_summary = Some(format!(
-                    "steals {} active {}",
-                    report.steals_after, report.active_voices_after
-                ));
-                self.state.status =
-                    format!("Steal demo: {} steals (8 ms fade)", report.steals_after);
             }
             crate::AppCommandKind::ReleaseStealDemo => {
-                let report = self.live.run_release_steal_demo();
+                if let Some(native) = &mut self.native_live {
+                    native.send(crate::native_live::NativeLiveCommand::RunReleaseStealDemo)?;
+                    self.state.status = "Release-first demo queued on audio worker".to_owned();
+                } else {
+                    let report = self.live.run_release_steal_demo();
+                    self.state.live_demo_summary = Some(format!(
+                        "release1st={} steals {}",
+                        report.victim_releasing_stolen, report.steals_after
+                    ));
+                    self.state.status = format!(
+                        "Release-first demo: victim_stolen={} steals={}",
+                        report.victim_releasing_stolen, report.steals_after
+                    );
+                }
                 self.state.demo_counter = self.state.demo_counter.saturating_add(1);
-                self.state.live_demo_summary = Some(format!(
-                    "release1st={} steals {}",
-                    report.victim_releasing_stolen, report.steals_after
-                ));
-                self.state.status = format!(
-                    "Release-first demo: victim_stolen={} steals={}",
-                    report.victim_releasing_stolen, report.steals_after
-                );
             }
             crate::AppCommandKind::SfxProtectDemo => {
                 let sfx_patch = self
@@ -1252,16 +1262,25 @@ impl EditorApp {
                     .unwrap_or_else(|_| FmPatch::bell());
                 let freq = self.state.sfx.resource.frequency;
                 let dur = self.state.sfx.duration_seconds();
-                let report = self.live.run_sfx_protect_demo(sfx_patch, freq, dur);
+                if let Some(native) = &mut self.native_live {
+                    native.send(crate::native_live::NativeLiveCommand::RunSfxProtectDemo {
+                        patch: sfx_patch,
+                        frequency: freq,
+                        duration_seconds: dur,
+                    })?;
+                    self.state.status = "SFX guard demo queued on audio worker".to_owned();
+                } else {
+                    let report = self.live.run_sfx_protect_demo(sfx_patch, freq, dur);
+                    self.state.live_demo_summary = Some(format!(
+                        "sfx_alive={} steals {}",
+                        report.sfx_survived, report.steals_after
+                    ));
+                    self.state.status = format!(
+                        "SFX guard demo: sfx_survived={} music_steals={}",
+                        report.sfx_survived, report.steals_after
+                    );
+                }
                 self.state.demo_counter = self.state.demo_counter.saturating_add(1);
-                self.state.live_demo_summary = Some(format!(
-                    "sfx_alive={} steals {}",
-                    report.sfx_survived, report.steals_after
-                ));
-                self.state.status = format!(
-                    "SFX guard demo: sfx_survived={} music_steals={}",
-                    report.sfx_survived, report.steals_after
-                );
             }
             crate::AppCommandKind::JumpSection => {
                 let len = self.state.project.sections.len();
@@ -1275,6 +1294,11 @@ impl EditorApp {
                     .sequencer
                     .switch_section_at_boundary(target)
                     .map_err(|error| error.to_string())?;
+                if let Some(native) = &mut self.native_live {
+                    native.send(
+                        crate::native_live::NativeLiveCommand::SwitchSectionAtBoundary(target),
+                    )?;
+                }
                 self.state.status = format!("Section jump queued to section {target}");
             }
             crate::AppCommandKind::ExportWav => {

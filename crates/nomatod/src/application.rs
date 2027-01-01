@@ -198,8 +198,10 @@ impl NomatodApplication {
         self.menu.screens().flow().state()
     }
 
-    pub fn native_output(&self) -> Option<&syringa_p::audio::AudioOutput> {
-        self.audio.native_output()
+    pub fn native_audio_snapshot(
+        &mut self,
+    ) -> Option<crate::application_audio::NativeAudioSnapshot> {
+        self.audio.refresh_native_snapshot().ok().flatten()
     }
 
     pub fn pump_queue_errors(&self) -> u64 {
@@ -1516,6 +1518,9 @@ mod tests {
             update(&mut application, &mut input, &mut tick),
             WindowAction::Continue
         );
+        if application.audio.has_native_output() {
+            application.audio.refresh_native_snapshot().unwrap();
+        }
         assert_eq!(
             application.audio.sfx_stats().triggered,
             triggered_before + 1,

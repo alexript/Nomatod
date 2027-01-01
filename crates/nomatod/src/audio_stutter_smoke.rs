@@ -87,24 +87,25 @@ struct AfterFixReport {
 
 fn new_native_application() -> Result<ApplicationAudio, String> {
     let operators = balance_operators();
-    let audio = ApplicationAudio::new(&operators[0], 1, GameSettings::default())
+    let mut audio = ApplicationAudio::new(&operators[0], 1, GameSettings::default())
         .map_err(|error| error.to_string())?;
     if !audio.has_native_output() {
         return Err("native audio output is unavailable".to_owned());
     }
+    audio.window_ready();
     Ok(audio)
 }
 
 fn drain_master(audio: &mut ApplicationAudio, samples: &mut Vec<f32>) {
-    if let Some(output) = audio.native_output_mut() {
-        output.drain_tap(TapSource::Master, samples);
+    if let Err(error) = audio.native_drain_tap(TapSource::Master, samples) {
+        eprintln!("Native tap drain failed: {error}");
     }
 }
 
 fn capture_native_application() -> Result<(NativeCaptureReport, RecordedAudio), String> {
     let mut audio = new_native_application()?;
-    let info = audio.native_output().unwrap().info().clone();
-    audio.native_output_mut().unwrap().set_tap_enabled(true);
+    let info = audio.native_info().unwrap().clone();
+    audio.native_set_tap_enabled(true)?;
     let channels = usize::from(info.channels.max(1));
     let mut captured = Vec::with_capacity(info.sample_rate as usize * channels * 5);
     let mut clock = FixedClock::new(Default::default()).map_err(|error| error.to_string())?;
@@ -137,7 +138,10 @@ fn capture_native_application() -> Result<(NativeCaptureReport, RecordedAudio), 
             next_sfx_ms += 500.0;
         }
         drain_master(&mut audio, &mut captured);
-        let queued = audio.native_output().unwrap().queued_samples();
+        let queued = audio
+            .refresh_native_snapshot()?
+            .ok_or_else(|| "native audio output disappeared".to_owned())?
+            .queued_samples;
         queue_sum += queued as u64;
         queue_max = queue_max.max(queued);
         queue_reads += 1;
@@ -150,19 +154,21 @@ fn capture_native_application() -> Result<(NativeCaptureReport, RecordedAudio), 
     }
     thread::sleep(Duration::from_millis(40));
     drain_master(&mut audio, &mut captured);
-    let output = audio.native_output().unwrap();
-    let callback_stats = output.callback_block_stats();
-    let metrics = output.metrics_snapshot();
+    let output = audio
+        .refresh_native_snapshot()?
+        .ok_or_else(|| "native audio output disappeared".to_owned())?;
+    let callback_stats = output.callback_stats;
+    let metrics = output.metrics;
     let report = NativeCaptureReport {
         device_name: info.device_name.clone(),
         sample_rate: info.sample_rate,
         channels: info.channels,
         requested_buffer_size_frames: info.requested_buffer_size_frames,
         buffer_size_frames: info.buffer_size_frames,
-        pcm_capacity_samples: output.queue_capacity_samples(),
-        command_capacity: output.command_queue_capacity(),
-        prebuffer_frames: output.pcm_prebuffer_target_samples() / channels,
-        target_fill_frames: output.pcm_target_fill_samples() / channels,
+        pcm_capacity_samples: output.queue_capacity_samples,
+        command_capacity: output.command_capacity,
+        prebuffer_frames: output.prebuffer_samples / channels,
+        target_fill_frames: output.target_fill_samples / channels,
         captured_seconds: captured.len() as f64 / f64::from(info.sample_rate) / channels as f64,
         captured_peak: RecordedAudio::new(info.sample_rate, info.channels, captured.clone()).peak(),
         queue_mean_occupied_samples: queue_sum as f64 / queue_reads.max(1) as f64,
@@ -170,8 +176,8 @@ fn capture_native_application() -> Result<(NativeCaptureReport, RecordedAudio), 
         callback_stats,
         metrics,
         pump_queue_errors: audio.pump_queue_errors(),
-        tap_dropped_samples: output.tap_dropped_samples(TapSource::Master),
-        stream_errors: output.stream_errors(),
+        tap_dropped_samples: output.tap_dropped_samples,
+        stream_errors: output.stream_errors,
     };
     output_pause(&mut audio);
     let recorded = RecordedAudio::new(info.sample_rate, info.channels, captured);
@@ -180,9 +186,11 @@ fn capture_native_application() -> Result<(NativeCaptureReport, RecordedAudio), 
 }
 
 fn output_pause(audio: &mut ApplicationAudio) {
-    if let Some(output) = audio.native_output_mut() {
-        output.set_tap_enabled(false);
-        let _ = output.pause();
+    if let Err(error) = audio.native_set_tap_enabled(false) {
+        eprintln!("Native tap disable failed: {error}");
+    }
+    if let Err(error) = audio.native_pause_output() {
+        eprintln!("Native output pause failed: {error}");
     }
 }
 
@@ -220,16 +228,12 @@ fn validate_native_capture(
 
 fn capture_native_pitch() -> Result<(NativePitchReport, RecordedAudio), String> {
     let mut audio = new_native_application()?;
-    let info = audio.native_output().unwrap().info().clone();
+    let info = audio.native_info().unwrap().clone();
     let channels = usize::from(info.channels.max(1));
-    audio.native_output_mut().unwrap().set_tap_enabled(true);
+    audio.native_set_tap_enabled(true)?;
     let allocations_before = allocation_count();
     let deallocations_before = deallocation_count();
-    let id = audio
-        .native_output_mut()
-        .unwrap()
-        .start_fm_patch(FmPatch::simple(), 440.0, 0.8)
-        .map_err(|error| error.to_string())?;
+    let id = audio.native_start_fm_patch(FmPatch::simple(), 440.0, 0.8)?;
     let start_allocations = allocation_count() - allocations_before;
     let start_deallocations = deallocation_count() - deallocations_before;
     let start = Instant::now();
@@ -238,11 +242,7 @@ fn capture_native_pitch() -> Result<(NativePitchReport, RecordedAudio), String> 
         thread::sleep(Duration::from_millis(5));
         drain_master(&mut audio, &mut captured);
     }
-    audio
-        .native_output_mut()
-        .unwrap()
-        .stop_fm(id)
-        .map_err(|error| error.to_string())?;
+    audio.native_stop_fm(id)?;
     thread::sleep(Duration::from_millis(20));
     drain_master(&mut audio, &mut captured);
     output_pause(&mut audio);

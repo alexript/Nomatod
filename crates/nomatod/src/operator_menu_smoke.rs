@@ -47,9 +47,9 @@ impl Game for OperatorMenuSmoke {
             status.selected = true;
         }
         if status.first_underrun_update.is_none()
-            && let Some(output) = self.application.native_output()
+            && let Some(output) = self.application.native_audio_snapshot()
         {
-            let underruns = output.callback_block_stats().pcm_underrun_samples;
+            let underruns = output.callback_stats.pcm_underrun_samples;
             if underruns > 0 {
                 status.first_underrun_update = Some(self.updates);
                 println!(
@@ -57,7 +57,7 @@ impl Game for OperatorMenuSmoke {
                     self.updates,
                     self.application.menu_state(),
                     underruns,
-                    output.queued_samples()
+                    output.queued_samples
                 );
             }
         }
@@ -79,17 +79,17 @@ impl Game for OperatorMenuSmoke {
             self.status.borrow_mut().presented += 1;
         }
         if self.status.borrow().presented >= 120 {
-            let Some(output) = self.application.native_output() else {
+            let Some(output) = self.application.native_audio_snapshot() else {
                 self.status.borrow_mut().failed = true;
                 return WindowAction::Exit;
             };
-            let stats = output.callback_block_stats();
+            let stats = output.callback_stats;
             println!(
                 "Operator menu native: underrun samples={}, rebuffer={}, budget overruns={}, stream errors={}, pump errors={}",
                 stats.pcm_underrun_samples,
                 stats.pcm_rebuffer_count,
-                output.callback_budget_overruns(),
-                output.stream_errors(),
+                output.callback_budget_overruns,
+                output.stream_errors,
                 self.application.pump_queue_errors()
             );
             let status = self.status.borrow();
@@ -107,7 +107,7 @@ impl Game for OperatorMenuSmoke {
                 self.updates
             );
             self.status.borrow_mut().failed |= stats.pcm_underrun_samples != 0
-                || output.stream_errors() != 0
+                || output.stream_errors != 0
                 || self.application.pump_queue_errors() != 0;
             return WindowAction::Exit;
         }

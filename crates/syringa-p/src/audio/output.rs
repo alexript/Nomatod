@@ -143,6 +143,7 @@ struct CallbackMetrics {
     callback_min_samples: AtomicU64,
     callback_max_samples: AtomicU64,
     callback_last_samples: AtomicU64,
+    pcm_consumed_samples: AtomicU64,
     pcm_underrun_samples: AtomicU64,
     pcm_underrun_chunks: AtomicU64,
 }
@@ -159,7 +160,7 @@ impl CallbackMetrics {
     }
 }
 
-/// Read-only measurements of real OS callback block sizes and PCM underrun zeros.
+/// Read-only OS callback block sizes, consumed PCM totals, and underrun zeros.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CallbackBlockStats {
     pub os_callbacks: u64,
@@ -175,6 +176,10 @@ pub struct CallbackBlockStats {
     pub min_block_ms: f64,
     pub max_block_ms: f64,
     pub mean_block_ms: f64,
+    #[serde(default)]
+    pub pcm_consumed_samples: u64,
+    #[serde(default)]
+    pub pcm_consumed_frames: u64,
     pub pcm_underrun_samples: u64,
     pub pcm_underrun_frames: u64,
     pub pcm_underrun_chunks: u64,
@@ -659,7 +664,7 @@ impl AudioOutput {
         self.callback_metrics.max_block_ns.load(Ordering::Relaxed)
     }
 
-    /// Read-only OS callback block size and PCM underrun statistics accumulated since open.
+    /// OS callback block size, consumed PCM, and underrun statistics accumulated since open.
     pub fn callback_block_stats(&self) -> CallbackBlockStats {
         let channels = usize::from(self.info.channels.max(1));
         let rate = f64::from(self.info.sample_rate.max(1));
@@ -694,6 +699,10 @@ impl AudioOutput {
             .callback_metrics
             .pcm_underrun_samples
             .load(Ordering::Relaxed);
+        let consumed_samples = self
+            .callback_metrics
+            .pcm_consumed_samples
+            .load(Ordering::Relaxed);
         CallbackBlockStats {
             os_callbacks: count,
             total_interleaved_samples: total,
@@ -708,6 +717,8 @@ impl AudioOutput {
             min_block_ms: (min_samples / channels) as f64 * 1_000.0 / rate,
             max_block_ms: (max_samples / channels) as f64 * 1_000.0 / rate,
             mean_block_ms: mean_samples / channels as f64 * 1_000.0 / rate,
+            pcm_consumed_samples: consumed_samples,
+            pcm_consumed_frames: consumed_samples / channels as u64,
             pcm_underrun_samples: underrun_samples,
             pcm_underrun_frames: underrun_samples / channels as u64,
             pcm_underrun_chunks: self
@@ -813,6 +824,7 @@ where
             callback_min_samples: AtomicU64::new(u64::MAX),
             callback_max_samples: AtomicU64::new(0),
             callback_last_samples: AtomicU64::new(0),
+            pcm_consumed_samples: AtomicU64::new(0),
             pcm_underrun_samples: AtomicU64::new(0),
             pcm_underrun_chunks: AtomicU64::new(0),
         });
@@ -956,6 +968,9 @@ where
                         channels,
                         &mut pcm_fade,
                     );
+                    callback_metrics
+                        .pcm_consumed_samples
+                        .fetch_add(pcm_outcome.read_samples as u64, Ordering::Relaxed);
                     if pcm_outcome.underrun_samples > 0 {
                         callback_metrics
                             .pcm_underrun_samples

@@ -11,7 +11,10 @@ use syringa_p::audio::viz::{
     AudioGraphWindow, BusLevels, EffectReturnLevels, LiveAudioBuffer, VoiceHistorySample,
     VoicePanelOptions, draw_voice_polyphony_panel, note_spans_from_events,
 };
-use syringa_p::audio::{AudioOutput, FmNoteId, FmPatch, FmPreset, FmSynth, VoiceKind};
+use syringa_p::audio::{
+    AudioOutput, FmNoteId, FmPatch, FmPreset, FmSynth, SequencerNoteEvent, SequencerSnapshot,
+    VoiceKind, VoiceSnapshot,
+};
 use syringa_p::graphics::Color;
 use syringa_p::graphics::text::{TextAlign, TextRun, TextStyle, VectorFont};
 use syringa_p::graphics::ui::UiRect;
@@ -26,6 +29,7 @@ pub mod cli;
 pub mod export;
 pub mod live_engine;
 pub mod mixer_fx;
+pub mod native_live;
 pub mod patch_lab;
 pub mod project;
 pub mod resource_e2e;
@@ -38,7 +42,6 @@ pub mod visualization;
 #[cfg(test)]
 mod resource_ui_tests;
 
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use syringa_p::audio::resources::{PatchResource, preset_resource_id};
@@ -53,6 +56,7 @@ pub use live_engine::{
     BarPosition, LiveAudioCore, LiveRenderChunk, StealDemoKind, StealDemoResult, TransportStatus,
 };
 pub use mixer_fx::{BusFxParams, FxMixerParam, MixerFxSettings};
+pub use native_live::{NativeLiveAudio, NativeLiveSnapshot};
 pub use patch_lab::{PatchInspector, PatchInspectorScope, PatchLibrary, PatchParam};
 use project::semitone_shift as shift_semitones;
 pub use project::{
@@ -2278,7 +2282,8 @@ fn just_pressed(input: &InputSnapshot, key: Key, gamepad: GamepadButton) -> bool
 /// offline FmSynth validation of every audition.
 pub struct EditorApp {
     pub state: EditorState,
-    audio: Option<AudioOutput>,
+    native_live: Option<NativeLiveAudio>,
+    native_snapshot: Option<NativeLiveSnapshot>,
     last_note: Option<FmNoteId>,
     pub last_peak: f32,
     pub native_audio_active: bool,
@@ -2289,7 +2294,6 @@ pub struct EditorApp {
     pub live_music_bus_mono: Vec<f32>,
     pub live_sfx_bus_mono: Vec<f32>,
     last_tick_instant: Option<Instant>,
-    native_pcm_pending: VecDeque<f32>,
     voice_history_accum_frames: usize,
     pub graph_buffer: LiveAudioBuffer,
     pub live_spectrogram: Option<Spectrogram>,
@@ -2326,9 +2330,19 @@ impl EditorApp {
             state.fx_settings.clone(),
             sample_rate,
         )?;
+        let native_live = match audio {
+            Some(output) => Some(NativeLiveAudio::new(
+                &state.project,
+                &state.sfx,
+                state.fx_settings.clone(),
+                output,
+            )?),
+            None => None,
+        };
         let mut app = Self {
             state,
-            audio,
+            native_live,
+            native_snapshot: None,
             last_note: None,
             last_peak: 0.0,
             native_audio_active,
@@ -2339,7 +2353,6 @@ impl EditorApp {
             live_music_bus_mono: Vec::new(),
             live_sfx_bus_mono: Vec::new(),
             last_tick_instant: None,
-            native_pcm_pending: VecDeque::new(),
             voice_history_accum_frames: 0,
             graph_buffer: LiveAudioBuffer::new(
                 sample_rate,
@@ -2588,15 +2601,13 @@ impl EditorApp {
         velocity: f32,
         duration_seconds: f32,
     ) -> Result<(), String> {
-        let Some(audio) = &mut self.audio else {
+        let Some(native) = &mut self.native_live else {
             return Ok(());
         };
         for (old_id, _) in self.active_sfx_notes.drain(..) {
-            let _ = audio.stop_fm(old_id);
+            native.send(native_live::NativeLiveCommand::StopAudition(old_id))?;
         }
-        let id = audio
-            .start_fm_patch(patch, frequency, velocity)
-            .map_err(|error| error.to_string())?;
+        let id = native.start_audition(patch, frequency, velocity)?;
         self.last_note = Some(id);
         self.active_sfx_notes
             .push((id, duration_seconds.clamp(0.05, 2.0)));
@@ -2614,12 +2625,12 @@ impl EditorApp {
         if !peak.is_finite() || peak <= 0.001 || preview.iter().any(|s| !s.is_finite()) {
             return Err("engine FM preview produced silent or non-finite samples".to_owned());
         }
-        if let Some(audio) = &mut self.audio {
-            let _ = audio.set_music_volume(self.state.music_volume);
-            let _ = audio.set_sfx_volume(self.state.sfx_volume);
-            audio
-                .set_muted(self.state.muted)
-                .map_err(|error| error.to_string())?;
+        if let Some(native) = &mut self.native_live {
+            native.send(native_live::NativeLiveCommand::SetOutputSettings {
+                music: self.state.music_volume,
+                sfx: self.state.sfx_volume,
+                muted: self.state.muted,
+            })?;
             let patch = self.state.current_patch();
             self.start_native_audition(patch, self.state.frequency_hz, self.state.velocity, 0.75)?;
         }
@@ -2651,9 +2662,13 @@ impl EditorApp {
         match self.state.handle_action(action) {
             EditorCommand::None => {
                 if action == EditorAction::ToggleMute
-                    && let Some(audio) = &mut self.audio
+                    && let Some(native) = &mut self.native_live
                 {
-                    let _ = audio.set_muted(self.state.muted);
+                    native.send(native_live::NativeLiveCommand::SetOutputSettings {
+                        music: self.state.music_volume,
+                        sfx: self.state.sfx_volume,
+                        muted: self.state.muted,
+                    })?;
                 }
                 let patch_changed = self.state.inspector.patch != before_patch
                     || self.state.frequency_hz != before_freq
@@ -2722,12 +2737,20 @@ impl EditorApp {
         let patch = self.state.sfx.effective_patch()?;
         let duration_seconds = self.state.sfx.duration_seconds();
         if self.live.transport.is_playing() {
-            self.live.trigger_sfx_model(&self.state.sfx)?;
-        } else if self.audio.is_some() {
-            if let Some(audio) = &mut self.audio {
-                let _ = audio.set_music_volume(self.state.music_volume);
-                let _ = audio.set_sfx_volume(self.state.sfx_volume);
-                let _ = audio.set_muted(self.state.muted);
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::TriggerSfx(
+                    self.state.sfx.clone(),
+                ))?;
+            } else {
+                self.live.trigger_sfx_model(&self.state.sfx)?;
+            }
+        } else if self.native_live.is_some() {
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::SetOutputSettings {
+                    music: self.state.music_volume,
+                    sfx: self.state.sfx_volume,
+                    muted: self.state.muted,
+                })?;
             }
             self.start_native_audition(
                 patch,
@@ -2766,21 +2789,20 @@ impl EditorApp {
         } else {
             0.0
         };
-        if let Some(audio) = &mut self.audio {
-            self.active_sfx_notes.retain_mut(|(id, remaining)| {
-                *remaining -= dt;
-                if *remaining <= 0.0 {
-                    let _ = audio.stop_fm(*id);
-                    false
-                } else {
-                    true
-                }
-            });
-        } else {
-            self.active_sfx_notes.retain_mut(|(_, remaining)| {
-                *remaining -= dt;
-                *remaining > 0.0
-            });
+        let mut expired = Vec::new();
+        self.active_sfx_notes.retain_mut(|(id, remaining)| {
+            *remaining -= dt;
+            if *remaining <= 0.0 {
+                expired.push(*id);
+                false
+            } else {
+                true
+            }
+        });
+        if let Some(native) = &mut self.native_live {
+            for id in expired {
+                let _ = native.send(native_live::NativeLiveCommand::StopAudition(id));
+            }
         }
     }
 
@@ -2813,17 +2835,42 @@ impl EditorApp {
         self.state.fx_settings.polyphony_limit = self.state.polyphony.clamp(4, 8);
         let fx = self.state.fx_settings.clone();
 
-        self.live.apply_fx_settings(&fx);
+        let fx_changed = self.live.fx_settings != fx;
+        if fx_changed {
+            self.live.apply_fx_settings(&fx);
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::ApplyFx(fx.clone()))?;
+            }
+        }
         let project_changed = self.live.source_project() != &self.state.project;
         let music_limit = self.live.music_voice_snapshot().polyphony_limit as usize;
         if project_changed || music_limit != fx.polyphony_limit.clamp(4, 8) {
             self.live.sync_project(&self.state.project, &fx)?;
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::SyncProject(
+                    self.state.project.clone(),
+                    fx.clone(),
+                ))?;
+            }
         }
         if self.live.loop_fragment() != self.state.loop_fragment_range {
             self.live
                 .set_loop_fragment(&self.state.project, self.state.loop_fragment_range)?;
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::SetLoop(
+                    self.state.project.clone(),
+                    self.state.loop_fragment_range,
+                ))?;
+            }
         }
-        self.live.metronome_enabled = self.state.metronome_enabled;
+        if self.live.metronome_enabled != self.state.metronome_enabled {
+            self.live.metronome_enabled = self.state.metronome_enabled;
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::SetMetronome(
+                    self.state.metronome_enabled,
+                ))?;
+            }
+        }
 
         if self.state.transport != self.live.transport {
             match self.state.transport {
@@ -2831,102 +2878,145 @@ impl EditorApp {
                 TransportStatus::Paused => self.live.pause(),
                 TransportStatus::Stopped => self.live.stop(),
             }
+            if let Some(native) = &mut self.native_live {
+                native.send(native_live::NativeLiveCommand::SetTransport(
+                    self.state.transport,
+                ))?;
+            }
         }
         self.state.transport = self.live.transport;
-
-        if let Some(audio) = &mut self.audio {
-            let _ = audio.set_music_volume(fx.music_volume);
-            let _ = audio.set_sfx_volume(fx.sfx_volume);
-            let _ = audio.set_muted(fx.muted);
-        }
         Ok(())
     }
 
     pub fn advance_live(&mut self, dt_seconds: f32) {
+        if self.native_live.is_some() {
+            self.poll_native_live();
+            return;
+        }
         let sr = self.live.sample_rate.max(8_000);
         let total_frames = (dt_seconds.clamp(0.0, 0.2) * sr as f32).round() as usize;
         if total_frames == 0 {
             return;
         }
-        let max_frames = (sr as usize) * 2; // 2 seconds of rolling PCM history
         let mut rendered = 0;
         while rendered < total_frames {
             let block = (total_frames - rendered).min(live_engine::LIVE_BLOCK_FRAMES);
             let started = Instant::now();
             let chunk = self.live.advance_frames(block);
-            self.last_render_block_ns = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
-            let budget_ns = (live_engine::LIVE_BLOCK_FRAMES as f32 * 1e9 / sr as f32).max(1.0);
-            let ratio = self.last_render_block_ns as f32 / budget_ns;
-            let queue_ratio = self
-                .audio
-                .as_ref()
-                .map(|a| a.queue_fill_ratio())
-                .unwrap_or(0.0);
-            let t = self.live.audio_clock_seconds() as f32;
-            self.render_ratio_history.push((t, ratio));
-            self.queue_history.push((t, queue_ratio));
-            if self.render_ratio_history.len() > 240 {
-                self.render_ratio_history.remove(0);
-            }
-            if self.queue_history.len() > 240 {
-                self.queue_history.remove(0);
-            }
-            if self.live.transport.is_playing() {
-                self.graph_buffer.push_stereo(&chunk.left, &chunk.right);
-            }
-            self.last_music_dry_mono = chunk.music_dry_mono.clone();
-            self.last_music_wet_mono = chunk.music_bus_mono.clone();
-            self.live_pcm_stereo
-                .extend_from_slice(&chunk.interleaved_stereo);
-            self.live_music_bus_mono
-                .extend_from_slice(&chunk.music_bus_mono);
-            self.live_sfx_bus_mono
-                .extend_from_slice(&chunk.sfx_bus_mono);
-            if self.live.transport.is_playing() {
-                self.native_pcm_pending
-                    .extend(chunk.interleaved_stereo.iter().copied());
-            }
-
-            if self.live_pcm_stereo.len() > max_frames * 2 {
-                let excess_samples = self.live_pcm_stereo.len() - max_frames * 2;
-                self.live_pcm_stereo.drain(0..excess_samples);
-            }
-            if self.live_music_bus_mono.len() > max_frames {
-                let excess = self.live_music_bus_mono.len() - max_frames;
-                self.live_music_bus_mono.drain(0..excess);
-            }
-            if self.live_sfx_bus_mono.len() > max_frames {
-                let excess = self.live_sfx_bus_mono.len() - max_frames;
-                self.live_sfx_bus_mono.drain(0..excess);
-            }
-            let pending_cap = (sr as usize) / 2 * 2; // 0.5 s stereo samples
-            if self.native_pcm_pending.len() > pending_cap {
-                let excess = self.native_pcm_pending.len() - pending_cap;
-                self.native_pcm_pending.drain(0..excess);
-            }
-
-            self.voice_history_accum_frames += block;
-            let history_step = (sr as usize / 50).max(1);
-            while self.voice_history_accum_frames >= history_step {
-                self.voice_history_accum_frames -= history_step;
-                let snap = self.live.music_voice_snapshot();
-                self.voice_history.push(VoiceHistorySample {
-                    time_seconds: self.live.position().position_seconds as f32,
-                    active: snap.active_voices,
-                    limit: snap.polyphony_limit,
-                    steals: snap.voice_stealing_count,
-                });
-                if self.voice_history.len() > 240 {
-                    let excess = self.voice_history.len() - 240;
-                    self.voice_history.drain(0..excess);
-                }
-            }
+            let render_ns = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+            self.append_live_chunk(chunk, render_ns);
             rendered += block;
         }
         self.state.playhead_tick = self.live.position_ticks();
+        self.refresh_visualizations_if_due();
+    }
+
+    fn append_live_chunk(&mut self, chunk: LiveRenderChunk, render_ns: u64) {
+        let sr = self.live.sample_rate.max(8_000);
+        let max_frames = sr as usize * 2;
+        let frames = chunk.frames();
+        self.last_render_block_ns = render_ns;
+        let budget_ns = (frames.max(1) as f32 * 1e9 / sr as f32).max(1.0);
+        let ratio = render_ns as f32 / budget_ns;
+        let queue_ratio = self
+            .native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.queue_fill_ratio)
+            .unwrap_or(0.0);
+        let t = self
+            .native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.audio_clock_seconds)
+            .unwrap_or_else(|| self.live.audio_clock_seconds()) as f32;
+        self.render_ratio_history.push((t, ratio));
+        self.queue_history.push((t, queue_ratio));
+        if self.render_ratio_history.len() > 240 {
+            self.render_ratio_history.remove(0);
+        }
+        if self.queue_history.len() > 240 {
+            self.queue_history.remove(0);
+        }
+        if self.live.transport.is_playing() {
+            self.graph_buffer.push_stereo(&chunk.left, &chunk.right);
+        }
+        self.last_music_dry_mono = chunk.music_dry_mono.clone();
+        self.last_music_wet_mono = chunk.music_bus_mono.clone();
+        self.live_pcm_stereo
+            .extend_from_slice(&chunk.interleaved_stereo);
+        self.live_music_bus_mono
+            .extend_from_slice(&chunk.music_bus_mono);
+        self.live_sfx_bus_mono
+            .extend_from_slice(&chunk.sfx_bus_mono);
+
+        if self.live_pcm_stereo.len() > max_frames * 2 {
+            let excess_samples = self.live_pcm_stereo.len() - max_frames * 2;
+            self.live_pcm_stereo.drain(0..excess_samples);
+        }
+        if self.live_music_bus_mono.len() > max_frames {
+            let excess = self.live_music_bus_mono.len() - max_frames;
+            self.live_music_bus_mono.drain(0..excess);
+        }
+        if self.live_sfx_bus_mono.len() > max_frames {
+            let excess = self.live_sfx_bus_mono.len() - max_frames;
+            self.live_sfx_bus_mono.drain(0..excess);
+        }
+
+        self.voice_history_accum_frames += frames;
+        let history_step = (sr as usize / 50).max(1);
+        while self.voice_history_accum_frames >= history_step {
+            self.voice_history_accum_frames -= history_step;
+            let snap = self
+                .native_snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.music_voices)
+                .unwrap_or_else(|| self.live.music_voice_snapshot());
+            let position_seconds = self
+                .native_snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.position.position_seconds)
+                .unwrap_or_else(|| self.live.position().position_seconds);
+            self.voice_history.push(VoiceHistorySample {
+                time_seconds: position_seconds as f32,
+                active: snap.active_voices,
+                limit: snap.polyphony_limit,
+                steals: snap.voice_stealing_count,
+            });
+            if self.voice_history.len() > 240 {
+                let excess = self.voice_history.len() - 240;
+                self.voice_history.drain(0..excess);
+            }
+        }
+    }
+
+    fn poll_native_live(&mut self) {
+        let Some(native) = &mut self.native_live else {
+            return;
+        };
+        let Some(snapshot) = native.latest_snapshot() else {
+            return;
+        };
+        if let Some(error) = &snapshot.last_error {
+            self.state.status = format!("Audio worker: {error}");
+        }
+        self.last_render_block_ns = snapshot.render_block_ns;
+        self.state.playhead_tick = snapshot.position_ticks;
+        self.live.note_events.clone_from(&snapshot.note_events);
+        self.live.last_demo_pcm.clone_from(&snapshot.last_demo_pcm);
+        self.live
+            .last_steal_demo
+            .clone_from(&snapshot.last_steal_demo);
+        let chunk = snapshot.chunk.clone();
+        self.native_snapshot = Some(snapshot);
+        if let Some(chunk) = chunk {
+            self.append_live_chunk(chunk, self.last_render_block_ns);
+        }
+        self.refresh_visualizations_if_due();
+    }
+
+    fn refresh_visualizations_if_due(&mut self) {
         self.state.graph_view.recording_duration_seconds =
             self.graph_buffer.total_duration_seconds();
-        let min_gap_frames = (0.15 * sr as f32) as u64;
+        let min_gap_frames = (0.15 * self.live.sample_rate.max(8_000) as f32) as u64;
         if self.live_spectrogram.is_none()
             || self
                 .graph_buffer
@@ -2951,61 +3041,8 @@ impl EditorApp {
             self.state.status = format!("Live sync: {error}");
         }
         self.update_sfx_note_timers(dt);
-
-        if !self.live.transport.is_playing() {
-            self.native_pcm_pending.clear();
-            self.advance_live(dt);
-            return;
-        }
-
-        if self.audio.is_some() {
-            // Compute how many frames to synthesize from queue deficit first.
-            let (need_render_frames, channels) = {
-                let audio = self.audio.as_ref().unwrap();
-                let channels = usize::from(audio.info().channels).max(1);
-                let capacity = audio.queue_capacity_samples();
-                let queued = audio.queued_samples();
-                let target = capacity / 2;
-                let sr = self.live.sample_rate as usize;
-                if queued < target {
-                    let deficit_samples = target - queued;
-                    let want_frames = (deficit_samples / channels).min(sr / 4);
-                    let pending_frames = self.native_pcm_pending.len() / 2;
-                    (want_frames.saturating_sub(pending_frames), channels)
-                } else {
-                    (0, channels)
-                }
-            };
-            if need_render_frames > 0 {
-                self.advance_live(need_render_frames as f32 / self.live.sample_rate as f32);
-            }
-
-            if let Some(audio) = &mut self.audio {
-                let capacity = audio.queue_capacity_samples();
-                let queued = audio.queued_samples();
-                let safety = channels * 512;
-                let free = capacity.saturating_sub(queued).saturating_sub(safety);
-                let max_push_frames = free / channels;
-                let available_frames = self.native_pcm_pending.len() / 2;
-                let push_frames = available_frames.min(max_push_frames).min(2_048);
-                if push_frames > 0 {
-                    let mut push_buf = Vec::with_capacity(push_frames * channels);
-                    for _ in 0..push_frames {
-                        let l = self.native_pcm_pending.pop_front().unwrap_or(0.0);
-                        let r = self.native_pcm_pending.pop_front().unwrap_or(0.0);
-                        if channels == 2 {
-                            push_buf.push(l);
-                            push_buf.push(r);
-                        } else {
-                            let mono = 0.5 * (l + r);
-                            for _ in 0..channels {
-                                push_buf.push(mono);
-                            }
-                        }
-                    }
-                    let _ = audio.queue_samples(&push_buf);
-                }
-            }
+        if self.native_live.is_some() {
+            self.poll_native_live();
         } else {
             self.advance_live(dt);
         }
@@ -3021,11 +3058,13 @@ impl EditorApp {
                 self.state.inspector.auto_audition_count =
                     self.state.inspector.auto_audition_count.saturating_add(1);
                 self.state.status = format!("Live preview peak {peak:.3}");
-                if self.audio.is_some() {
-                    if let Some(audio) = &mut self.audio {
-                        let _ = audio.set_music_volume(self.state.music_volume);
-                        let _ = audio.set_sfx_volume(self.state.sfx_volume);
-                        let _ = audio.set_muted(self.state.muted);
+                if self.native_live.is_some() {
+                    if let Some(native) = &mut self.native_live {
+                        let _ = native.send(native_live::NativeLiveCommand::SetOutputSettings {
+                            music: self.state.music_volume,
+                            sfx: self.state.sfx_volume,
+                            muted: self.state.muted,
+                        });
                     }
                     if peak > 0.001 {
                         let _ = self.start_native_audition(
@@ -3077,15 +3116,15 @@ impl EditorApp {
     pub fn output_load_snapshot(&self) -> (OutputMetricsSnapshot, f32) {
         let budget_ns = (live_engine::LIVE_BLOCK_FRAMES as u64 * 1_000_000_000)
             / u64::from(self.live.sample_rate.max(1));
-        if let Some(audio) = &self.audio {
-            let mut metrics = audio.metrics_snapshot();
+        if let Some(snapshot) = &self.native_snapshot {
+            let mut metrics = snapshot.output_metrics;
             if metrics.budget_ns == 0 {
                 metrics.budget_ns = budget_ns;
             }
             if metrics.render_block_ns == 0 {
                 metrics.render_block_ns = self.last_render_block_ns;
             }
-            (metrics, audio.queue_fill_ratio())
+            (metrics, snapshot.queue_fill_ratio)
         } else {
             (
                 OutputMetricsSnapshot {
@@ -3098,6 +3137,79 @@ impl EditorApp {
                 0.0,
             )
         }
+    }
+
+    pub fn live_position(&self) -> BarPosition {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.position)
+            .unwrap_or_else(|| self.live.position())
+    }
+
+    pub fn live_audio_clock_seconds(&self) -> f64 {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.audio_clock_seconds)
+            .unwrap_or_else(|| self.live.audio_clock_seconds())
+    }
+
+    pub fn live_music_total_samples(&self) -> u64 {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.music_total_samples)
+            .unwrap_or_else(|| self.live.sequencer.total_samples())
+    }
+
+    pub fn live_sequencer_snapshot(&self) -> SequencerSnapshot {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.sequencer)
+            .unwrap_or_else(|| self.live.sequencer.snapshot())
+    }
+
+    pub fn live_music_voice_snapshot(&self) -> VoiceSnapshot {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.music_voices)
+            .unwrap_or_else(|| self.live.music_voice_snapshot())
+    }
+
+    pub fn live_sfx_voice_snapshot(&self) -> VoiceSnapshot {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.sfx_voices)
+            .unwrap_or_else(|| self.live.sfx_voice_snapshot())
+    }
+
+    pub fn live_aux_music_voice_snapshot(&self) -> VoiceSnapshot {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.aux_music_voices)
+            .unwrap_or_else(|| self.live.aux_music_voice_snapshot())
+    }
+
+    pub fn live_effects_snapshot(&self) -> EffectsSnapshot {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.effects)
+            .unwrap_or_else(|| EffectsSnapshot::capture(self.live.effects()))
+    }
+
+    pub fn live_note_events(&self) -> &[SequencerNoteEvent] {
+        self.native_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.note_events.as_slice())
+            .unwrap_or(&self.live.note_events)
+    }
+
+    pub fn native_live_snapshot(&self) -> Option<&NativeLiveSnapshot> {
+        self.native_snapshot.as_ref()
+    }
+
+    pub fn native_worker_stats(&self) -> Option<syringa_p::audio::AudioWorkerStatsSnapshot> {
+        self.native_live
+            .as_ref()
+            .map(NativeLiveAudio::stats_snapshot)
     }
 
     pub fn handle_input(&mut self, input: &InputSnapshot) -> Result<bool, String> {
@@ -3120,9 +3232,13 @@ impl EditorApp {
         let before_vel = self.state.velocity;
         let command = self.state.handle_input(input);
         if self.state.muted != was_muted
-            && let Some(audio) = &mut self.audio
+            && let Some(native) = &mut self.native_live
         {
-            let _ = audio.set_muted(self.state.muted);
+            native.send(native_live::NativeLiveCommand::SetOutputSettings {
+                music: self.state.music_volume,
+                sfx: self.state.sfx_volume,
+                muted: self.state.muted,
+            })?;
         }
         match command {
             EditorCommand::None => {
@@ -3720,7 +3836,7 @@ impl EditorApp {
             row_y -= 0.48;
         }
 
-        let pos = self.live.position();
+        let pos = self.live_position();
         let info_lines = [
             format!(
                 "Transport: {}  Peak {:.3}",
@@ -3761,15 +3877,15 @@ impl EditorApp {
         let window = self.current_graph_window();
         let sr = self.live.sample_rate;
 
-        let events = &self.live.note_events;
-        let seq_total_s = self.live.sequencer.total_samples() as f32 / sr.max(1) as f32;
+        let events = self.live_note_events();
+        let seq_total_s = self.live_music_total_samples() as f32 / sr.max(1) as f32;
         let range_end = seq_total_s.max(2.0);
         let range_start = (range_end - 4.0).max(0.0);
         let spans = note_spans_from_events(events, range_end, sr);
         let timeline = syringa_p::audio::note_events_to_timeline(events, 16, sr);
-        let seq_snapshot = self.live.sequencer.snapshot();
+        let seq_snapshot = self.live_sequencer_snapshot();
 
-        let effects_snapshot = EffectsSnapshot::capture(self.live.effects());
+        let effects_snapshot = self.live_effects_snapshot();
         let music_levels = BusLevels::from_pcm(&self.live_music_bus_mono);
         let sfx_levels = BusLevels::from_pcm(&self.live_sfx_bus_mono);
         let sends = effects_snapshot.music_sends;
@@ -3795,8 +3911,8 @@ impl EditorApp {
             sample_rate: sr,
             window,
             spectrogram,
-            music_voices: self.live.music_voice_snapshot(),
-            sfx_voices: self.live.sfx_voice_snapshot(),
+            music_voices: self.live_music_voice_snapshot(),
+            sfx_voices: self.live_sfx_voice_snapshot(),
             voice_history: &self.voice_history,
             timeline: &timeline,
             spans: &spans,
@@ -4094,8 +4210,8 @@ impl EditorApp {
 
             let rx0 = px1 + 0.25;
             let rw = (right - rx0).max(1.0);
-            let music_snap = self.live.music_voice_snapshot();
-            let sfx_snap = self.live.sfx_voice_snapshot();
+            let music_snap = self.live_music_voice_snapshot();
+            let sfx_snap = self.live_sfx_voice_snapshot();
             score_view::draw_fitted_text(
                 font,
                 scene,
@@ -4345,15 +4461,14 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(4));
         }
         let elapsed = started.elapsed().as_secs_f64();
-        let output = app.audio.as_ref().unwrap();
-        let stats = output.callback_block_stats();
+        let output = app.native_live_snapshot().unwrap();
+        let stats = output.callback_stats;
         assert_eq!(stats.pcm_underrun_samples, 0);
-        assert_eq!(output.stream_errors(), 0);
-        let channels = f64::from(output.info().channels.max(1));
-        let unplayed_seconds = (output.queued_samples() as f64 / channels
-            + (app.native_pcm_pending.len() / 2) as f64)
-            / f64::from(app.live.sample_rate);
-        let played_seconds = app.live.audio_clock_seconds() - unplayed_seconds;
+        assert_eq!(output.output_metrics.stream_errors, 0);
+        let channels = f64::from(output.output_info.channels.max(1));
+        let unplayed_seconds =
+            output.queued_samples as f64 / channels / f64::from(app.live.sample_rate);
+        let played_seconds = app.live_audio_clock_seconds() - unplayed_seconds;
         assert!(
             (played_seconds - elapsed).abs() < 0.15,
             "played={played_seconds:.3}s wall={elapsed:.3}s pending={unplayed_seconds:.3}s"

@@ -1,8 +1,10 @@
+mod native;
+
 use std::sync::Arc;
 
 use syringa_p::audio::{
-    AudioBus, AudioDebugOverlay, AudioOutput, AudioPanelSummary, AudioStreamOptions, BusLevels,
-    EffectKind, EngineTelemetry, NoteEventConsumer, SequencerNoteEvent, note_event_ring,
+    AudioDebugOverlay, AudioOutput, AudioPanelSummary, AudioStreamOptions, BusLevels,
+    EngineTelemetry, NoteEventConsumer, SequencerNoteEvent, note_event_ring,
 };
 use syringa_p::physics::Vec2;
 
@@ -14,9 +16,11 @@ use crate::menu::MenuEvent;
 use crate::music_director::MusicDirectorError;
 use crate::settings::GameSettings;
 use crate::vertical_slice::VerticalSliceEvent;
+pub use native::NativeAudioSnapshot;
+use native::{NativeApplicationAudio, NativeAudioCommand};
 
 enum AudioBackend {
-    Native(AudioOutput),
+    Native(Box<NativeApplicationAudio>),
     Silent,
 }
 
@@ -38,6 +42,8 @@ pub struct ApplicationAudio {
     pump_interleaved: Vec<f32>,
     pump_queue_errors: u64,
     window_start_pending: bool,
+    paused: bool,
+    music_generation: u64,
 }
 
 impl ApplicationAudio {
@@ -60,7 +66,19 @@ impl ApplicationAudio {
             },
             Some(Arc::clone(&telemetry)),
         ) {
-            Ok(output) => AudioBackend::Native(output),
+            Ok(output) => match NativeApplicationAudio::new(
+                operator,
+                level_order,
+                settings.clone(),
+                output,
+                Arc::clone(&telemetry),
+            ) {
+                Ok(native) => AudioBackend::Native(Box::new(native)),
+                Err(error) => {
+                    eprintln!("Audio worker is unavailable; continuing silently: {error}");
+                    AudioBackend::Silent
+                }
+            },
             Err(error) => {
                 eprintln!("Audio output is unavailable; continuing silently: {error}");
                 AudioBackend::Silent
@@ -94,10 +112,10 @@ impl ApplicationAudio {
         telemetry: Arc<EngineTelemetry>,
     ) -> Result<Self, MusicDirectorError> {
         let (sample_rate, channels) = match &backend {
-            AudioBackend::Native(output) => (
-                output.info().sample_rate,
-                usize::from(output.info().channels),
-            ),
+            AudioBackend::Native(native) => {
+                let info = &native.latest().expect("primed native snapshot").info;
+                (info.sample_rate, usize::from(info.channels))
+            }
             AudioBackend::Silent => (48_000, 2),
         };
         let max_pump_frames = (sample_rate as usize / 20).max(128);
@@ -105,8 +123,11 @@ impl ApplicationAudio {
         feedback.set_external_sfx_output(matches!(&backend, AudioBackend::Native(_)));
         let (note_producer, note_event_consumer) = note_event_ring(1_024);
         feedback.set_music_note_tap(note_producer);
-        let window_start_pending =
-            matches!(&backend, AudioBackend::Native(output) if output.is_paused());
+        let window_start_pending = matches!(
+            &backend,
+            AudioBackend::Native(native)
+                if native.latest().is_some_and(|snapshot| snapshot.paused)
+        );
         let mut audio = Self {
             feedback,
             backend,
@@ -124,20 +145,11 @@ impl ApplicationAudio {
             pump_sfx: vec![0.0; max_pump_frames],
             pump_interleaved: vec![0.0; max_pump_frames * channels],
             pump_queue_errors: 0,
+            paused: window_start_pending,
             window_start_pending,
+            music_generation: 0,
         };
         audio.apply_settings(settings);
-        if audio.has_native_output() {
-            for _ in 0..8 {
-                let needs_more = audio.native_output().is_some_and(|output| {
-                    output.queued_samples() < output.pcm_target_fill_samples()
-                });
-                if !needs_more {
-                    break;
-                }
-                audio.pump_audio();
-            }
-        }
         Ok(audio)
     }
 
@@ -147,59 +159,23 @@ impl ApplicationAudio {
         }
         self.settings = settings.clone();
         self.feedback.apply_settings(settings.clone());
-        if let AudioBackend::Native(output) = &mut self.backend {
-            if let Err(error) = output.set_music_volume(settings.preferences.music_volume) {
-                eprintln!("Music volume update failed: {error}");
-            }
-            if let Err(error) = output.set_sfx_volume(settings.preferences.sfx_volume) {
-                eprintln!("SFX volume update failed: {error}");
-            }
-            if let Err(error) =
-                output.set_effect_bypass(AudioBus::Sfx, EffectKind::Distortion, true)
-            {
-                eprintln!("SFX distortion update failed: {error}");
-            }
-            for (bus, effect) in [
-                (AudioBus::Music, EffectKind::Reverb),
-                (AudioBus::Sfx, EffectKind::Delay),
-                (AudioBus::Sfx, EffectKind::Distortion),
-            ] {
-                let amount = settings.preferences.effect_intensity * 0.25;
-                if let Err(error) = output.set_effect_send(bus, effect, amount) {
-                    eprintln!("Audio effect update failed: {error}");
-                }
-            }
+        if let AudioBackend::Native(native) = &mut self.backend
+            && let Err(error) = native.send(NativeAudioCommand::ApplySettings(settings))
+        {
+            eprintln!("Audio settings update failed: {error}");
         }
     }
 
     pub fn handle_menu_event(&mut self, event: &MenuEvent) {
         match event {
-            MenuEvent::Paused => {
-                self.play_sound(GameSound::UiCancel);
-                if let AudioBackend::Native(output) = &mut self.backend {
-                    if let Err(error) = output.pause() {
-                        eprintln!("Audio pause failed: {error}");
-                    }
-                }
-            }
-            MenuEvent::Resumed => {
-                if let AudioBackend::Native(output) = &mut self.backend {
-                    if let Err(error) = output.resume() {
-                        eprintln!("Audio resume failed: {error}");
-                    }
-                }
-                self.play_sound(GameSound::UiConfirm);
-            }
-            MenuEvent::Started | MenuEvent::Continued | MenuEvent::CampaignStateChanged(_) => {
-                self.play_sound(GameSound::UiConfirm);
-            }
-            MenuEvent::RestartAttempt | MenuEvent::ExitRequested => {
-                self.play_sound(GameSound::UiCancel);
-            }
-            MenuEvent::SettingsOpened => self.play_sound(GameSound::UiConfirm),
-            MenuEvent::SettingsClosed => self.play_sound(GameSound::UiCancel),
-            MenuEvent::EquipmentOpened => self.play_sound(GameSound::Equip),
-            MenuEvent::EquipmentClosed => self.play_sound(GameSound::UiCancel),
+            MenuEvent::Paused => self.paused = true,
+            MenuEvent::Resumed => self.paused = false,
+            _ => {}
+        }
+        if let AudioBackend::Native(native) = &mut self.backend
+            && let Err(error) = native.send(NativeAudioCommand::Menu(*event))
+        {
+            eprintln!("Menu audio command failed: {error}");
         }
     }
 
@@ -208,55 +184,44 @@ impl ApplicationAudio {
         event: &VerticalSliceEvent,
         position: Vec2,
     ) -> Result<(), MusicDirectorError> {
-        let sound = self.feedback.handle_event(event, position)?;
-        self.play_sound(sound);
+        self.feedback.handle_event(event, position)?;
+        if let AudioBackend::Native(native) = &mut self.backend {
+            self.music_generation = self.music_generation.wrapping_add(1);
+            if let Err(error) = native.send(NativeAudioCommand::GameplayEvent {
+                event: event.clone(),
+                position,
+                generation: self.music_generation,
+            }) {
+                eprintln!("Gameplay audio command failed: {error}");
+            }
+        }
         Ok(())
     }
 
     pub fn step(&mut self, speed: f32, grounded: bool) {
         self.feedback.step(speed, grounded, 1.0 / 60.0);
-        if let AudioBackend::Native(output) = &mut self.backend {
-            if let Err(error) = self.feedback.tick_output(output) {
-                eprintln!("SFX cleanup failed: {error}");
-            }
+        if let AudioBackend::Native(native) = &mut self.backend
+            && let Err(error) = native.send(NativeAudioCommand::Step { speed, grounded })
+        {
+            eprintln!("Audio step command failed: {error}");
         }
         self.pump_audio();
     }
 
     pub fn pump_audio(&mut self) {
-        let mut count = 0;
-        let mut channels = 2;
+        let count;
+        let channels = 2;
         match &mut self.backend {
-            AudioBackend::Native(output) => {
-                if output.is_paused() && !self.window_start_pending {
-                    return;
+            AudioBackend::Native(native) => {
+                native.poll();
+                let measurements = native
+                    .latest()
+                    .map(|snapshot| (snapshot.metrics, snapshot.queue_fill_ratio));
+                let overlay = native.take_overlay();
+                if let Some((metrics, queue_fill_ratio)) = measurements {
+                    self.update_native_overlay(metrics, queue_fill_ratio, overlay.as_ref());
                 }
-                channels = usize::from(output.info().channels).max(1);
-                let max_pump_frames = (self.sample_rate as usize / 20).max(1);
-                let planned = plan_watermark_pump_frames(
-                    output.queued_samples(),
-                    output.pcm_target_fill_samples(),
-                    max_pump_frames,
-                    channels,
-                );
-                let frames = planned.min(output.queue_vacant_samples() / channels);
-                if frames > 0 {
-                    self.feedback.render_music(&mut self.pump_music[..frames]);
-                    self.pump_sfx[..frames].fill(0.0);
-                    pack_music_channels(
-                        &self.pump_music[..frames],
-                        self.settings.preferences.music_volume,
-                        channels,
-                        &mut self.pump_interleaved[..frames * channels],
-                    );
-                    if output
-                        .queue_samples(&self.pump_interleaved[..frames * channels])
-                        .is_err()
-                    {
-                        self.pump_queue_errors += 1;
-                    }
-                    count = frames;
-                }
+                return;
             }
             AudioBackend::Silent => {
                 let exact_samples = f64::from(self.sample_rate) / 60.0;
@@ -274,6 +239,31 @@ impl ApplicationAudio {
             }
         }
         self.update_audio_overlay(count, channels);
+    }
+
+    fn update_native_overlay(
+        &mut self,
+        metrics: syringa_p::audio::OutputMetricsSnapshot,
+        queue_fill_ratio: f32,
+        overlay: Option<&native::NativeOverlayFrame>,
+    ) {
+        self.telemetry.metrics.publish(&metrics);
+        self.audio_overlay.set_queue_fill_ratio(queue_fill_ratio);
+        if !self.audio_overlay.is_enabled() {
+            return;
+        }
+        let Some(frame) = overlay else {
+            return;
+        };
+        self.audio_overlay.push_note_events(&frame.note_events);
+        self.audio_overlay
+            .update_from_telemetry(&self.telemetry, &frame.left, &frame.right);
+        self.audio_overlay.snapshot.music_bus = BusLevels::from_pcm(&frame.music);
+        self.audio_overlay.snapshot.sfx_bus = BusLevels::from_pcm(&frame.sfx_pcm);
+        self.audio_overlay.snapshot.music_voices = frame.music_voices;
+        self.audio_overlay.snapshot.sfx_voices = frame.sfx_voices;
+        self.audio_overlay.snapshot.sfx = frame.sfx_engine;
+        self.audio_overlay.snapshot.sequencer = frame.sequencer;
     }
 
     fn update_audio_overlay(&mut self, count: usize, channels: usize) {
@@ -295,11 +285,13 @@ impl ApplicationAudio {
         self.audio_overlay
             .push_note_events(&self.note_event_scratch);
         let queue_fill = match &self.backend {
-            AudioBackend::Native(output) => {
-                let metrics = output.metrics_snapshot();
-                self.telemetry.metrics.publish(&metrics);
-                output.queue_fill_ratio()
-            }
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| {
+                    self.telemetry.metrics.publish(&snapshot.metrics);
+                    snapshot.queue_fill_ratio
+                })
+                .unwrap_or(0.0),
             AudioBackend::Silent => 0.0,
         };
         self.audio_overlay.set_queue_fill_ratio(queue_fill);
@@ -327,8 +319,10 @@ impl ApplicationAudio {
     pub fn set_audio_overlay_enabled(&mut self, enabled: bool) {
         self.audio_overlay.set_enabled(enabled);
         self.telemetry.set_enabled(enabled);
-        if let AudioBackend::Native(output) = &self.backend {
-            output.set_telemetry_enabled(enabled);
+        if let AudioBackend::Native(native) = &mut self.backend
+            && let Err(error) = native.send(NativeAudioCommand::SetOverlayEnabled(enabled))
+        {
+            eprintln!("Audio overlay command failed: {error}");
         }
         if enabled {
             self.note_base_samples = self.feedback.music_total_samples();
@@ -362,77 +356,162 @@ impl ApplicationAudio {
     }
 
     pub fn music_total_samples(&self) -> u64 {
-        self.feedback.music_total_samples()
+        match &self.backend {
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| snapshot.music_total_samples)
+                .unwrap_or_else(|| self.feedback.music_total_samples()),
+            AudioBackend::Silent => self.feedback.music_total_samples(),
+        }
     }
 
     pub fn sfx_stats(&self) -> SfxStats {
-        self.feedback.sfx_stats()
+        match &self.backend {
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| snapshot.sfx_stats)
+                .unwrap_or_else(|| self.feedback.sfx_stats()),
+            AudioBackend::Silent => self.feedback.sfx_stats(),
+        }
     }
 
     pub fn music_cue(&self) -> MusicCue {
-        self.feedback.music_cue()
+        match &self.backend {
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| snapshot.music_cue)
+                .unwrap_or_else(|| self.feedback.music_cue()),
+            AudioBackend::Silent => self.feedback.music_cue(),
+        }
     }
 
     pub fn pending_music_cue(&self) -> Option<MusicCue> {
-        self.feedback.pending_music_cue()
+        match &self.backend {
+            AudioBackend::Native(native) => match native.latest() {
+                Some(snapshot) if snapshot.music_generation == self.music_generation => {
+                    snapshot.pending_music_cue
+                }
+                _ => self.feedback.pending_music_cue(),
+            },
+            AudioBackend::Silent => self.feedback.pending_music_cue(),
+        }
     }
 
     pub fn has_native_output(&self) -> bool {
         matches!(self.backend, AudioBackend::Native(_))
     }
 
-    pub fn native_output(&self) -> Option<&AudioOutput> {
+    pub fn native_info(&self) -> Option<&syringa_p::audio::AudioStreamInfo> {
         match &self.backend {
-            AudioBackend::Native(output) => Some(output),
+            AudioBackend::Native(native) => native.latest().map(|snapshot| &snapshot.info),
             AudioBackend::Silent => None,
         }
     }
 
-    pub fn native_output_mut(&mut self) -> Option<&mut AudioOutput> {
+    pub fn refresh_native_snapshot(&mut self) -> Result<Option<NativeAudioSnapshot>, String> {
         match &mut self.backend {
-            AudioBackend::Native(output) => Some(output),
-            AudioBackend::Silent => None,
+            AudioBackend::Native(native) => native.request_snapshot().map(Some),
+            AudioBackend::Silent => Ok(None),
         }
+    }
+
+    pub fn native_set_tap_enabled(&mut self, enabled: bool) -> Result<(), String> {
+        match &mut self.backend {
+            AudioBackend::Native(native) => native.set_tap_enabled(enabled),
+            AudioBackend::Silent => Ok(()),
+        }
+    }
+
+    pub fn native_drain_tap(
+        &mut self,
+        source: syringa_p::audio::TapSource,
+        output: &mut Vec<f32>,
+    ) -> Result<(), String> {
+        match &mut self.backend {
+            AudioBackend::Native(native) => {
+                output.extend_from_slice(&native.drain_tap(source)?);
+                Ok(())
+            }
+            AudioBackend::Silent => Ok(()),
+        }
+    }
+
+    pub fn native_start_fm_patch(
+        &mut self,
+        patch: syringa_p::audio::FmPatch,
+        frequency: f32,
+        velocity: f32,
+    ) -> Result<syringa_p::audio::FmNoteId, String> {
+        match &mut self.backend {
+            AudioBackend::Native(native) => native.start_fm_patch(patch, frequency, velocity),
+            AudioBackend::Silent => Err("native audio output is unavailable".to_owned()),
+        }
+    }
+
+    pub fn native_stop_fm(&mut self, id: syringa_p::audio::FmNoteId) -> Result<(), String> {
+        match &mut self.backend {
+            AudioBackend::Native(native) => native.stop_fm(id),
+            AudioBackend::Silent => Ok(()),
+        }
+    }
+
+    pub fn native_pause_output(&mut self) -> Result<(), String> {
+        match &mut self.backend {
+            AudioBackend::Native(native) => {
+                native.pause()?;
+                self.paused = true;
+            }
+            AudioBackend::Silent => {}
+        }
+        Ok(())
     }
 
     pub fn window_ready(&mut self) {
         if !self.window_start_pending {
             return;
         }
-        if let AudioBackend::Native(output) = &mut self.backend
-            && output.is_paused()
-            && let Err(error) = output.resume()
+        if let AudioBackend::Native(native) = &mut self.backend
+            && let Err(error) = native.window_ready()
         {
             eprintln!("Audio startup resume failed: {error}");
             return;
         }
         self.window_start_pending = false;
+        self.paused = false;
         self.pump_audio();
     }
 
     pub fn is_paused(&self) -> bool {
         match &self.backend {
-            AudioBackend::Native(output) => output.is_paused(),
+            AudioBackend::Native(_) => self.paused,
             AudioBackend::Silent => false,
         }
     }
 
     pub fn stream_errors(&self) -> u64 {
         match &self.backend {
-            AudioBackend::Native(output) => output.stream_errors(),
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| snapshot.stream_errors)
+                .unwrap_or(0),
             AudioBackend::Silent => 0,
         }
     }
 
     pub fn pump_queue_errors(&self) -> u64 {
-        self.pump_queue_errors
+        match &self.backend {
+            AudioBackend::Native(native) => native
+                .latest()
+                .map(|snapshot| snapshot.pump_queue_errors)
+                .unwrap_or(0),
+            AudioBackend::Silent => self.pump_queue_errors,
+        }
     }
 
-    fn play_sound(&mut self, sound: GameSound) {
-        if let AudioBackend::Native(output) = &mut self.backend {
-            if let Err(error) = self.feedback.trigger_output(sound, output) {
-                eprintln!("Sound playback failed: {error}");
-            }
+    pub fn native_worker_stats(&self) -> Option<syringa_p::audio::AudioWorkerStatsSnapshot> {
+        match &self.backend {
+            AudioBackend::Native(native) => Some(native.stats_snapshot()),
+            AudioBackend::Silent => None,
         }
     }
 }
@@ -514,6 +593,9 @@ mod tests {
         audio.handle_menu_event(&MenuEvent::SettingsOpened);
         for _ in 0..20 {
             audio.step(0.0, true);
+        }
+        if audio.has_native_output() {
+            audio.refresh_native_snapshot().unwrap();
         }
         assert!(audio.sfx_stats().expired >= 1);
     }
