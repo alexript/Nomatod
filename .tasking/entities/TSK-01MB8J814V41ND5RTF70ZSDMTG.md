@@ -5,8 +5,10 @@ kind: task
 title: Написать документацию пользователя редактора музыки
 priority: 30
 parent: STO-01MB8J7GNVYRV5GYCKJGBS28EQ
+depends_on:
+    - TSK-01MB8J7TRMSSW9VJJZHRS53P9G
 created_at: 2027-01-01T12:05:28.3478546Z
-updated_at: 2027-01-01T12:05:28.3478546Z
+updated_at: 2027-01-01T12:05:35.1331701Z
 completed_at: null
 reopened_at: null
 deleted_at: null
