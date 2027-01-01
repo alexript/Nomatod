@@ -5,8 +5,10 @@ kind: task
 title: Добавить телеметрию времени, исследования и выбора маршрутов
 priority: 2107
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8MNJJ4ZCA3F1TDZ63Q1KMJ
 created_at: 2027-01-01T12:47:51.2600518Z
-updated_at: 2027-01-01T12:47:51.2600518Z
+updated_at: 2027-01-01T12:49:41.9904699Z
 completed_at: null
 reopened_at: null
 deleted_at: null
