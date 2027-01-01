@@ -5,8 +5,10 @@ kind: task
 title: Разработать формат и ресурсы глифов фирменного шрифта
 priority: 30
 parent: STO-01MB8N107Z29H9PKQ1MAR24RR4
+depends_on:
+    - TSK-01MB8N20R35XZS3AF56HZYTR9V
 created_at: 2027-01-01T12:54:38.6933813Z
-updated_at: 2027-01-01T12:54:38.6933813Z
+updated_at: 2027-01-01T12:54:52.8557277Z
 completed_at: null
 reopened_at: null
 deleted_at: null
