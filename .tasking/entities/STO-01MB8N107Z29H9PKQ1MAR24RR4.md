@@ -6,8 +6,8 @@ title: 15. Собственный фирменный шрифт вместо Rob
 priority: 30
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2027-01-01T12:54:03.7752482Z
-updated_at: 2027-01-01T12:54:03.7752482Z
-completed_at: null
+updated_at: 2027-01-01T23:32:14.4583657Z
+completed_at: 2027-01-01T23:32:14.4583657Z
 reopened_at: null
 deleted_at: null
 ---
