@@ -92,8 +92,9 @@ impl CallbackGraph {
         let _ = offset;
         self.mixer
             .mix_buses(&mut self.music[..len], &mut self.sfx[..len], 2, 48_000);
-        self.music_synth.mix_into(&mut self.music[..len]);
-        self.sfx_synth.mix_into(&mut self.sfx[..len]);
+        self.music_synth
+            .mix_into_interleaved(&mut self.music[..len], 2);
+        self.sfx_synth.mix_into_interleaved(&mut self.sfx[..len], 2);
         self.music_fx
             .process_bus(AudioBus::Music, &mut self.music[..len], 2);
         self.sfx_fx

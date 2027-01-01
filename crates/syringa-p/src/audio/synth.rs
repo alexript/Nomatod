@@ -295,6 +295,26 @@ impl FmSynth {
         }
     }
 
+    fn emit_interleaved_telemetry(&self, samples: &[f32], channels: usize) {
+        if let Some(tel) = self.telemetry.as_deref().filter(|tel| tel.is_enabled()) {
+            let source = if self.telemetry_kind == VoiceKind::Sfx {
+                SignalSource::FmSfxGroup
+            } else {
+                SignalSource::FmMusicGroup
+            };
+            let producer = tel.taps.producer(source);
+            if channels <= 2 {
+                producer.push_pcm(samples);
+            } else {
+                for frame in samples.chunks_exact(channels) {
+                    producer.push_sample(frame[0]);
+                    producer.push_sample(frame[1]);
+                }
+            }
+            self.publish_voice_snapshot(tel);
+        }
+    }
+
     fn publish_voice_snapshot(&self, tel: &EngineTelemetry) {
         let snapshot = self.voice_snapshot();
         if self.telemetry_kind == VoiceKind::Sfx {
@@ -350,6 +370,34 @@ impl FmSynth {
         }
         self.prune_inactive();
         self.emit_mono_telemetry(output);
+    }
+
+    /// Mixes FM voices into interleaved output, advancing each voice once per frame.
+    pub fn mix_into_interleaved(&mut self, output: &mut [f32], channels: usize) {
+        let channels = channels.max(1);
+        let frames = output.len() / channels;
+        let scale = 1.0 / (self.slots.len() as f32).sqrt();
+        for frame in 0..frames {
+            let offset = frame * channels;
+            for slot in &mut self.slots {
+                for voice in slot.voice.iter_mut().chain(slot.fading.iter_mut()) {
+                    let sample = voice.next_sample() * scale;
+                    if channels == 1 {
+                        output[offset] += sample;
+                    } else {
+                        let (left_gain, right_gain) = voice.pan_gains();
+                        output[offset] += sample * left_gain;
+                        output[offset + 1] += sample * right_gain;
+                    }
+                }
+            }
+            for channel in 0..channels {
+                let sample = &mut output[offset + channel];
+                *sample = sanitize(*sample);
+            }
+        }
+        self.prune_inactive();
+        self.emit_interleaved_telemetry(output, channels);
     }
 
     /// Replaces `left` and `right` with stereo samples using equal-power panning.
@@ -876,6 +924,7 @@ fn operator(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::{SpectrumAnalyzer, WindowFunction};
 
     #[test]
     fn polyphony_allocates_and_steals_fixed_slots() {
@@ -997,6 +1046,67 @@ mod tests {
             .sqrt()
             .max(1e-6);
         magnitudes.into_iter().map(|value| value / norm).collect()
+    }
+
+    fn dominant_interleaved_frequency(samples: &[f32], channels: usize, channel: usize) -> f32 {
+        let mono: Vec<f32> = samples
+            .chunks_exact(channels)
+            .map(|frame| frame[channel])
+            .collect();
+        let mut analyzer = SpectrumAnalyzer::new(16_384, WindowFunction::Hann, 48_000, -120.0);
+        analyzer.spectrum_db(&mono).peak_frequency_hz
+    }
+
+    #[test]
+    fn interleaved_mixing_preserves_440_hz_on_mono_and_stereo() {
+        for channels in [1, 2] {
+            let mut synth = FmSynth::new(1, 48_000);
+            synth.note_on(FmPatch::simple(), 440.0, 0.8);
+            let mut output = vec![0.0; (4_096 + 16_384) * channels];
+            synth.mix_into_interleaved(&mut output, channels);
+            let steady = &output[4_096 * channels..];
+            let left_hz = dominant_interleaved_frequency(steady, channels, 0);
+            assert!((left_hz - 440.0).abs() <= 3.0, "left was {left_hz} Hz");
+            if channels == 2 {
+                let right_hz = dominant_interleaved_frequency(steady, channels, 1);
+                assert!((right_hz - 440.0).abs() <= 3.0, "right was {right_hz} Hz");
+                println!("interleaved pitch: left={left_hz:.6} Hz, right={right_hz:.6} Hz");
+            } else {
+                println!("interleaved pitch: mono={left_hz:.6} Hz");
+            }
+        }
+    }
+
+    #[test]
+    fn interleaved_mixing_adds_to_existing_audio_and_accepts_partial_frames() {
+        let frames = 16_384;
+        let mut output = vec![0.0; frames * 2];
+        for (frame, samples) in output.chunks_exact_mut(2).enumerate() {
+            let sample = 0.2 * (std::f32::consts::TAU * 220.0 * frame as f32 / 48_000.0).sin();
+            samples.fill(sample);
+        }
+        let mut synth = FmSynth::new(1, 48_000);
+        synth.note_on(FmPatch::simple(), 440.0, 0.8);
+        synth.mix_into_interleaved(&mut output, 2);
+
+        let left: Vec<f32> = output.chunks_exact(2).map(|frame| frame[0]).collect();
+        let mut analyzer = SpectrumAnalyzer::new(frames, WindowFunction::Hann, 48_000, -120.0);
+        let curve = analyzer.spectrum_db(&left);
+        let bin_220 = (220.0 / curve.bin_hz).round() as usize;
+        let bin_440 = (440.0 / curve.bin_hz).round() as usize;
+        assert!(
+            curve.level_at(bin_220) > -40.0,
+            "220 Hz mixer tone was erased"
+        );
+        assert!(curve.level_at(bin_440) > -40.0, "440 Hz FM tone is missing");
+
+        let mut four_channels = vec![0.125; 1_023];
+        synth.mix_into_interleaved(&mut four_channels, 4);
+        assert!(
+            four_channels
+                .iter()
+                .all(|sample| sample.is_finite() && sample.abs() <= 1.0)
+        );
     }
 
     #[test]

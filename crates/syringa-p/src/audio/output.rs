@@ -23,9 +23,10 @@ use super::{
 
 pub(crate) const SCRATCH_SAMPLES: usize = 8192;
 
+#[doc(hidden)]
 #[derive(Debug, Clone)]
 #[allow(clippy::large_enum_variant)]
-pub(crate) enum AudioCommand {
+pub enum AudioCommand {
     Start {
         id: VoiceId,
         spec: VoiceSpec,
@@ -958,8 +959,8 @@ where
                             .pcm_underrun_chunks
                             .fetch_add(1, Ordering::Relaxed);
                     }
-                    synth.mix_into(&mut music[..length]);
-                    sfx_synth.mix_into(&mut sfx[..length]);
+                    synth.mix_into_interleaved(&mut music[..length], channels);
+                    sfx_synth.mix_into_interleaved(&mut sfx[..length], channels);
                     effects.process_bus(AudioBus::Music, &mut music[..length], channels);
                     effects.process_bus(AudioBus::Sfx, &mut sfx[..length], channels);
                     for (index, destination) in chunk.iter_mut().enumerate() {
@@ -1041,7 +1042,8 @@ pub(crate) fn drain_pcm(consumer: &mut HeapCons<f32>, output: &mut [f32]) -> usi
     super::pcm_stream::drain_pcm(consumer, output)
 }
 
-pub(crate) fn drain_commands(
+#[doc(hidden)]
+pub fn drain_commands(
     mixer: &mut StereoMixer,
     synth: &mut FmSynth,
     sfx_synth: &mut FmSynth,
