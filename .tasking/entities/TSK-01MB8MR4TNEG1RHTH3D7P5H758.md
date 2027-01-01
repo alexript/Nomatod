@@ -5,8 +5,11 @@ kind: task
 title: Принять пять уровней по реальному времени и вариативности прохождений
 priority: 2121
 parent: STO-01MB8MKWYJKESXGJYSD4TJMQ12
+depends_on:
+    - TSK-01MB8KZ2WKWQM6AHJ6CN5313PH
+    - TSK-01MB8MR43FM6EE51QD2QJQDC7S
 created_at: 2027-01-01T12:49:13.5579529Z
-updated_at: 2027-01-01T12:49:13.5579529Z
+updated_at: 2027-01-01T12:50:06.4365463Z
 completed_at: null
 reopened_at: null
 deleted_at: null
