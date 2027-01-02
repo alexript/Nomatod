@@ -3,18 +3,11 @@ use std::error::Error;
 use std::fmt;
 
 use crate::artifacts::ArtifactRegistry;
-use crate::bombardier::TessaProfile;
 use crate::campaign_enemies::{CampaignEnemyError, load_enemy_definitions};
 use crate::combat::{DamageSource, EntityId, Team};
 use crate::content::{
-    ArtifactCatalog, ArtifactEffect, ContentBundle, DamageType, FireMode, Id, Level,
-    MovementProfile, OPERATOR_IDS, Operator, OperatorRole, VectorAppearance,
+    ArtifactCatalog, ArtifactEffect, ContentBundle, FireMode, Id, Level, Operator, OperatorCatalog,
 };
-use crate::fighter::JaeProfile;
-use crate::generalist::RinProfile;
-use crate::mage::MiraProfile;
-use crate::marksman::ArdenProfile;
-use crate::roboticist::IvoProfile;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BalanceError(pub String);
@@ -64,82 +57,9 @@ pub fn load_campaign_levels() -> Vec<Level> {
 }
 
 pub fn balance_operators() -> Vec<Operator> {
-    type Profile = (
-        &'static str,
-        u8,
-        OperatorRole,
-        DamageType,
-        fn() -> MovementProfile,
-        &'static str,
-    );
-    let profiles: [Profile; 6] = [
-        (
-            "arden",
-            22,
-            OperatorRole::Marksman,
-            DamageType::Kinetic,
-            ArdenProfile::movement_profile,
-            "artifact.arden_rifle",
-        ),
-        (
-            "mira",
-            20,
-            OperatorRole::Mage,
-            DamageType::Arcane,
-            MiraProfile::movement_profile,
-            "artifact.mira_staff",
-        ),
-        (
-            "tessa",
-            23,
-            OperatorRole::Bombardier,
-            DamageType::Explosive,
-            TessaProfile::movement_profile,
-            "artifact.tessa_mortar",
-        ),
-        (
-            "jae",
-            21,
-            OperatorRole::Fighter,
-            DamageType::Kinetic,
-            JaeProfile::movement_profile,
-            "artifact.jae_gauntlets",
-        ),
-        (
-            "ivo",
-            24,
-            OperatorRole::Roboticist,
-            DamageType::Electric,
-            IvoProfile::movement_profile,
-            "artifact.ivo_hive",
-        ),
-        (
-            "rin",
-            19,
-            OperatorRole::General,
-            DamageType::Energy,
-            RinProfile::movement_profile,
-            "artifact.rin_carbine",
-        ),
-    ];
-    profiles
-        .into_iter()
-        .zip(OPERATOR_IDS)
-        .map(
-            |((name, age, role, damage, movement, starting), id)| Operator {
-                id: Id(id.to_owned()),
-                name: format!("operator.{name}.name"),
-                description: format!("operator.{name}.description"),
-                age,
-                role,
-                quotes: vec![format!("operator.{name}.quote.1")],
-                movement: movement(),
-                damage_specialization: damage,
-                starting_artifacts: vec![Id(starting.to_owned())],
-                appearance: VectorAppearance { shapes: Vec::new() },
-            },
-        )
-        .collect()
+    OperatorCatalog::load_embedded()
+        .expect("embedded operator catalog")
+        .operators
 }
 
 pub fn campaign_balance_report(levels: &[Level]) -> Result<Vec<LevelBalanceReport>, BalanceError> {

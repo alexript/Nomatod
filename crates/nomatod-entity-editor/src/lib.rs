@@ -1,5 +1,9 @@
 use serde_json::Value;
 
+pub mod cli;
+pub mod resource_smoke;
+pub mod resource_store;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResourceKind {
     EnemyCatalog,
@@ -149,6 +153,10 @@ impl EditorState {
 
     pub fn selected(&self) -> Option<&EntityDocument> {
         self.selected.and_then(|index| self.documents.get(index))
+    }
+
+    pub fn selected_index(&self) -> Option<usize> {
+        self.selected
     }
 
     pub fn selected_mut(&mut self) -> Result<&mut EntityDocument, String> {

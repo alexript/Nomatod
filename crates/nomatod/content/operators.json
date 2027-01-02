@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "operators": [
+    {
+      "id": "operator.arden",
+      "name": "operator.arden.name",
+      "description": "operator.arden.description",
+      "age": 22,
+      "role": "marksman",
+      "quotes": ["operator.arden.quote.1"],
+      "movement": {
+        "run_speed": 8.8,
+        "ground_acceleration": 58.0,
+        "air_control": 0.65,
+        "jump_speed": 12.5,
+        "gait": "precise"
+      },
+      "damage_specialization": "kinetic",
+      "starting_artifacts": ["artifact.arden_rifle"],
+      "appearance": {"shapes": []}
+    },
+    {
+      "id": "operator.mira",
+      "name": "operator.mira.name",
+      "description": "operator.mira.description",
+      "age": 20,
+      "role": "mage",
+      "quotes": ["operator.mira.quote.1"],
+      "movement": {
+        "run_speed": 7.2,
+        "ground_acceleration": 42.0,
+        "air_control": 0.9,
+        "jump_speed": 13.2,
+        "gait": "graceful"
+      },
+      "damage_specialization": "arcane",
+      "starting_artifacts": ["artifact.mira_staff"],
+      "appearance": {"shapes": []}
+    },
+    {
+      "id": "operator.tessa",
+      "name": "operator.tessa.name",
+      "description": "operator.tessa.description",
+      "age": 23,
+      "role": "bombardier",
+      "quotes": ["operator.tessa.quote.1"],
+      "movement": {
+        "run_speed": 6.5,
+        "ground_acceleration": 45.0,
+        "air_control": 0.45,
+        "jump_speed": 11.8,
+        "gait": "heavy"
+      },
+      "damage_specialization": "explosive",
+      "starting_artifacts": ["artifact.tessa_mortar"],
+      "appearance": {"shapes": []}
+    },
+    {
+      "id": "operator.jae",
+      "name": "operator.jae.name",
+      "description": "operator.jae.description",
+      "age": 21,
+      "role": "fighter",
+      "quotes": ["operator.jae.quote.1"],
+      "movement": {
+        "run_speed": 9.5,
+        "ground_acceleration": 70.0,
+        "air_control": 0.6,
+        "jump_speed": 13.0,
+        "gait": "aggressive"
+      },
+      "damage_specialization": "kinetic",
+      "starting_artifacts": ["artifact.jae_gauntlets"],
+      "appearance": {"shapes": []}
+    },
+    {
+      "id": "operator.ivo",
+      "name": "operator.ivo.name",
+      "description": "operator.ivo.description",
+      "age": 24,
+      "role": "roboticist",
+      "quotes": ["operator.ivo.quote.1"],
+      "movement": {
+        "run_speed": 7.5,
+        "ground_acceleration": 50.0,
+        "air_control": 0.55,
+        "jump_speed": 12.0,
+        "gait": "mechanical"
+      },
+      "damage_specialization": "electric",
+      "starting_artifacts": ["artifact.ivo_hive"],
+      "appearance": {"shapes": []}
+    },
+    {
+      "id": "operator.rin",
+      "name": "operator.rin.name",
+      "description": "operator.rin.description",
+      "age": 19,
+      "role": "general",
+      "quotes": ["operator.rin.quote.1"],
+      "movement": {
+        "run_speed": 8.0,
+        "ground_acceleration": 52.0,
+        "air_control": 0.65,
+        "jump_speed": 12.5,
+        "gait": "balanced"
+      },
+      "damage_specialization": "energy",
+      "starting_artifacts": ["artifact.rin_carbine"],
+      "appearance": {"shapes": []}
+    }
+  ]
+}

@@ -1186,6 +1186,7 @@ name = "nomatod-entity-editor"
 version = "0.1.0"
 dependencies = [
  "nomatod",
+ "serde",
  "serde_json",
  "syringa-p",
 ]
