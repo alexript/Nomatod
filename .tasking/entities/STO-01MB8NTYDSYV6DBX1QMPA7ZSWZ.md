@@ -6,8 +6,8 @@ title: 04. Панели редактора музыки и движковые д
 priority: 34
 parent: EPI-01MB8NSMWTX85XES0YB910K7P3
 created_at: 2027-01-01T13:08:13.8814893Z
-updated_at: 2027-01-01T13:08:13.8814893Z
-completed_at: null
+updated_at: 2027-01-02T05:16:58.5288078Z
+completed_at: 2027-01-02T05:16:58.5288078Z
 reopened_at: null
 deleted_at: null
 ---
