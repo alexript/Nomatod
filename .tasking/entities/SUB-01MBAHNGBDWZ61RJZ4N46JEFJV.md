@@ -5,9 +5,10 @@ kind: subtask
 title: Создать пакет и модель редактирования сущностей
 priority: 30
 parent: TSK-01MB8NCRQKD8803BKPT0X9YGQE
+result: Добавлен workspace package crates/nomatod-entity-editor с bin и зависимостями nomatod/syringa-p/serde_json. EditorState хранит независимые EntityDocument с ResourceBrowserItem kind/file/id/dirty/errors, saved snapshot, JSON draft и per-document command stacks. Реализованы selection, pointer-path edit, noop/missing-path safety, undo/redo, revert и mark_saved с корректным dirty. Добавлены 3 tests для independent history, save/revert semantics и ошибок. AGENTS.md обновлён. Зелёные package tests, fmt, clippy -D warnings и полный workspace test --test-threads=1. Commit 95e2da3.
 created_at: 2027-01-02T06:33:50.1894885Z
-updated_at: 2027-01-02T06:33:50.1894885Z
-completed_at: null
+updated_at: 2027-01-02T06:50:02.5050453Z
+completed_at: 2027-01-02T06:50:02.5050453Z
 reopened_at: null
 deleted_at: null
 ---
