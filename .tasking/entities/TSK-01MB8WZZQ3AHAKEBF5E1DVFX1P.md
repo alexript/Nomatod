@@ -5,8 +5,10 @@ kind: task
 title: Ускорить сборку и пересборку workspace с измеримым результатом
 priority: 2
 parent: STO-01MB8WZMWB45K4ABQYSDZ6P852
+related_to:
+    - TSK-01MBAN2ZJK2TD4ZGRCZ1X96JMJ
 created_at: 2027-01-01T15:13:19.0759433Z
-updated_at: 2027-01-02T07:27:28.4909628Z
+updated_at: 2027-01-02T07:33:40.782409Z
 completed_at: 2027-01-02T01:17:52.9559231Z
 reopened_at: null
 deleted_at: null
