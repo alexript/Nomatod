@@ -5,8 +5,10 @@ kind: task
 title: 'Синхронизация отображения с воспроизведением: playhead, паттерн, бит из playback-состояния'
 priority: 34
 parent: STO-01MBAKT2FFPK70N8HJ9Y3HHYBJ
+depends_on:
+    - TSK-01MBAKTDCT4NPAQPPPCNPMMKMM
 created_at: 2027-01-02T07:14:15.5290264Z
-updated_at: 2027-01-02T07:14:15.5290264Z
+updated_at: 2027-01-02T07:17:15.5235062Z
 completed_at: null
 reopened_at: null
 deleted_at: null
