@@ -5,9 +5,10 @@ kind: subtask
 title: Автоматизировать все экраны в двух разрешениях
 priority: 31
 parent: TSK-01MB8NVHF3GAS2Z37TVYFRC600
+result: Выполнено коммитом 815036d. --font-acceptance-smoke теперь проходит main/level/operator/equipment/briefing/HUD/pause/F3/settings/death/evacuation/campaign-complete с assertions состояний и Playing перед каждым result. Два размера запускаются отдельными child processes из-за запрета winit EventLoop recreate. Output каталог каждого размера очищается перед capture, поэтому повторный прогон не накапливает PNG. Editor --ui-snapshot сохраняет 10 кадров на размер, добавлены resource empty/error с длинным ID/path. AGENTS обновлён. Результат target/visual-diagnostics/font-screens/{1280x720,1920x1080}/ по 12 game PNG и editor/{...}/ по 10 PNG; manifest.json проверяет количество, logical и actual pixel sizes (Windows scale factor учтён). Всего 44 файла. fmt, workspace clippy -D warnings и test --test-threads=1 зелёные.
 created_at: 2027-01-02T01:22:08.6076915Z
-updated_at: 2027-01-02T01:22:08.6076915Z
-completed_at: null
+updated_at: 2027-01-02T01:59:43.0003975Z
+completed_at: 2027-01-02T01:59:43.0003975Z
 reopened_at: null
 deleted_at: null
 ---
