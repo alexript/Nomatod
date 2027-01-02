@@ -5,8 +5,10 @@ kind: task
 title: 'Юзабельные пресеты: загрузка, создание, редактирование, сохранение патчей'
 priority: 33
 parent: STO-01MBAKT2FFPK70N8HJ9Y3HHYBJ
+depends_on:
+    - TSK-01MBAKTDCT4NPAQPPPCNPMMKMM
 created_at: 2027-01-02T07:11:50.9552976Z
-updated_at: 2027-01-02T07:11:50.9552976Z
+updated_at: 2027-01-02T07:17:14.2621068Z
 completed_at: null
 reopened_at: null
 deleted_at: null
