@@ -142,7 +142,9 @@ impl Game for EditorWindow {
                 0..=5 => 0_usize,
                 6..=11 => 2,
                 12..=17 => 1,
-                _ => 3,
+                18..=23 => 3,
+                24..=29 => 4,
+                _ => 5,
             };
             self.app
                 .state
@@ -306,7 +308,13 @@ fn run_editor(
     }
     let peak = app.last_peak;
     let native = app.native_audio_active;
-    let smoke_frames: u32 = if overview_audio_smoke { 120 } else { 24 };
+    let smoke_frames: u32 = if overview_audio_smoke {
+        120
+    } else if window_smoke {
+        36
+    } else {
+        24
+    };
     let overview =
         overview_audio_smoke.then(|| Rc::new(RefCell::new(OverviewSmokeState::default())));
     let pointer = pointer_smoke.then(|| Rc::new(RefCell::new(PointerSmoke::new(&mut app))));
@@ -382,7 +390,7 @@ fn run_editor(
     }
     if window_smoke {
         println!(
-            "Editor window smoke passed: opened window, presented {smoke_frames} vector text frames across 4 panels, test note peak={peak:.3} (native_audio={native})"
+            "Editor window smoke passed: opened window, presented {smoke_frames} vector text frames across 6 panels, test note peak={peak:.3} (native_audio={native})"
         );
     }
     Ok(())

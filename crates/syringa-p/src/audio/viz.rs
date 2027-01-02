@@ -273,6 +273,10 @@ pub fn draw_audio_frame(
     let legend_y = text_origin_y;
     for item in legend.iter().take(6) {
         let swatch = (font_size * 0.65).max(0.03);
+        let item_w = font.layout(&item.label, label_style).width;
+        if legend_x + swatch + font_size * 0.3 + item_w > plot_rect.max.x {
+            break;
+        }
         draw_viz_rect(
             scene,
             UiRect::new(
@@ -282,10 +286,6 @@ pub fn draw_audio_frame(
             item.color,
         );
         legend_x += swatch + font_size * 0.3;
-        let item_w = font.layout(&item.label, label_style).width;
-        if legend_x + item_w > plot_rect.max.x {
-            break;
-        }
         TextRun {
             origin: VectorPoint::new(legend_x, legend_y),
             color: VIZ_TEXT,
@@ -1298,6 +1298,7 @@ pub fn draw_spectrum_panel(
         max_width: None,
         align: crate::graphics::text::TextAlign::Left,
     };
+    let mut placed_labels: Vec<(f32, f32, f32, f32)> = Vec::new();
     for bin in &chosen_bins {
         let freq = spectrum.frequencies_hz.get(*bin).copied().unwrap_or(0.0);
         let db = spectrum.magnitudes_db[*bin];
@@ -1320,16 +1321,32 @@ pub fn draw_spectrum_panel(
             ),
             VIZ_AMBER,
         );
-        TextRun {
-            origin: VectorPoint::new(
-                point.x - 0.1,
-                (point.y + label_style.font_size * 0.4)
-                    .min(area.rect.max.y - label_style.font_size),
-            ),
-            color: VIZ_AMBER,
-            style: marker_style,
+        let width = font.layout(&label, marker_style).width;
+        let height = marker_style.font_size;
+        let origin_x = (point.x - width * 0.5).clamp(
+            area.rect.min.x,
+            (area.rect.max.x - width).max(area.rect.min.x),
+        );
+        let origin_y = (point.y + height * 0.4).clamp(
+            area.rect.min.y,
+            (area.rect.max.y - height).max(area.rect.min.y),
+        );
+        let bounds = (origin_x, origin_y, origin_x + width, origin_y + height);
+        let padding = height * 0.35;
+        if placed_labels.iter().all(|(x0, y0, x1, y1)| {
+            bounds.2 + padding < *x0
+                || bounds.0 > *x1 + padding
+                || bounds.3 + padding < *y0
+                || bounds.1 > *y1 + padding
+        }) {
+            placed_labels.push(bounds);
+            TextRun {
+                origin: VectorPoint::new(origin_x, origin_y),
+                color: VIZ_AMBER,
+                style: marker_style,
+            }
+            .draw(font, scene, &label);
         }
-        .draw(font, scene, &label);
     }
 
     SpectrumPanelSummary {
