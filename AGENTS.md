@@ -12,7 +12,7 @@
 
 - `[profile.dev] debug = "line-tables-only"` сокращает debug info без изменения opt-level (`syringa-p=2`, `nomatod=1`) и release-профилей. Замеры на Windows ARM64/8 GB: cold −15.5%, incremental −35–41%, test −17.9%; сырые отчёты — `target/build-diagnostics/{before,after,after-steady}/`, сводка — `comparison.json`.
 - На этой машине используй `CARGO_BUILD_JOBS=2` и `--test-threads=1`; не запускай параллельные сборки, GPU/stress smoke или вложенный resource-e2e с общим target. Первая смена build profile инвалидирует кэши каждого cargo режима, поэтому сравнивай повторные стабилизированные запуски.
-- Дополнительные linkers/dependency pruning не применяются без собственного измеримого выигрыша. Внешний cache wrapper не является обязательной зависимостью сборки.
+- Дополнительные linkers/dependency pruning не применяются без собственного измеримого выигрыша. Внешний cache wrapper не является обязательной зависимостью сборки. CI уже использует `Swatinem/rust-cache@v2` на трёх ОС; второй cache layer `sccache` не добавляется без замеренной необходимости.
 
 ## Архитектура и технологии
 
