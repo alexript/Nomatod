@@ -11,8 +11,9 @@ use syringa_audio_editor::acceptance::{default_editor_output_dir, run_editor_acc
 use syringa_audio_editor::pointer_smoke::PointerSmoke;
 use syringa_audio_editor::{
     EDITOR_CLI_USAGE, EditorAction, EditorApp, EditorPanel, EditorRunMode, LiveRenderChunk,
-    NativeLiveSnapshot, OverviewGraphPage, PatchInspectorScope, PatchParam, ResourceE2eOptions,
-    ResourceWorkspace, parse_editor_cli, run_resource_e2e_verification, run_resource_smoke,
+    NativeLiveSnapshot, OverviewGraphPage, PatchInspectorScope, PatchParam, ResourceBrowserItem,
+    ResourceE2eOptions, ResourceKind, ResourceWorkspace, parse_editor_cli,
+    run_resource_e2e_verification, run_resource_smoke,
 };
 use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowSize, WindowState,
@@ -412,7 +413,15 @@ fn run_scenario_smoke() -> Result<(), String> {
 }
 
 fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
-    let out_dir = PathBuf::from(dir);
+    for (width, height) in [(1280, 720), (1920, 1080)] {
+        run_ui_snapshot_size(dir, width, height)?;
+    }
+    Ok(())
+}
+
+fn run_ui_snapshot_size(dir: &Path, width: u32, height: u32) -> Result<(), String> {
+    let out_dir = PathBuf::from(dir).join(format!("{width}x{height}"));
+    let _ = std::fs::remove_dir_all(&out_dir);
     std::fs::create_dir_all(&out_dir).map_err(|error| error.to_string())?;
     let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
     let mut app = EditorApp::new(false)?;
@@ -422,7 +431,7 @@ fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
     }
     app.refresh_visualizations();
 
-    let plan: [(&str, EditorPanel); 8] = [
+    let plan: [(&str, EditorPanel); 10] = [
         ("01_overview.png", EditorPanel::Overview),
         ("02_patches.png", EditorPanel::Patches),
         ("03_sequencer.png", EditorPanel::Sequencer),
@@ -431,9 +440,12 @@ fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
         ("06_capabilities.png", EditorPanel::Capabilities),
         ("07_overview_tracks_fx.png", EditorPanel::Overview),
         ("08_patches_global.png", EditorPanel::Patches),
+        ("09_resource_empty.png", EditorPanel::Overview),
+        ("10_resource_error.png", EditorPanel::Overview),
     ];
 
-    let mut renderer = OffscreenSceneRenderer::new(1280, 720).map_err(|error| error.to_string())?;
+    let mut renderer =
+        OffscreenSceneRenderer::new(width, height).map_err(|error| error.to_string())?;
     for (index, (file_name, panel)) in plan.iter().enumerate() {
         app.state.panel = *panel;
         app.state.sequencer_focus = syringa_audio_editor::SequencerFocus::Params;
@@ -471,6 +483,27 @@ fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
                 app.state.graph_view.page = OverviewGraphPage::TracksEffects;
                 app.state.selected_row = 12;
             }
+            8 => {
+                app.state.resource_browser = true;
+                app.state.resource_browser_workspace_loaded = false;
+                app.state.resource_browser_items.clear();
+                app.state.status = "No resource workspace loaded".to_owned();
+            }
+            9 => {
+                app.state.resource_browser = true;
+                app.state.resource_browser_workspace_loaded = true;
+                app.state.resource_browser_items = vec![ResourceBrowserItem {
+                    kind: ResourceKind::Music,
+                    file_name: "music/level_with_a_very_long_resource_name.json".to_owned(),
+                    id: "music.long_resource_name_for_layout".to_owned(),
+                    dirty: true,
+                    validation_errors: vec!["tracks[0].notes[0]: invalid timing".to_owned()],
+                }];
+                app.state.last_resource_errors = vec![
+                    "music/level_with_a_very_long_resource_name.json: tracks[0].notes[0]: invalid timing"
+                        .to_owned(),
+                ];
+            }
             _ => {
                 app.state.inspector.set_scope(PatchInspectorScope::Global);
                 app.state
@@ -483,7 +516,7 @@ fn run_ui_snapshot(dir: &Path) -> Result<(), String> {
             syringa_p::graphics::Color::rgba(0.035, 0.047, 0.075, 1.0),
             Camera2 {
                 center: VectorPoint::default(),
-                viewport: VectorPoint::new(1280.0, 720.0),
+                viewport: VectorPoint::new(width as f32, height as f32),
                 world_height: 12.0,
             },
         );
