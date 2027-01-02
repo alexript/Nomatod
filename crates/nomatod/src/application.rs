@@ -9,7 +9,7 @@ use syringa_p::app::{
     EngineConfig, Frame, Game, PlatformEvent, WindowAction, WindowConfig, WindowState, run_game,
 };
 use syringa_p::graphics::text::VectorFont;
-use syringa_p::graphics::vector::{Scene, VectorMesh};
+use syringa_p::graphics::vector::{Scene, SceneTessellationCache, VectorMesh};
 use syringa_p::input::{ButtonState, InputSnapshot, Key};
 use syringa_p::physics::Vec2;
 use syringa_p::time::{FixedClock, FixedClockConfig, Tick};
@@ -45,6 +45,21 @@ struct MenuMeshCache {
     mesh: Rc<VectorMesh>,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MenuPerformanceStats {
+    pub cache_hits: u64,
+    pub cache_misses: u64,
+    pub reused_frames: u64,
+    pub scene_builds: u64,
+    pub scene_build_total_ns: u64,
+    pub tessellation_total_ns: u64,
+    pub command_cache_hits: u64,
+    pub command_cache_misses: u64,
+    pub audio_pump_total_ns: u64,
+    pub glyph_cache_hits: u64,
+    pub glyph_cache_misses: u64,
+}
+
 pub struct NomatodApplication {
     menu: MenuController,
     settings: GameSettings,
@@ -65,8 +80,15 @@ pub struct NomatodApplication {
     #[cfg(debug_assertions)]
     screenshot_smoke_written: bool,
     menu_mesh_cache: Option<MenuMeshCache>,
+    menu_tessellation_cache: SceneTessellationCache,
+    menu_visual_dirty: bool,
     menu_cache_hits: u64,
     menu_cache_misses: u64,
+    menu_reused_frames: u64,
+    menu_scene_builds: u64,
+    menu_scene_build_total_ns: u64,
+    menu_tessellation_total_ns: u64,
+    menu_audio_pump_total_ns: u64,
 }
 
 impl NomatodApplication {
@@ -168,13 +190,35 @@ impl NomatodApplication {
             #[cfg(debug_assertions)]
             screenshot_smoke_written: false,
             menu_mesh_cache: None,
+            menu_tessellation_cache: SceneTessellationCache::new(),
+            menu_visual_dirty: true,
             menu_cache_hits: 0,
             menu_cache_misses: 0,
+            menu_reused_frames: 0,
+            menu_scene_builds: 0,
+            menu_scene_build_total_ns: 0,
+            menu_tessellation_total_ns: 0,
+            menu_audio_pump_total_ns: 0,
         })
     }
 }
 
 impl NomatodApplication {
+    fn reuse_menu_mesh(&mut self, scene: &Scene) -> bool {
+        if self.menu_visual_dirty {
+            return false;
+        }
+        let Some(cache) = &self.menu_mesh_cache else {
+            return false;
+        };
+        if cache.scene.camera != scene.camera || cache.scene.effects != scene.effects {
+            return false;
+        }
+        self.menu_cache_hits += 1;
+        self.menu_reused_frames += 1;
+        true
+    }
+
     fn cached_menu_mesh(&mut self, scene: &Scene) -> Result<(Rc<VectorMesh>, bool), String> {
         if let Some(cache) = &self.menu_mesh_cache {
             if cache.scene.commands == scene.commands
@@ -186,7 +230,13 @@ impl NomatodApplication {
             }
         }
         self.menu_cache_misses += 1;
-        let mesh = Rc::new(scene.tessellate().map_err(|error| error.to_string())?);
+        let started = std::time::Instant::now();
+        let mesh = Rc::new(
+            self.menu_tessellation_cache
+                .tessellate(scene)
+                .map_err(|error| error.to_string())?,
+        );
+        self.menu_tessellation_total_ns += started.elapsed().as_nanos() as u64;
         self.menu_mesh_cache = Some(MenuMeshCache {
             scene: scene.clone(),
             mesh: Rc::clone(&mesh),
@@ -212,7 +262,26 @@ impl NomatodApplication {
         (self.menu_cache_hits, self.menu_cache_misses)
     }
 
+    pub fn menu_performance_stats(&self) -> MenuPerformanceStats {
+        let (glyph_cache_hits, glyph_cache_misses) = self.font.glyph_cache_stats();
+        let (command_cache_hits, command_cache_misses) = self.menu_tessellation_cache.cache_stats();
+        MenuPerformanceStats {
+            cache_hits: self.menu_cache_hits,
+            cache_misses: self.menu_cache_misses,
+            reused_frames: self.menu_reused_frames,
+            scene_builds: self.menu_scene_builds,
+            scene_build_total_ns: self.menu_scene_build_total_ns,
+            tessellation_total_ns: self.menu_tessellation_total_ns,
+            command_cache_hits,
+            command_cache_misses,
+            audio_pump_total_ns: self.menu_audio_pump_total_ns,
+            glyph_cache_hits,
+            glyph_cache_misses,
+        }
+    }
+
     pub fn show_result(&mut self, model: ResultModel) -> Result<(), ApplicationError> {
+        self.menu_visual_dirty = true;
         self.menu
             .show_result(model, &mut self.inventory)
             .map_err(|error| ApplicationError(format!("result transition: {error}")))?;
@@ -339,6 +408,9 @@ impl Game for NomatodApplication {
         if self.audio.audio_overlay_enabled() && input.key(Key::F4) == ButtonState::JustPressed {
             self.audio.toggle_audio_overlay_mode();
         }
+        if input != &self.last_input {
+            self.menu_visual_dirty = true;
+        }
         self.last_input = input.clone();
         let events =
             match self
@@ -389,7 +461,9 @@ impl Game for NomatodApplication {
     }
 
     fn render(&mut self, _interpolation: f32, frame: &mut Frame) -> WindowAction {
+        let audio_started = std::time::Instant::now();
         self.audio.pump_audio();
+        self.menu_audio_pump_total_ns += audio_started.elapsed().as_nanos() as u64;
         let mut drew_gameplay = false;
         if self.menu.view() == MenuView::Gameplay {
             if let Some(session) = self.gameplay.as_mut() {
@@ -404,21 +478,36 @@ impl Game for NomatodApplication {
                 drew_gameplay = true;
             }
         }
-        if !drew_gameplay
-            && let Err(error) = draw_menu(
+        let reused_menu = !drew_gameplay
+            && !self.audio.audio_overlay_enabled()
+            && self.reuse_menu_mesh(frame.scene());
+        if reused_menu {
+            let cache = self.menu_mesh_cache.as_ref().unwrap();
+            frame.scene_mut().clear = cache.scene.clear;
+            frame.use_cached_mesh(Rc::clone(&cache.mesh));
+        }
+        if !drew_gameplay && !reused_menu {
+            let started = std::time::Instant::now();
+            let result = draw_menu(
                 frame.scene_mut(),
                 &self.font,
                 &self.localizer,
                 &self.menu,
                 &self.inventory,
-            )
-        {
-            return self.fail("menu rendering failed", error);
+            );
+            self.menu_scene_builds += 1;
+            self.menu_scene_build_total_ns += started.elapsed().as_nanos() as u64;
+            if let Err(error) = result {
+                return self.fail("menu rendering failed", error);
+            }
         }
         self.audio.draw_audio_overlay(&self.font, frame.scene_mut());
-        if !drew_gameplay {
+        if !drew_gameplay && !reused_menu {
             match self.cached_menu_mesh(frame.scene()) {
-                Ok((mesh, _)) => frame.use_cached_mesh(mesh),
+                Ok((mesh, _)) => {
+                    frame.use_cached_mesh(mesh);
+                    self.menu_visual_dirty = false;
+                }
                 Err(error) => return self.fail("menu tessellation failed", error),
             }
         }
@@ -2124,5 +2213,45 @@ mod tests {
         );
         assert!(operator_commands > 0 && operator_vertices > 0);
         assert_eq!(operator_hits, 31);
+    }
+
+    #[test]
+    fn unchanged_menu_reuses_whole_frame_without_scene_or_glyph_work() {
+        let mut application = test_application();
+        let camera = Camera2 {
+            center: VectorPoint::default(),
+            viewport: VectorPoint::new(1920.0, 1080.0),
+            world_height: 12.0,
+        };
+        let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+        draw_menu(
+            &mut scene,
+            &application.font,
+            &application.localizer,
+            &application.menu,
+            &application.inventory,
+        )
+        .unwrap();
+        application.cached_menu_mesh(&scene).unwrap();
+        application.menu_visual_dirty = false;
+        let glyphs_before = application.font.glyph_cache_stats();
+
+        let idle = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+        assert!(application.reuse_menu_mesh(&idle));
+        assert_eq!(application.font.glyph_cache_stats(), glyphs_before);
+        assert_eq!(application.menu_reused_frames, 1);
+        assert_eq!(application.menu_scene_builds, 0);
+
+        application.menu_visual_dirty = true;
+        assert!(!application.reuse_menu_mesh(&idle));
+        application.menu_visual_dirty = false;
+        let resized = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Camera2 {
+                viewport: VectorPoint::new(1280.0, 720.0),
+                ..camera
+            },
+        );
+        assert!(!application.reuse_menu_mesh(&resized));
     }
 }

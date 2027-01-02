@@ -2,7 +2,7 @@
 
 pub mod native;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
@@ -32,6 +32,8 @@ pub struct GlyphOutline {
 pub struct VectorFont<'a> {
     font: NativeFont,
     glyph_cache: RefCell<BTreeMap<char, Option<GlyphOutline>>>,
+    glyph_cache_hits: Cell<u64>,
+    glyph_cache_misses: Cell<u64>,
     lifetime: PhantomData<&'a ()>,
 }
 
@@ -46,19 +48,28 @@ impl<'a> VectorFont<'a> {
         Ok(VectorFont {
             font: NativeFont::with_packs(packs)?,
             glyph_cache: RefCell::new(BTreeMap::new()),
+            glyph_cache_hits: Cell::new(0),
+            glyph_cache_misses: Cell::new(0),
             lifetime: PhantomData,
         })
     }
 
     pub fn glyph(&self, character: char) -> Option<GlyphOutline> {
         if let Some(cached) = self.glyph_cache.borrow().get(&character) {
+            self.glyph_cache_hits.set(self.glyph_cache_hits.get() + 1);
             return cached.clone();
         }
+        self.glyph_cache_misses
+            .set(self.glyph_cache_misses.get() + 1);
         let outline = self.compute_glyph(character);
         self.glyph_cache
             .borrow_mut()
             .insert(character, outline.clone());
         outline
+    }
+
+    pub fn glyph_cache_stats(&self) -> (u64, u64) {
+        (self.glyph_cache_hits.get(), self.glyph_cache_misses.get())
     }
 
     fn compute_glyph(&self, character: char) -> Option<GlyphOutline> {
@@ -340,6 +351,9 @@ mod tests {
         let glyph = font.glyph('A').unwrap();
         assert!(!glyph.paths.is_empty());
         assert!(glyph.advance > 0.0 && glyph.advance < 2.0);
+        assert_eq!(font.glyph_cache_stats(), (0, 1));
+        assert!(font.glyph('A').is_some());
+        assert_eq!(font.glyph_cache_stats(), (1, 1));
     }
 
     #[test]

@@ -22,8 +22,10 @@
 //! # Ok::<(), syringa_p::graphics::vector::VectorError>(())
 //! ```
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 use lyon::path::Path as LyonPath;
 use lyon::tessellation::{
@@ -122,7 +124,7 @@ pub enum PathCommand {
 /// Open or closed path built from lines and quadratic or cubic Bézier curves.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VectorPath {
-    commands: Vec<PathCommand>,
+    commands: Arc<Vec<PathCommand>>,
 }
 
 impl VectorPath {
@@ -134,19 +136,19 @@ impl VectorPath {
     /// Starts a path at `start`.
     pub fn new(start: VectorPoint) -> Self {
         Self {
-            commands: vec![PathCommand::MoveTo(start)],
+            commands: Arc::new(vec![PathCommand::MoveTo(start)]),
         }
     }
 
     /// Appends a straight segment and returns the same path for chaining.
     pub fn line_to(&mut self, point: VectorPoint) -> &mut Self {
-        self.commands.push(PathCommand::LineTo(point));
+        Arc::make_mut(&mut self.commands).push(PathCommand::LineTo(point));
         self
     }
 
     /// Appends a quadratic Bézier segment.
     pub fn quadratic_to(&mut self, control: VectorPoint, to: VectorPoint) -> &mut Self {
-        self.commands.push(PathCommand::QuadraticTo(control, to));
+        Arc::make_mut(&mut self.commands).push(PathCommand::QuadraticTo(control, to));
         self
     }
 
@@ -157,13 +159,13 @@ impl VectorPath {
         second: VectorPoint,
         to: VectorPoint,
     ) -> &mut Self {
-        self.commands.push(PathCommand::CubicTo(first, second, to));
+        Arc::make_mut(&mut self.commands).push(PathCommand::CubicTo(first, second, to));
         self
     }
 
     /// Closes the current contour by connecting it to its starting point.
     pub fn close(&mut self) -> &mut Self {
-        self.commands.push(PathCommand::Close);
+        Arc::make_mut(&mut self.commands).push(PathCommand::Close);
         self
     }
 
@@ -224,8 +226,10 @@ impl VectorPath {
                 ),
                 PathCommand::Close => PathCommand::Close,
             })
-            .collect();
-        Self { commands }
+            .collect::<Vec<_>>();
+        Self {
+            commands: Arc::new(commands),
+        }
     }
 
     /// Returns conservative transformed bounds from vertices and control points.
@@ -241,7 +245,7 @@ impl VectorPath {
             max.y = max.y.max(point.y);
             found = true;
         };
-        for command in &self.commands {
+        for command in self.commands.iter() {
             match *command {
                 PathCommand::MoveTo(point) | PathCommand::LineTo(point) => include(point),
                 PathCommand::QuadraticTo(control, to) => {
@@ -261,7 +265,7 @@ impl VectorPath {
 
     fn to_lyon(&self, transform: Transform2) -> LyonPath {
         let mut builder = LyonPath::builder();
-        for command in &self.commands {
+        for command in self.commands.iter() {
             match *command {
                 PathCommand::MoveTo(point) => {
                     builder.begin(lyon_point(transform.apply(point)));
@@ -366,54 +370,244 @@ impl Scene {
         fill_tessellator: &mut FillTessellator,
         stroke_tessellator: &mut StrokeTessellator,
     ) -> Result<VectorMesh, VectorError> {
-        let mut geometry = VertexBuffers::new();
-        for command in &self.commands {
-            let path = command.path.to_lyon(command.transform);
-            match command.paint {
-                Paint::Fill(fill) => {
-                    let color = [fill.color.r, fill.color.g, fill.color.b, fill.color.a];
-                    fill_tessellator
-                        .tessellate_path(
-                            &path,
-                            &FillOptions::default().with_tolerance(0.02),
-                            &mut BuffersBuilder::new(&mut geometry, move |vertex: FillVertex| {
-                                VectorVertex {
-                                    position: vertex.position().to_array(),
-                                    color,
-                                }
-                            }),
-                        )
-                        .map_err(|error| VectorError(error.to_string()))?;
-                }
-                Paint::Stroke(stroke) => {
-                    let color = [
-                        stroke.color.r,
-                        stroke.color.g,
-                        stroke.color.b,
-                        stroke.color.a,
-                    ];
-                    stroke_tessellator
-                        .tessellate_path(
-                            &path,
-                            &StrokeOptions::default()
-                                .with_line_width(stroke.width.max(0.001))
-                                .with_tolerance(0.02),
-                            &mut BuffersBuilder::new(&mut geometry, move |vertex: StrokeVertex| {
-                                VectorVertex {
-                                    position: vertex.position().to_array(),
-                                    color,
-                                }
-                            }),
-                        )
-                        .map_err(|error| VectorError(error.to_string()))?;
-                }
+        let mut mesh = VectorMesh::default();
+        for command in self.commands.iter() {
+            let part = tessellate_command(command, fill_tessellator, stroke_tessellator)?;
+            append_mesh(&mut mesh, &part);
+        }
+        Ok(mesh)
+    }
+}
+
+fn tessellate_command(
+    command: &DrawCommand,
+    fill_tessellator: &mut FillTessellator,
+    stroke_tessellator: &mut StrokeTessellator,
+) -> Result<VectorMesh, VectorError> {
+    let mut geometry = VertexBuffers::new();
+    let path = command.path.to_lyon(command.transform);
+    match command.paint {
+        Paint::Fill(fill) => {
+            let color = [fill.color.r, fill.color.g, fill.color.b, fill.color.a];
+            fill_tessellator
+                .tessellate_path(
+                    &path,
+                    &FillOptions::default().with_tolerance(0.02),
+                    &mut BuffersBuilder::new(&mut geometry, move |vertex: FillVertex| {
+                        VectorVertex {
+                            position: vertex.position().to_array(),
+                            color,
+                        }
+                    }),
+                )
+                .map_err(|error| VectorError(error.to_string()))?;
+        }
+        Paint::Stroke(stroke) => {
+            let color = [
+                stroke.color.r,
+                stroke.color.g,
+                stroke.color.b,
+                stroke.color.a,
+            ];
+            stroke_tessellator
+                .tessellate_path(
+                    &path,
+                    &StrokeOptions::default()
+                        .with_line_width(stroke.width.max(0.001))
+                        .with_tolerance(0.02),
+                    &mut BuffersBuilder::new(&mut geometry, move |vertex: StrokeVertex| {
+                        VectorVertex {
+                            position: vertex.position().to_array(),
+                            color,
+                        }
+                    }),
+                )
+                .map_err(|error| VectorError(error.to_string()))?;
+        }
+    }
+    Ok(VectorMesh {
+        vertices: geometry.vertices,
+        indices: geometry.indices,
+    })
+}
+
+fn append_mesh(target: &mut VectorMesh, mesh: &VectorMesh) {
+    append_mesh_at(target, mesh, VectorPoint::default());
+}
+
+fn append_mesh_at(target: &mut VectorMesh, mesh: &VectorMesh, offset: VectorPoint) {
+    let first_index = target.vertices.len() as u32;
+    if offset == VectorPoint::default() {
+        target.vertices.extend_from_slice(&mesh.vertices);
+    } else {
+        target
+            .vertices
+            .extend(mesh.vertices.iter().map(|vertex| VectorVertex {
+                position: [vertex.position[0] + offset.x, vertex.position[1] + offset.y],
+                color: vertex.color,
+            }));
+    }
+    target
+        .indices
+        .extend(mesh.indices.iter().map(|index| first_index + index));
+}
+
+#[derive(Debug)]
+struct CachedCommand {
+    command: DrawCommand,
+    mesh: VectorMesh,
+}
+
+/// Reuses local per-command meshes across scene variants and translations.
+pub struct SceneTessellationCache {
+    fill_tessellator: FillTessellator,
+    stroke_tessellator: StrokeTessellator,
+    commands: HashMap<u64, Vec<CachedCommand>>,
+    hits: u64,
+    misses: u64,
+}
+
+impl Default for SceneTessellationCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SceneTessellationCache {
+    pub fn new() -> Self {
+        Self {
+            fill_tessellator: FillTessellator::new(),
+            stroke_tessellator: StrokeTessellator::new(),
+            commands: HashMap::new(),
+            hits: 0,
+            misses: 0,
+        }
+    }
+
+    pub fn tessellate(&mut self, scene: &Scene) -> Result<VectorMesh, VectorError> {
+        let previous = std::mem::take(&mut self.commands);
+        let mut next: HashMap<u64, Vec<CachedCommand>> = HashMap::new();
+        let mut mesh = VectorMesh::default();
+        for command in &scene.commands {
+            let hash = command_hash(command);
+            let translation = command.transform.translation;
+            if let Some(cached) = find_cached(&next, hash, command) {
+                self.hits += 1;
+                append_mesh_at(&mut mesh, &cached.mesh, translation);
+                continue;
+            }
+            if let Some(cached) = find_cached(&previous, hash, command) {
+                self.hits += 1;
+                append_mesh_at(&mut mesh, &cached.mesh, translation);
+                next.entry(hash).or_default().push(CachedCommand {
+                    command: local_command(command),
+                    mesh: cached.mesh.clone(),
+                });
+                continue;
+            }
+            self.misses += 1;
+            let local = local_command(command);
+            let part = tessellate_command(
+                &local,
+                &mut self.fill_tessellator,
+                &mut self.stroke_tessellator,
+            )?;
+            append_mesh_at(&mut mesh, &part, translation);
+            next.entry(hash).or_default().push(CachedCommand {
+                command: local,
+                mesh: part,
+            });
+        }
+        self.commands = next;
+        Ok(mesh)
+    }
+
+    pub fn cache_stats(&self) -> (u64, u64) {
+        (self.hits, self.misses)
+    }
+}
+
+fn local_command(command: &DrawCommand) -> DrawCommand {
+    let mut local = command.clone();
+    local.transform.translation = VectorPoint::default();
+    local
+}
+
+fn find_cached<'a>(
+    commands: &'a HashMap<u64, Vec<CachedCommand>>,
+    hash: u64,
+    command: &DrawCommand,
+) -> Option<&'a CachedCommand> {
+    commands.get(&hash)?.iter().find(|cached| {
+        cached.command.path == command.path
+            && cached.command.paint == command.paint
+            && cached.command.transform.rotation == command.transform.rotation
+            && cached.command.transform.scale == command.transform.scale
+    })
+}
+
+fn command_hash(command: &DrawCommand) -> u64 {
+    fn add(hash: &mut u64, value: u64) {
+        *hash ^= value;
+        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    fn add_point(hash: &mut u64, point: VectorPoint) {
+        add(hash, u64::from(point.x.to_bits()));
+        add(hash, u64::from(point.y.to_bits()));
+    }
+    let mut hash = 0xcbf2_9ce4_8422_2325;
+    for path_command in command.path.commands() {
+        match path_command {
+            PathCommand::MoveTo(point) => {
+                add(&mut hash, 1);
+                add_point(&mut hash, *point);
+            }
+            PathCommand::LineTo(point) => {
+                add(&mut hash, 2);
+                add_point(&mut hash, *point);
+            }
+            PathCommand::QuadraticTo(control, to) => {
+                add(&mut hash, 3);
+                add_point(&mut hash, *control);
+                add_point(&mut hash, *to);
+            }
+            PathCommand::CubicTo(first, second, to) => {
+                add(&mut hash, 4);
+                add_point(&mut hash, *first);
+                add_point(&mut hash, *second);
+                add_point(&mut hash, *to);
+            }
+            PathCommand::Close => add(&mut hash, 5),
+        }
+    }
+    for value in [
+        command.transform.rotation,
+        command.transform.scale.x,
+        command.transform.scale.y,
+    ] {
+        add(&mut hash, u64::from(value.to_bits()));
+    }
+    match command.paint {
+        Paint::Fill(fill) => {
+            add(&mut hash, 6);
+            for component in [fill.color.r, fill.color.g, fill.color.b, fill.color.a] {
+                add(&mut hash, u64::from(component.to_bits()));
             }
         }
-        Ok(VectorMesh {
-            vertices: geometry.vertices,
-            indices: geometry.indices,
-        })
+        Paint::Stroke(stroke) => {
+            add(&mut hash, 7);
+            for component in [
+                stroke.color.r,
+                stroke.color.g,
+                stroke.color.b,
+                stroke.color.a,
+                stroke.width,
+            ] {
+                add(&mut hash, u64::from(component.to_bits()));
+            }
+        }
     }
+    hash
 }
 
 /// GPU-compatible colored vertex produced by tessellation.
@@ -477,7 +671,7 @@ pub fn scene_to_svg(scene: &Scene, width_px: u32, height_px: u32) -> String {
     for command in &scene.commands {
         let transform = command.transform;
         let mut path_data = String::new();
-        for cmd in &command.path.commands {
+        for cmd in command.path.commands() {
             match cmd {
                 PathCommand::MoveTo(point) => {
                     let (x, y) = map_point(*point, transform);
@@ -642,6 +836,15 @@ mod tests {
     const WHITE: Color = Color::rgba(1.0, 1.0, 1.0, 1.0);
 
     #[test]
+    fn vector_path_clone_uses_copy_on_write_storage() {
+        let original = VectorPath::new(VectorPoint::new(1.0, 2.0));
+        let mut changed = original.clone();
+        changed.line_to(VectorPoint::new(3.0, 4.0));
+        assert_eq!(original.commands().len(), 1);
+        assert_eq!(changed.commands().len(), 2);
+    }
+
+    #[test]
     fn rectangle_fill_produces_triangles_with_vertex_colors() {
         let camera = Camera2 {
             center: VectorPoint::default(),
@@ -741,6 +944,69 @@ mod tests {
                 .iter()
                 .all(|vertex| vertex.position[0] >= 3.0 && vertex.position[1] >= 4.0)
         );
+    }
+
+    #[test]
+    fn command_cache_reuses_unchanged_paths_and_matches_direct_tessellation() {
+        let camera = Camera2 {
+            center: VectorPoint::default(),
+            viewport: VectorPoint::new(1280.0, 720.0),
+            world_height: 12.0,
+        };
+        let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+        let path = VectorPath::rectangle(VectorPoint::new(0.0, 0.0), VectorPoint::new(1.0, 1.0));
+        scene.draw(
+            path.clone(),
+            Transform2::IDENTITY,
+            Paint::Fill(Fill { color: WHITE }),
+        );
+        scene.draw(
+            path,
+            Transform2::IDENTITY,
+            Paint::Fill(Fill { color: WHITE }),
+        );
+        let mut cache = SceneTessellationCache::new();
+        assert_eq!(
+            cache.tessellate(&scene).unwrap(),
+            scene.tessellate().unwrap()
+        );
+        assert_eq!(cache.cache_stats(), (1, 1));
+
+        scene.commands[0].paint = Paint::Fill(Fill {
+            color: Color::rgba(1.0, 0.0, 0.0, 1.0),
+        });
+        assert_eq!(
+            cache.tessellate(&scene).unwrap(),
+            scene.tessellate().unwrap()
+        );
+        assert_eq!(cache.cache_stats(), (2, 2));
+    }
+
+    #[test]
+    fn command_cache_applies_translation_without_retessellating() {
+        let camera = Camera2 {
+            center: VectorPoint::default(),
+            viewport: VectorPoint::new(1280.0, 720.0),
+            world_height: 12.0,
+        };
+        let mut scene = Scene::new(Color::rgba(0.0, 0.0, 0.0, 1.0), camera);
+        let path = VectorPath::rectangle(VectorPoint::new(0.0, 0.0), VectorPoint::new(1.0, 1.0));
+        for translation in [VectorPoint::new(2.0, 3.0), VectorPoint::new(-4.0, 1.0)] {
+            scene.draw(
+                path.clone(),
+                Transform2 {
+                    translation,
+                    ..Transform2::IDENTITY
+                },
+                Paint::Fill(Fill { color: WHITE }),
+            );
+        }
+        let mut cache = SceneTessellationCache::new();
+        assert_eq!(
+            cache.tessellate(&scene).unwrap(),
+            scene.tessellate().unwrap()
+        );
+        assert_eq!(cache.cache_stats(), (1, 1));
     }
 
     #[test]

@@ -144,7 +144,7 @@ impl ButtonState {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct Buttons<K> {
     pressed: BTreeSet<K>,
     just_pressed: BTreeSet<K>,
@@ -203,7 +203,7 @@ impl<K: Ord + Copy> Buttons<K> {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 struct GamepadState {
     connected: bool,
     buttons: Buttons<GamepadButton>,
@@ -211,7 +211,7 @@ struct GamepadState {
 }
 
 /// Immutable input state captured for one simulation tick.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct InputSnapshot {
     keyboard: Buttons<Key>,
     mouse: Buttons<MouseButton>,
