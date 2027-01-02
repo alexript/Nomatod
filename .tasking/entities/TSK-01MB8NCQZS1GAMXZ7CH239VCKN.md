@@ -6,8 +6,8 @@ title: Вынести параметры поведения сущностей �
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
 created_at: 2027-01-01T13:00:28.5377165Z
-updated_at: 2027-01-01T13:00:28.5377165Z
-completed_at: null
+updated_at: 2027-01-02T06:32:51.0519512Z
+completed_at: 2027-01-02T06:32:51.0519512Z
 reopened_at: null
 deleted_at: null
 ---

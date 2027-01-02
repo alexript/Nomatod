@@ -7,9 +7,10 @@ priority: 30
 parent: TSK-01MB8NCQZS1GAMXZ7CH239VCKN
 depends_on:
     - SUB-01MBADAV21HDTZZEB8QHN72YM4
+result: 'Доказана неизменность simulation. Изолированный baseline b7d29c6 и after 5c4e23c: --vertical-slice-smoke полностью идентичен (964 ticks); --regression-smoke проходит 33 сценария и 105 строк идентичны после исключения только двух недетерминированных performance timing/path строк. Все gameplay/AI/routes/results совпали. Сохранены before/after logs и target/verification/enemy-behavior-regression-comparison.json; source/cache удалены. Grep-аудит зафиксирован в DOC-01MBAE39HM5ATYE9XQS1W0KHZ5: production использует from_resource, ручные constructors только tests/diagnostics. Старый/новый JSON formats и strict validation покрыты тестами. fmt/clippy/workspace tests зелёные. Кодовые коммиты aa439ba и 5c4e23c.'
 created_at: 2027-01-02T05:18:06.4019167Z
-updated_at: 2027-01-02T05:18:06.4019167Z
-completed_at: null
+updated_at: 2027-01-02T06:32:51.0489441Z
+completed_at: 2027-01-02T06:32:51.0489441Z
 reopened_at: null
 deleted_at: null
 ---
