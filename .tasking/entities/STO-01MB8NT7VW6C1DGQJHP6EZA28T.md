@@ -6,8 +6,8 @@ title: '02. Мета-экраны: меню, пауза, настройки, в�
 priority: 32
 parent: EPI-01MB8NSMWTX85XES0YB910K7P3
 created_at: 2027-01-01T13:07:50.7807956Z
-updated_at: 2027-01-01T13:07:59.1923567Z
-completed_at: null
+updated_at: 2027-01-02T03:09:01.402127Z
+completed_at: 2027-01-02T03:09:01.402127Z
 reopened_at: null
 deleted_at: null
 ---

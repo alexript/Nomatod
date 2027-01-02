@@ -8,9 +8,10 @@ parent: STO-01MB8NT7VW6C1DGQJHP6EZA28T
 depends_on:
     - TSK-01MB8NVC4E2MJFCXE10NK5E35E
     - TSK-01MB8NVHF3GAS2Z37TVYFRC600
+result: Выбор уровня, оператора и briefing проверены в реальных Windows-окнах на 1280×720/1920×1080. Увеличены мелкие роли карточек до 0.20 units (18 px при 1080p), нижние строки разведены для четырёхстрочных описаний; высота строки списка уровней увеличена для двухстрочных названий. Campaign smoke теперь весь выполняет с удлинённой русской локализацией, проверяет width/число строк и сохраняет keyboard/gamepad, 32-level scroll и replay. Обновлены и прочитаны PNG; реестр DOC-01MBA46W89AYT6JKPQPA8NSSNA дополнен статусами «проверено». Зелёные --campaign-screens-smoke, --font-acceptance-smoke, fmt, clippy -D warnings, полный workspace test --test-threads=1. Commit 1a9d81b.
 created_at: 2027-01-01T13:08:44.2948864Z
-updated_at: 2027-01-01T13:09:35.6207706Z
-completed_at: null
+updated_at: 2027-01-02T03:09:01.402127Z
+completed_at: 2027-01-02T03:09:01.402127Z
 reopened_at: null
 deleted_at: null
 ---
