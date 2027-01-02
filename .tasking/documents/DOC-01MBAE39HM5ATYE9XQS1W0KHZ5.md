@@ -4,7 +4,7 @@ id: DOC-01MBAE39HM5ATYE9XQS1W0KHZ5
 title: Entity behavior — инвентаризация ресурсов и Rust constants
 entity_id: TSK-01MB8NCQZS1GAMXZ7CH239VCKN
 created_at: 2027-01-02T05:31:27.6681356Z
-updated_at: 2027-01-02T06:24:37.3686526Z
+updated_at: 2027-01-02T06:32:22.758506Z
 deleted_at: null
 ---
 
@@ -27,3 +27,12 @@ deleted_at: null
 `5c4e23c` переводит common, biome1..5 и обоих bosses на `EnemyActor::from_resource`. Все 24 ресурса содержат явные прежние значения. `AiParameters::from_resource` получает sensor/timing fields из `behavior.ai`, а range/recovery/damage — из выбранного `Attack`. Старые `telegraph_ticks()` methods удалены; тесты читают resource values.
 
 Grep-аудит после миграции: ручные `EnemyActor::new` остаются только в `enemy_actor` test helper и diagnostic `enemy_smoke`/`enemy_visual`; production spawn modules используют `from_resource`. Per-biome detection/FOV/telegraph literals отсутствуют. `AiParameters::default` используется только для defaults/tests/diagnostics. Runtime test `resource_behavior_drives_ai_attack_and_movement_parameters` проверяет полный mapping.
+
+## Regression до/после
+
+Baseline был изолирован через `git archive` коммита `b7d29c6`, без изменения основного workspace. После миграции проверен commit `5c4e23c`.
+
+- `--vertical-slice-smoke`: полностью идентичный результат, 964 ticks.
+- `--regression-smoke`: 33 сценария в обоих прогонах; 105 строк идентичны после исключения двух недетерминированных performance timing/path строк (`Audio performance smoke passed:` и `Frame performance smoke passed:`). Все gameplay ticks, AI/enemy/boss outcomes, routes, content audits и HUD results совпали.
+- Доказательства: `target/verification/enemy-behavior-{before,after}-{vertical,regression}.log` и `target/verification/enemy-behavior-regression-comparison.json`.
+- Изолированные source/build cache удалены после сравнения. fmt, clippy `-D warnings` и полный workspace tests на финальном коде зелёные.
