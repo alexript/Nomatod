@@ -8,9 +8,10 @@ parent: STO-01MB8NTPWQ1BXFPJS5JT7W0QA1
 depends_on:
     - TSK-01MB8NVC4E2MJFCXE10NK5E35E
     - TSK-01MB8NVHF3GAS2Z37TVYFRC600
+result: Арсенал и equipment проверены по обновлённым реальным PNG 1280×720/1920×1080. Все мелкие текстовые роли подняты минимум до 0.20 units; список артефактов показывает пять более высоких строк со scroll и поддерживает двухстрочные имена, detail-зоны разведены для длинных name/description. Smoke использует удлинённый русский каталог на представительном ресурсе и проверяет list/detail layout; keyboard/gamepad по-прежнему экипируют шесть операторов между уровнями и только активного в уровне. Тесселяция ограничена 24 значимыми сценами на источник вместо каждого scroll-шага. Реестр DOC-01MBA46W89AYT6JKPQPA8NSSNA обновлён. Зелёные --arsenal-smoke, --font-acceptance-smoke, fmt, clippy -D warnings и полный workspace test --test-threads=1. Commit bc947fb.
 created_at: 2027-01-01T13:08:48.7319599Z
-updated_at: 2027-01-01T13:09:47.2865166Z
-completed_at: null
+updated_at: 2027-01-02T03:43:16.7162488Z
+completed_at: 2027-01-02T03:43:16.7162488Z
 reopened_at: null
 deleted_at: null
 ---
