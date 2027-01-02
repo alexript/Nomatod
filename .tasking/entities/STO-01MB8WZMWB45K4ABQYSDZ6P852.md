@@ -6,8 +6,8 @@ title: '17. Инфраструктура: ускорение сборки и п�
 priority: 30
 parent: EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7
 created_at: 2027-01-01T15:13:07.9791485Z
-updated_at: 2027-01-01T15:13:07.9791485Z
-completed_at: null
+updated_at: 2027-01-02T01:17:52.9559231Z
+completed_at: 2027-01-02T01:17:52.9559231Z
 reopened_at: null
 deleted_at: null
 ---

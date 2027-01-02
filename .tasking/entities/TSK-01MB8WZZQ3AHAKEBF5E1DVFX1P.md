@@ -6,8 +6,8 @@ title: Ускорить сборку и пересборку workspace с изм
 priority: 20
 parent: STO-01MB8WZMWB45K4ABQYSDZ6P852
 created_at: 2027-01-01T15:13:19.0759433Z
-updated_at: 2027-01-01T15:13:19.0759433Z
-completed_at: null
+updated_at: 2027-01-02T01:17:52.9559231Z
+completed_at: 2027-01-02T01:17:52.9559231Z
 reopened_at: null
 deleted_at: null
 ---
