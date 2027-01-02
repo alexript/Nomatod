@@ -257,6 +257,43 @@ impl Validator {
             if let Some(jump_speed) = enemy.movement.jump_speed {
                 self.positive(jump_speed, &format!("{path}.movement.jump_speed"));
             }
+            let behavior = enemy.behavior;
+            self.non_negative(
+                behavior.patrol_radius,
+                &format!("{path}.behavior.patrol_radius"),
+            );
+            self.positive(behavior.gravity, &format!("{path}.behavior.gravity"));
+            self.positive(
+                behavior.max_fall_speed,
+                &format!("{path}.behavior.max_fall_speed"),
+            );
+            self.positive(
+                behavior.ai.detection_range,
+                &format!("{path}.behavior.ai.detection_range"),
+            );
+            self.finite(
+                behavior.ai.field_of_view_degrees,
+                &format!("{path}.behavior.ai.field_of_view_degrees"),
+            );
+            if !(0.0..=360.0).contains(&behavior.ai.field_of_view_degrees) {
+                self.error(
+                    format!("{path}.behavior.ai.field_of_view_degrees"),
+                    "expected a value from 0 to 360",
+                );
+            }
+            for (ticks, field) in [
+                (behavior.ai.memory_ticks, "memory_ticks"),
+                (behavior.ai.telegraph_ticks, "telegraph_ticks"),
+                (behavior.ai.attack_ticks, "attack_ticks"),
+                (behavior.ai.hurt_ticks, "hurt_ticks"),
+            ] {
+                if ticks == 0 {
+                    self.error(
+                        format!("{path}.behavior.ai.{field}"),
+                        "expected a positive value",
+                    );
+                }
+            }
             self.appearance(&enemy.appearance, &format!("{path}.appearance"));
             for (attack_index, attack) in enemy.attacks.iter().enumerate() {
                 let attack_path = format!("{path}.attacks[{attack_index}]");

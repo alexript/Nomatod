@@ -452,6 +452,7 @@ mod tests {
                     acceleration: 1.0,
                     jump_speed: None,
                 },
+                behavior: Default::default(),
                 attacks: Vec::new(),
                 appearance: appearance(),
                 drops: Vec::new(),
