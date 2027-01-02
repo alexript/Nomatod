@@ -4589,7 +4589,7 @@ impl EditorApp {
         }
 
         if !self.state.last_resource_errors.is_empty() {
-            score_view::draw_fitted_text(
+            score_view::draw_wrapped_text(
                 font,
                 scene,
                 VectorPoint::new(tx, y0 + 1.95),
@@ -5194,7 +5194,7 @@ impl EditorApp {
                 } else {
                     format!("Error: {}", self.state.last_resource_errors.join(" | "))
                 };
-                score_view::draw_fitted_text(
+                score_view::draw_wrapped_text(
                     font,
                     scene,
                     VectorPoint::new(left + 0.1, -height * 0.5 + 0.42),

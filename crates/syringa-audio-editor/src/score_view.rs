@@ -34,16 +34,24 @@ pub fn truncate_to_width(
     max_width: f32,
 ) -> String {
     let budget = (max_width / font_size.max(0.01)) * 0.96;
+    if text.chars().map(|ch| font.advance(ch)).sum::<f32>() <= budget {
+        return text.to_owned();
+    }
+    let ellipsis = font.advance('…');
+    if ellipsis > budget {
+        return String::new();
+    }
     let mut used = 0.0_f32;
     let mut out = String::new();
     for ch in text.chars() {
         let adv = font.advance(ch);
-        if used + adv > budget {
+        if used + adv + ellipsis > budget {
             break;
         }
         used += adv;
         out.push(ch);
     }
+    out.push('…');
     out
 }
 
@@ -68,6 +76,29 @@ pub fn draw_fitted_text(
         },
     }
     .draw(font, scene, &fitted);
+}
+
+pub fn draw_wrapped_text(
+    font: &VectorFont<'_>,
+    scene: &mut Scene,
+    origin: VectorPoint,
+    size: f32,
+    max_width: f32,
+    color: Color,
+    text: &str,
+) -> usize {
+    let layout = font.layout(
+        text,
+        TextStyle {
+            font_size: size,
+            line_height: size * 1.25,
+            max_width: Some(max_width),
+            align: TextAlign::Left,
+        },
+    );
+    let lines = layout.lines.len();
+    layout.draw(scene, origin, color);
+    lines
 }
 
 pub fn fill_rect(scene: &mut Scene, x0: f32, y0: f32, x1: f32, y1: f32, color: Color) {
@@ -583,8 +614,35 @@ mod tests {
         let long = "This is a very long tracker label that must not overflow the column";
         let fitted = truncate_to_width(&font, long, 0.22, 2.0);
         assert!(fitted.chars().count() < long.chars().count());
-        assert!(!fitted.is_empty());
+        assert!(fitted.ends_with('…'));
         let width: f32 = fitted.chars().map(|c| font.advance(c)).sum::<f32>() * 0.22;
         assert!(width <= 2.0);
+        assert_eq!(truncate_to_width(&font, "short", 0.22, 2.0), "short");
+    }
+
+    #[test]
+    fn wrapped_text_preserves_long_error_paths() {
+        let font = VectorFont::neurocast().unwrap();
+        let mut scene = Scene::new(
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            syringa_p::graphics::vector::Camera2 {
+                center: VectorPoint::default(),
+                viewport: VectorPoint::new(1280.0, 720.0),
+                world_height: 12.0,
+            },
+        );
+        let text =
+            "music/level_with_a_very_long_resource_name.json: tracks[0].notes[0]: invalid timing";
+        let lines = draw_wrapped_text(
+            &font,
+            &mut scene,
+            VectorPoint::new(0.0, 0.0),
+            0.2,
+            2.0,
+            Color::rgba(1.0, 1.0, 1.0, 1.0),
+            text,
+        );
+        assert!(lines >= 2);
+        assert!(!scene.tessellate().unwrap().indices.is_empty());
     }
 }
