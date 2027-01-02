@@ -4,7 +4,7 @@ id: DOC-01MBA46W89AYT6JKPQPA8NSSNA
 title: Neurocast — статус приёмки экранов
 entity_id: STO-01MB8NSZMND9GGVWFTS817F1KP
 created_at: 2027-01-02T02:38:39.3698763Z
-updated_at: 2027-01-02T03:08:37.8415668Z
+updated_at: 2027-01-02T03:42:44.1600248Z
 deleted_at: null
 ---
 
@@ -22,9 +22,13 @@ deleted_at: null
 | Выбор уровня | **Проверено** | `.../00002-levelselect.png` в обоих размерах; 32-level scroll, locked/completed/replay и двухстрочные удлинённые названия проверены, высота строки увеличена до 1.2 units |
 | Выбор оператора | **Проверено** | `.../00003-operatorselect.png` в обоих размерах; шесть карточек, stats/equipment/quotes и четырёхстрочные описания не пересекаются; малые роли увеличены до 0.20 units (18 px при 1080p) |
 | Briefing | **Проверено** | `.../00005-briefing.png` в обоих размерах; summary/intel/unknown и prompts читаются, удлинённые summary/intel переносятся в пределы выделенных зон |
+| Equipment активного оператора | **Проверено** | `.../00004-equipment.png` в обоих размерах и `--arsenal-smoke` in-level сценарий; активный оператор меняет оружие, остальные заблокированы, reason/message читаемы |
+| Арсенал бригады | **Проверено** | Тот же PNG в обоих размерах; шесть loadouts, compatibility, quality/stats columns и prompts проверены. Минимальный текст 0.20 units, пять видимых artifact rows со scroll и двухстрочными именами |
 
 Для `TSK-01MB8NVPBQAJRT2GHYA16J73MY` отклонений production layout на главном меню, паузе и настройках не найдено, поэтому размеры и навигация не менялись. В `menu_smoke` добавлена проверка переноса удлинённой русской локализации в пределах `max_width`; ожидания изменения громкости привязаны к `GameSettings::default()` и фактическим Left/Right-действиям.
 
 Для `TSK-01MB8NVW467AERKH84RDBKEX9Y` в `campaign_screens_smoke` весь keyboard/gamepad маршрут выполняется с удлинённой русской локализацией. Проверяются width, перенос и максимальное число строк для level title, operator description, briefing summary/intel; сохранены 32-level scroll и completed-level replay.
 
-Проверки: `--menu-smoke`, `--ui-smoke`, `--campaign-screens-smoke` (72 vector scenes на источник ввода), полный `--font-acceptance-smoke` с обновлением оконных снимков, `cargo fmt --all -- --check`, `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`, `CARGO_BUILD_JOBS=2 cargo test --workspace -- --test-threads=1` — успешно.
+Для `TSK-01MB8NW0EVFP25S81Z74YSDZBS` arsenal smoke использует удлинённые русские name/description на представительном ресурсе, проверяет их в list/detail widths и выполняет весь keyboard/gamepad сценарий. Тесселяция сохранена для initial/equip/compatibility/lock состояний (24 сцены на источник), без повторного GPU/CPU-прогона каждого шага scroll.
+
+Проверки: `--menu-smoke`, `--ui-smoke`, `--campaign-screens-smoke`, `--arsenal-smoke`, полный `--font-acceptance-smoke` с обновлением оконных снимков, `cargo fmt --all -- --check`, `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`, `CARGO_BUILD_JOBS=2 cargo test --workspace -- --test-threads=1` — успешно.
