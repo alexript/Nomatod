@@ -7,8 +7,9 @@ priority: 31
 parent: STO-01MB8NSZMND9GGVWFTS817F1KP
 depends_on:
     - TSK-01MB8NVC4E2MJFCXE10NK5E35E
+result: Baseline завершён. Коммиты 815036d (все экраны/два размера/очистка output/child processes) и ecd3de4 (resource selection). 44 стабильных PNG + manifest.json в target/visual-diagnostics/font-screens/. Визуальный аудит сохранён в DOC-01MBA2CA3WQMCPEZRM217Z6ZM2 с конкретными отклонениями и типами будущих правок; основная чек-лист норма — DOC-01MB9ZS7V65DZP86RCPGRM5ZTB. Workspace и editor проверки зелёные.
 created_at: 2027-01-01T13:08:33.3792244Z
-updated_at: 2027-01-02T02:16:03.2134252Z
+updated_at: 2027-01-02T02:16:16.6671223Z
 completed_at: 2027-01-02T02:16:03.2134252Z
 reopened_at: null
 deleted_at: null
