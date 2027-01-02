@@ -3,10 +3,10 @@ schema: 1
 id: TSK-01MB8WZZQ3AHAKEBF5E1DVFX1P
 kind: task
 title: Ускорить сборку и пересборку workspace с измеримым результатом
-priority: 20
+priority: 2
 parent: STO-01MB8WZMWB45K4ABQYSDZ6P852
 created_at: 2027-01-01T15:13:19.0759433Z
-updated_at: 2027-01-02T01:17:52.9559231Z
+updated_at: 2027-01-02T07:27:28.4909628Z
 completed_at: 2027-01-02T01:17:52.9559231Z
 reopened_at: null
 deleted_at: null
