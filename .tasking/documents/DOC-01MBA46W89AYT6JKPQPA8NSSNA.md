@@ -4,7 +4,7 @@ id: DOC-01MBA46W89AYT6JKPQPA8NSSNA
 title: Neurocast — статус приёмки экранов
 entity_id: STO-01MB8NSZMND9GGVWFTS817F1KP
 created_at: 2027-01-02T02:38:39.3698763Z
-updated_at: 2027-01-02T04:44:58.5417051Z
+updated_at: 2027-01-02T05:16:25.2711348Z
 deleted_at: null
 ---
 
@@ -30,7 +30,15 @@ deleted_at: null
 | Поражение (`Dead`) | **Проверено** | `.../00010-dead.png` в обоих размерах; death detail, attempt/operator, empty artifacts, retry/return и keyboard/gamepad retry |
 | Эвакуация (`Results`) | **Проверено** | `.../00011-results.png` в обоих размерах; recovered artifacts, operator/attempt и continue/retry, длинные действия помещаются в увеличенные панели |
 | Финал (`CampaignComplete`) | **Проверено** | `.../00012-playing.png` в обоих размерах; final detail, rewards area и keyboard/gamepad continue |
-| Resource browser | **Проверено** | `.../editor/{1280x720,1920x1080}/09_resource_empty.png` и `10_resource_error.png`; selected/empty states, IDs, dirty/validation, file rows с явным `…` и полный path в detail |
+| Overview / Signal | **Проверено** | `.../editor/{1280x720,1920x1080}/01_overview.png`; waveform/spectrum/spectrogram/voices, spectrum ticks и non-overlapping peak labels |
+| Overview / Tracks & FX | **Проверено** | `.../07_overview_tracks_fx.png`; note timeline, fitted effects titles, output/envelope numeric labels в пределах panels |
+| FM Patch / operator scopes | **Проверено** | `.../02_patches.png` и `08_patches_global.png`; operator/global rows, ADSR/mod/RMS axes и prompts читаются |
+| Sequencer / Params и Grid | **Проверено** | `.../03_sequencer.png`; 8 tracks, note labels, form/cursor/tick fields и keyboard/gamepad prompts в кадре |
+| FX & Mixer | **Проверено** | `.../04_effects_mixer.png`; sliders/values, bus details и legend без orphan swatch или clipping |
+| SFX & Voices | **Проверено** | `.../05_sfx_voices.png`; inspector, patch/ADSR/cooldown/voice fields и длинный JSON path читаемы |
+| API Checklist | **Проверено** | `.../06_capabilities.png`; группы, 48 items, API identifiers и detail/status columns разделены |
+| Общие editor prompts | **Проверено** | Все перечисленные PNG и `--window-smoke`: 36 кадров, шесть панелей, native audio; keyboard/gamepad tests зелёные |
+| Resource browser | **Проверено** | `.../09_resource_empty.png` и `10_resource_error.png`; selected/empty states, IDs, dirty/validation, file rows с явным `…` и полный path в detail |
 | Save/Revert и ошибки ресурсов | **Проверено** | Те же error PNG; Last action/global Error сохраняют полный field path через wrapping. Save/Revert/Close проверены resource UI tests, CLI и headless scenario |
 | Audio overlay F3/F4 | **Проверено** | `.../00008-paused.png` в обоих размерах; Effects titles/bar labels и spectrum ticks не пересекаются, numeric labels остаются внутри panels. Live/Recording делят draw path и проходят renderer tests |
 
@@ -44,6 +52,8 @@ deleted_at: null
 
 Для `SUB-01MBA7YCVHSBBT5SSH7ZC323EG` в общем `syringa-p::audio::viz` исправлены fitted mini-plot titles, categorical bar labels и numeric tick insets. Spectrum collision test сохраняет `20kHz` и отбрасывает конфликтующий `10kHz`. Commit `62ea086`.
 
-Для `SUB-01MBAAGWFQFK6WRT49AKCWJ6P9` добавлены явный ellipsis в общем fitted/truncated text и полноценный wrapped error text. Полный field path сохраняется, short strings не меняются; добавлены regression tests. Snapshots обновлены, resource CLI и headless acceptance прошли. Commit `f1dede3`.
+Для `SUB-01MBAAGWFQFK6WRT49AKCWJ6P9` добавлены явный ellipsis в общем fitted/truncated text и полноценный wrapped error text. Полный field path сохраняется, short strings не меняются; добавлены regression tests. Commit `f1dede3`.
 
-Проверки: `--menu-smoke`, `--ui-smoke`, `--campaign-screens-smoke`, `--arsenal-smoke`, `--hud-smoke`, `--game-smoke`, полный `--font-acceptance-smoke` с обновлением оконных снимков, editor `--ui-snapshot`, `--resource-smoke`, `--scenario-smoke`, `cargo fmt --all -- --check`, `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`, `CARGO_BUILD_JOBS=2 cargo test --workspace -- --test-threads=1` — успешно.
+Для `SUB-01MBAAGWFQFK6WRT49AMFRQK23` прочитаны все panel PNG в обоих размерах, устранены peak-label collisions и orphan legend swatch. Оконный smoke расширен с четырёх до шести панелей (36 кадров). Headless acceptance, renderer и workspace checks зелёные. Все baseline-отклонения в DOC-01MBA2CA3WQMCPEZRM217Z6ZM2 закрыты. Commit `b7d29c6`.
+
+Проверки: `--menu-smoke`, `--ui-smoke`, `--campaign-screens-smoke`, `--arsenal-smoke`, `--hud-smoke`, `--game-smoke`, полный `--font-acceptance-smoke` с обновлением оконных снимков, editor `--ui-snapshot`, `--window-smoke`, `--resource-smoke`, `--scenario-smoke`, `cargo fmt --all -- --check`, `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`, `CARGO_BUILD_JOBS=2 cargo test --workspace -- --test-threads=1` — успешно.
