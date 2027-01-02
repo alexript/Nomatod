@@ -7,9 +7,10 @@ priority: 31
 parent: STO-01MB8NSZMND9GGVWFTS817F1KP
 depends_on:
     - TSK-01MB8N27N2SY0ST64HP1F5N0RT
+result: Создан DOC-01MB9ZS7V65DZP86RCPGRM5ZTB на истории STO-01MB8NSZMND9GGVWFTS817F1KP (tasking commit 0b33d0f). Реестр покрывает все состояния игры, 6 панелей + resource browser/errors редактора, 9 engine viz/overlay, spectrogram/report/comparison и renderer smoke. Для каждого указаны production source path, localization/literals, фактические sizes/roles и риски. Добавлены будущие level/visual/entity editors с эпиками EPI-01MB8MKMFMY8RRSQ5TS3RPJJGH, EPI-01MB8KNEKFS8YH42Q2YM3MX15X, EPI-01MB1KHP2WHB7RNRQPH1KJ1DK7. Чек-лист включает 18/24/40–56 px, wrap вниз, цифры, contrast 4.5:1 grayscale, 720p/1080p, keyboard/gamepad, Unicode/fallback и визуальные доказательства. Изменений вне tasking нет.
 created_at: 2027-01-01T13:08:27.9187266Z
-updated_at: 2027-01-01T13:09:20.0761515Z
-completed_at: null
+updated_at: 2027-01-02T01:21:43.2642597Z
+completed_at: 2027-01-02T01:21:43.2642597Z
 reopened_at: null
 deleted_at: null
 ---
