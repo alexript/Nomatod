@@ -5,8 +5,13 @@ kind: task
 title: Финальная юзабилити-приёмка редактора музыки
 priority: 35
 parent: STO-01MBAKT2FFPK70N8HJ9Y3HHYBJ
+depends_on:
+    - TSK-01MBAKTN66J17V1CNF4AS5ZV8A
+    - TSK-01MBAKTW8X5Q441V8MXXRBX4JA
+    - TSK-01MBAKV3NBNTD4MHMWQYTBSP4Q
+    - TSK-01MBAKZGV98K7XGYNDHA332EDW
 created_at: 2027-01-02T07:14:25.993403Z
-updated_at: 2027-01-02T07:14:25.993403Z
+updated_at: 2027-01-02T07:17:16.6184028Z
 completed_at: null
 reopened_at: null
 deleted_at: null
