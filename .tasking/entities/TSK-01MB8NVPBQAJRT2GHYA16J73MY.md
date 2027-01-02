@@ -8,9 +8,10 @@ parent: STO-01MB8NT7VW6C1DGQJHP6EZA28T
 depends_on:
     - TSK-01MB8NVC4E2MJFCXE10NK5E35E
     - TSK-01MB8NVHF3GAS2Z37TVYFRC600
+result: 'Главное меню, пауза и настройки проверены в реальном Windows-окне на 1280×720 и 1920×1080; PNG обновлены и прочитаны, production layout отклонений не выявил. В menu_smoke добавлена проверка удлинённой русской локализации и устранены устаревшие абсолютные ожидания громкости: Left/Right проверяются относительно GameSettings::default(). Пройдены --menu-smoke, --ui-smoke, полный --font-acceptance-smoke, fmt, clippy -D warnings и cargo test --workspace --test-threads=1. Реестр дополнен DOC-01MBA46W89AYT6JKPQPA8NSSNA со статусами «проверено». Код: commit 7508bd0.'
 created_at: 2027-01-01T13:08:38.3917457Z
-updated_at: 2027-01-01T13:09:30.5315505Z
-completed_at: null
+updated_at: 2027-01-02T02:39:06.4169805Z
+completed_at: 2027-01-02T02:39:06.4169805Z
 reopened_at: null
 deleted_at: null
 ---
