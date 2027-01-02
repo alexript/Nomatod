@@ -75,7 +75,7 @@ fn draw_levels(
     for (row, item) in screens.visible_level_items().iter().enumerate() {
         let top = 4.0 - row as f32 * 1.35;
         let rect = UiRect::new(
-            VectorPoint::new(-7.0, top - 1.05),
+            VectorPoint::new(-7.0, top - 1.2),
             VectorPoint::new(7.0, top),
         );
         ui::panel(scene, rect, item.focused);
@@ -85,7 +85,7 @@ fn draw_levels(
                 font,
                 localizer,
                 &item.title,
-                VectorPoint::new(-6.4, top - 0.65),
+                VectorPoint::new(-6.4, top - 0.45),
                 0.3,
                 9.0,
                 TEXT,
@@ -96,7 +96,7 @@ fn draw_levels(
                 font,
                 localizer,
                 "ui.level_select.locked",
-                VectorPoint::new(-6.4, top - 0.65),
+                VectorPoint::new(-6.4, top - 0.45),
                 0.3,
                 9.0,
                 MUTED,
@@ -193,7 +193,7 @@ fn draw_operators(
             localizer,
             &card.description,
             VectorPoint::new(left + 0.25, top - 1.35),
-            0.19,
+            0.2,
             4.0,
             MUTED,
         )?;
@@ -202,7 +202,7 @@ fn draw_operators(
             font,
             localizer,
             damage_key(card.specialization),
-            VectorPoint::new(left + 0.25, top - 2.15),
+            VectorPoint::new(left + 0.25, top - 2.45),
             0.2,
             2.0,
             CYAN,
@@ -226,8 +226,8 @@ fn draw_operators(
             scene,
             font,
             &stats,
-            VectorPoint::new(left + 0.25, top - 2.52),
-            0.18,
+            VectorPoint::new(left + 0.25, top - 2.78),
+            0.2,
             4.0,
             TEXT,
         );
@@ -237,8 +237,8 @@ fn draw_operators(
                 font,
                 localizer,
                 &format!("{}.name", equipment.0),
-                VectorPoint::new(left + 0.25, top - 2.9),
-                0.18,
+                VectorPoint::new(left + 0.25, top - 3.08),
+                0.2,
                 4.0,
                 MUTED,
             )?;
@@ -249,8 +249,8 @@ fn draw_operators(
                 font,
                 localizer,
                 quote,
-                VectorPoint::new(left + 0.25, top - 3.35),
-                0.18,
+                VectorPoint::new(left + 0.25, top - 3.38),
+                0.2,
                 4.0,
                 TEXT,
             )?;

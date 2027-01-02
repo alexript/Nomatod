@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use nomatod::bombardier::TessaProfile;
@@ -14,7 +15,7 @@ use nomatod::mage::MiraProfile;
 use nomatod::marksman::ArdenProfile;
 use nomatod::roboticist::IvoProfile;
 use syringa_p::graphics::Color;
-use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::text::{TextStyle, VectorFont};
 use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 use syringa_p::input::{GamepadId, Input};
 
@@ -156,6 +157,77 @@ fn levels() -> Vec<Level> {
         .collect()
 }
 
+fn elongated_localizer() -> Result<Localizer, String> {
+    let mut localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
+        .map_err(|error| error.to_string())?;
+    let mut entries = BTreeMap::from([
+        (
+            "ui.level_select.title".to_owned(),
+            "Выбор операции с неполными разведданными".to_owned(),
+        ),
+        (
+            "level.vertical_slice.title".to_owned(),
+            "Комната калибровки ретранслятора с неполными данными разведки".to_owned(),
+        ),
+        (
+            "level.vertical_slice.summary".to_owned(),
+            "Проверьте перемещение, бой, совместимость артефактов и эвакуацию, сохраняя возможность выбрать безопасный маршрут при неполной развединформации.".to_owned(),
+        ),
+        (
+            "level.vertical_slice.intel".to_owned(),
+            "Обнаружен неизвестный противник; сведения о маршрутах, количестве противников и безопасных точках эвакуации остаются неполными.".to_owned(),
+        ),
+        (
+            "ui.operator.equipment_hint".to_owned(),
+            "Экипировка: K / кнопка North; назад: Backspace / кнопка East".to_owned(),
+        ),
+    ]);
+    for id in ["arden", "mira", "tessa", "jae", "ivo", "rin"] {
+        entries.insert(
+            format!("operator.{id}.description"),
+            "Специалист контролирует длинные коридоры, выбирает безопасную позицию и меняет маршрут после получения новой развединформации.".to_owned(),
+        );
+    }
+    localizer
+        .add_catalog(Localization {
+            language: "ru".to_owned(),
+            plural_rule: PluralRule::Slavic,
+            entries,
+        })
+        .map_err(|error| error.to_string())?;
+    localizer
+        .set_language("ru")
+        .map_err(|error| error.to_string())?;
+    Ok(localizer)
+}
+
+fn verify_elongated_layout(font: &VectorFont<'_>, localizer: &Localizer) -> Result<(), String> {
+    for (key, font_size, max_width, max_lines) in [
+        ("level.vertical_slice.title", 0.3, 9.0, 2),
+        ("operator.arden.description", 0.2, 4.0, 4),
+        ("level.vertical_slice.summary", 0.26, 12.8, 2),
+        ("level.vertical_slice.intel", 0.23, 11.5, 2),
+    ] {
+        let localized = localizer.text(key).map_err(|error| error.to_string())?;
+        let layout = font.layout(
+            localized,
+            TextStyle {
+                font_size,
+                line_height: font_size * 1.35,
+                max_width: Some(max_width),
+                ..TextStyle::default()
+            },
+        );
+        if layout.lines.len() < 2
+            || layout.lines.len() > max_lines
+            || layout.lines.iter().any(|line| line.width > max_width)
+        {
+            return Err(format!("elongated localization does not fit {key}"));
+        }
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn tap(
     input: &mut Input,
@@ -250,9 +322,9 @@ fn run_source(source: Source) -> Result<Signature, String> {
         BrigadeInventory::from_content(&content).map_err(|error| error.to_string())?;
     let mut screens =
         CampaignScreens::new(levels, operators, 6).map_err(|error| error.to_string())?;
-    let localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
-        .map_err(|error| error.to_string())?;
+    let localizer = elongated_localizer()?;
     let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
+    verify_elongated_layout(&font, &localizer)?;
     let mut scene = Scene::new(
         Color::rgba(0.0, 0.0, 0.0, 1.0),
         Camera2 {
