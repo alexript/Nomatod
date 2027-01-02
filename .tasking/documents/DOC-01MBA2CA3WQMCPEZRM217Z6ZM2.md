@@ -4,7 +4,7 @@ id: DOC-01MBA2CA3WQMCPEZRM217Z6ZM2
 title: Neurocast — отклонения базового визуального аудита
 entity_id: STO-01MB8NSZMND9GGVWFTS817F1KP
 created_at: 2027-01-02T02:06:40.252344Z
-updated_at: 2027-01-02T04:27:28.7248115Z
+updated_at: 2027-01-02T04:44:08.2469554Z
 deleted_at: null
 ---
 
@@ -23,8 +23,8 @@ deleted_at: null
 
 | Экран/представление | Доказательство | Отклонение | Тип правки | Статус |
 |---|---|---|---|---|
-| Editor resource browser / error | `editor/1280x720/10_resource_error.png`, `editor/1920x1080/10_resource_error.png` | `Last action error` обрезается справа; длинный path + field path не помещается в одну строку. Нижняя глобальная Error также упирается в предел строки | **Разметка:** wrapping/clipping по доступной ширине, несколько строк с увеличенным detail-height; не сокращать field path молча | **Ожидает editor задачи** |
-| Editor resource browser / file row | тот же кадр | `file_name` в левой колонке визуально обрывается без читаемого признака продолжения | **Разметка:** отдельные fitted widths для file/id, явный ellipsis или перенос; сохранить полный текст в detail | **Ожидает editor задачи** |
+| Editor resource browser / error | `editor/1280x720/10_resource_error.png`, `editor/1920x1080/10_resource_error.png` | `Last action error` обрезался справа; длинный path + field path не помещались в одну строку | **Разметка:** wrapping полного текста по доступной ширине | **Исправлено и проверено на новых PNG в `f1dede3`** |
+| Editor resource browser / file row | тот же кадр | `file_name` визуально обрывался без читаемого признака продолжения | **Разметка:** явный `…`, полный path остаётся в detail и wrapped error | **Исправлено и проверено в `f1dede3`** |
 | Editor Overview / Tracks & FX | `editor/1280x720/07_overview_tracks_fx.png` и 1920-версия | Заголовки `Bus & returns`, `Delay echoes` упираются в соседние panels; нижние labels `M/S/Dly/Rvb/Dst` пересекаются | **Layout constants + text sizing:** title fit, categorical labels без numeric ticks | **Исправлено в `62ea086`**, требуется обновлённый editor snapshot в его задаче |
 | Game F3 overlay / Effects & mixer | `1280x720/00008-paused.png` и 1920-версия | Та же effects panel имеет clipped `Delay echoes`; несколько малых labels пересекаются в нижней части | **Общий engine viz layout:** один production draw path для игры и редактора | **Исправлено и проверено на новых PNG в `62ea086`** |
 | Engine spectrum axes | F3 кадр и `editor/*/01_overview.png` | `10kHz` и `20kHz` сливаются на правом краю log axis | **Tick layout:** фактические widths, collision detection, safe inset, приоритет правого tick | **Исправлено и проверено в `62ea086`** |
@@ -34,6 +34,8 @@ deleted_at: null
 
 `62ea086` добавляет fitted mini-plot titles, фактические text-width insets для numeric ticks, отключение неинформативных numeric ticks у categorical bus bars и centered bar labels. Spectrum labels раскладываются справа налево с collision detection: `20kHz` сохраняется, конфликтующий `10kHz` отбрасывается. Regression test `spectrum_tick_labels_keep_right_edge_and_do_not_overlap` проверяет границы и непересечение. Новые `font-screens/{1280x720,1920x1080}/00008-paused.png` прочитаны; заголовки и labels не пересекаются.
 
+`f1dede3` добавляет `draw_wrapped_text` для Last action/global Error и явный ellipsis в `truncate_to_width`. Полный field path сохраняется, короткие строки остаются неизменными. Тесты покрывают ellipsis, short text и wrapped long path; новые resource error PNG в обоих размерах прочитаны. Resource CLI и headless scenario также прошли.
+
 ## Следующие действия
 
-Resource error/file-row отклонения передаются в задачу редактора. Она должна обновить одноимённые кадры и отдельно подтвердить отсутствие clipping/overlap на обоих размерах. Editor snapshot также подтвердит исправление общего engine draw path вне игрового F3 overlay.
+Осталась финальная editor-подзадача: прочитать все шесть панелей после общих engine fixes и подтвердить отсутствие оставшихся clipping/overlap на обоих размерах.
