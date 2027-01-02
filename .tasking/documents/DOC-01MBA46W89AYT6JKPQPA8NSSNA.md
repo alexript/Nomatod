@@ -4,7 +4,7 @@ id: DOC-01MBA46W89AYT6JKPQPA8NSSNA
 title: Neurocast — статус приёмки экранов
 entity_id: STO-01MB8NSZMND9GGVWFTS817F1KP
 created_at: 2027-01-02T02:38:39.3698763Z
-updated_at: 2027-01-02T04:02:16.0959551Z
+updated_at: 2027-01-02T04:28:01.6520009Z
 deleted_at: null
 ---
 
@@ -30,6 +30,7 @@ deleted_at: null
 | Поражение (`Dead`) | **Проверено** | `.../00010-dead.png` в обоих размерах; death detail, attempt/operator, empty artifacts, retry/return и keyboard/gamepad retry |
 | Эвакуация (`Results`) | **Проверено** | `.../00011-results.png` в обоих размерах; recovered artifacts, operator/attempt и continue/retry, длинные действия помещаются в увеличенные панели |
 | Финал (`CampaignComplete`) | **Проверено** | `.../00012-playing.png` в обоих размерах; final detail, rewards area и keyboard/gamepad continue |
+| Audio overlay F3/F4 | **Проверено** | `.../00008-paused.png` в обоих размерах; Effects titles/bar labels и spectrum ticks не пересекаются, numeric labels остаются внутри panels. Live/Recording делят draw path и проходят renderer tests |
 
 Для `TSK-01MB8NVPBQAJRT2GHYA16J73MY` отклонений production layout на главном меню, паузе и настройках не найдено, поэтому размеры и навигация не менялись. В `menu_smoke` добавлена проверка переноса удлинённой русской локализации в пределах `max_width`; ожидания изменения громкости привязаны к `GameSettings::default()` и фактическим Left/Right-действиям.
 
@@ -37,6 +38,8 @@ deleted_at: null
 
 Для `TSK-01MB8NW0EVFP25S81Z74YSDZBS` arsenal smoke использует удлинённые русские name/description на представительном ресурсе, проверяет их в list/detail widths и выполняет весь keyboard/gamepad сценарий. Тесселяция сохранена для initial/equip/compatibility/lock состояний (24 сцены на источник), без повторного GPU/CPU-прогона каждого шага scroll.
 
-Для `SUB-01MBA7YCVHSBBT5SSH7W16Q6K3` HUD smoke использует удлинённые русские tutorial/artifact/result строки, проверяет width и число строк, реальные movement/fire, notices, boss и все result transitions. Родительская задача остаётся открытой до подзадачи F3/F4.
+Для `SUB-01MBA7YCVHSBBT5SSH7W16Q6K3` HUD smoke использует удлинённые русские tutorial/artifact/result строки, проверяет width и число строк, реальные movement/fire, notices, boss и все result transitions.
+
+Для `SUB-01MBA7YCVHSBBT5SSH7ZC323EG` в общем `syringa-p::audio::viz` исправлены fitted mini-plot titles, categorical bar labels и numeric tick insets. Spectrum collision test сохраняет `20kHz` и отбрасывает конфликтующий `10kHz`. Отклонения в DOC-01MBA2CA3WQMCPEZRM217Z6ZM2 отмечены исправленными; resource-browser пункты оставлены editor задаче. Commit `62ea086`.
 
 Проверки: `--menu-smoke`, `--ui-smoke`, `--campaign-screens-smoke`, `--arsenal-smoke`, `--hud-smoke`, `--game-smoke`, полный `--font-acceptance-smoke` с обновлением оконных снимков, `cargo fmt --all -- --check`, `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`, `CARGO_BUILD_JOBS=2 cargo test --workspace -- --test-threads=1` — успешно.
