@@ -7,6 +7,20 @@
       "boss": false,
       "health": 32.0,
       "movement": {"kind": "ground", "speed": 3.2, "acceleration": 18.0, "jump_speed": 9.0},
+      "behavior": {
+        "patrol_radius": 2.0,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 13.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 20,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [
         {
           "name": "enemy.l1_pouncer.attack",
@@ -33,6 +47,20 @@
       "boss": false,
       "health": 24.0,
       "movement": {"kind": "flying", "speed": 3.8, "acceleration": 22.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.0,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 13.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 28,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [
         {
           "name": "enemy.l1_evader.attack",
@@ -73,6 +101,20 @@
       "boss": false,
       "health": 40.0,
       "movement": {"kind": "stationary", "speed": 0.0, "acceleration": 0.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.0,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 13.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 36,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [
         {
           "name": "enemy.l1_zone_warden.attack",
@@ -100,6 +142,20 @@
       "boss": false,
       "health": 55.0,
       "movement": {"kind": "ground", "speed": 2.2, "acceleration": 14.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.0,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 13.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 24,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [
         {
           "name": "enemy.l1_guardian.attack",

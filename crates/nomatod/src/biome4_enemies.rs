@@ -9,8 +9,8 @@ use crate::combat::{
     CombatTarget, CombatWorld, DamagePacket, DamageRejection, DamageSource, EntityId, Team,
 };
 use crate::content::{Enemy, EnemyMovementKind, Id, Level};
-use crate::enemy_actor::{EnemyActor, EnemyBehavior};
-use crate::enemy_ai::{AiEvent, AiParameters, AiState};
+use crate::enemy_actor::EnemyActor;
+use crate::enemy_ai::{AiEvent, AiState};
 use crate::health::DamageOutcome;
 
 const DASH_TICKS: u16 = 18;
@@ -54,15 +54,6 @@ impl Biome4EnemyKind {
             Self::Climber => Vec2::new(0.5, 0.55),
             Self::Catapult => Vec2::new(0.65, 0.55),
             Self::Skater => Vec2::new(0.6, 0.55),
-        }
-    }
-
-    const fn telegraph_ticks(self) -> u16 {
-        match self {
-            Self::Rammer => 22,
-            Self::Climber => 24,
-            Self::Catapult => 36,
-            Self::Skater => 28,
         }
     }
 }
@@ -148,31 +139,12 @@ impl Biome4EnemyCatalog {
         let enemy = self
             .definition(kind)
             .ok_or_else(|| Biome4EnemyError(format!("missing biome 4 enemy {}", kind.id())))?;
-        let attack = enemy.attacks[0].clone();
-        let ai = AiParameters {
-            detection_range: 16.0,
-            field_of_view_degrees: 360.0,
-            telegraph_ticks: kind.telegraph_ticks(),
-            attack_ticks: 4,
-            recover_ticks: attack.cooldown_ticks as u16,
-            invulnerability_ticks: 2,
-            ..AiParameters::default()
-        };
-        let behavior = EnemyBehavior {
-            movement: enemy.movement.clone(),
-            attack,
-            patrol_radius: 2.5,
-            gravity: 35.0,
-            max_fall_speed: 20.0,
-        };
         Ok(Biome4Enemy {
             kind,
-            actor: EnemyActor::new(
+            actor: EnemyActor::from_resource(
                 entity_id,
                 Aabb::from_center(position, kind.body_half_extents()),
-                enemy.health.round() as u32,
-                ai,
-                behavior,
+                enemy,
             ),
             dash_remaining: 0,
             dash_direction: 1.0,

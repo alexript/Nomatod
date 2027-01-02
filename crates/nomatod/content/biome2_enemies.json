@@ -7,6 +7,20 @@
       "boss": false,
       "health": 65.0,
       "movement": {"kind": "ground", "speed": 4.5, "acceleration": 24.0, "jump_speed": 8.0},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 20,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l2_charger.attack", "damage": {"amount": 14.0, "kind": "kinetic"}, "cooldown_ticks": 58, "range": 2.4, "projectile": null}],
       "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.7, "y": -0.4}, {"x": 0.3, "y": -0.4}, {"x": 0.75, "y": 0.0}, {"x": 0.3, "y": 0.4}, {"x": -0.7, "y": 0.2}], "style": {"fill": [0.5, 0.32, 0.22, 1.0], "stroke": [0.98, 0.88, 0.72, 1.0], "stroke_width": 0.05}}]},
       "drops": []
@@ -17,6 +31,20 @@
       "boss": false,
       "health": 50.0,
       "movement": {"kind": "flying", "speed": 2.8, "acceleration": 16.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 36,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l2_mortar.attack", "damage": {"amount": 12.0, "kind": "explosive"}, "cooldown_ticks": 76, "range": 10.0, "projectile": null}],
       "appearance": {"shapes": [{"kind": "rectangle", "center": {"x": 0.0, "y": 0.0}, "half_extents": {"x": 0.65, "y": 0.35}, "style": {"fill": [0.4, 0.3, 0.5, 1.0], "stroke": [0.92, 0.86, 0.98, 1.0], "stroke_width": 0.05}}]},
       "drops": []
@@ -27,6 +55,20 @@
       "boss": false,
       "health": 45.0,
       "movement": {"kind": "flying", "speed": 4.0, "acceleration": 24.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 24,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{
         "name": "enemy.l2_drifter.attack",
         "damage": {"amount": 10.0, "kind": "arcane"},
@@ -43,6 +85,20 @@
       "boss": false,
       "health": 70.0,
       "movement": {"kind": "ground", "speed": 3.0, "acceleration": 18.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 32,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l2_minelayer.attack", "damage": {"amount": 15.0, "kind": "explosive"}, "cooldown_ticks": 70, "range": 6.0, "projectile": null}],
       "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.6, "y": -0.5}, {"x": 0.6, "y": -0.5}, {"x": 0.45, "y": 0.25}, {"x": 0.0, "y": 0.55}, {"x": -0.45, "y": 0.25}], "style": {"fill": [0.5, 0.45, 0.25, 1.0], "stroke": [0.98, 0.92, 0.75, 1.0], "stroke_width": 0.05}}]},
       "drops": []

@@ -7,6 +7,20 @@
       "boss": false,
       "health": 100.0,
       "movement": {"kind": "ground", "speed": 2.4, "acceleration": 14.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 24,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l3_bulwark.attack", "damage": {"amount": 18.0, "kind": "kinetic"}, "cooldown_ticks": 62, "range": 2.4, "projectile": null}],
       "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.65, "y": -0.5}, {"x": 0.65, "y": -0.5}, {"x": 0.5, "y": 0.5}, {"x": -0.5, "y": 0.5}], "style": {"fill": [0.35, 0.4, 0.42, 1.0], "stroke": [0.85, 0.92, 0.92, 1.0], "stroke_width": 0.06}}]},
       "drops": []
@@ -17,6 +31,20 @@
       "boss": false,
       "health": 65.0,
       "movement": {"kind": "flying", "speed": 3.4, "acceleration": 20.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 26,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{
         "name": "enemy.l3_prism.attack",
         "damage": {"amount": 14.0, "kind": "energy"},
@@ -33,6 +61,20 @@
       "boss": false,
       "health": 75.0,
       "movement": {"kind": "flying", "speed": 3.6, "acceleration": 22.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 32,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l3_orbit.attack", "damage": {"amount": 16.0, "kind": "arcane"}, "cooldown_ticks": 68, "range": 9.0, "projectile": null}],
       "appearance": {"shapes": [{"kind": "circle", "center": {"x": 0.0, "y": 0.0}, "radius": 0.5, "style": {"fill": [0.3, 0.35, 0.55, 1.0], "stroke": [0.88, 0.9, 0.98, 1.0], "stroke_width": 0.05}}]},
       "drops": []
@@ -43,6 +85,20 @@
       "boss": false,
       "health": 85.0,
       "movement": {"kind": "stationary", "speed": 0.0, "acceleration": 0.0, "jump_speed": null},
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 15.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 32,
+          "attack_ticks": 4,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 2
+        }
+      },
       "attacks": [{"name": "enemy.l3_spiker.attack", "damage": {"amount": 15.0, "kind": "electric"}, "cooldown_ticks": 66, "range": 7.0, "projectile": null}],
       "appearance": {"shapes": [{"kind": "polygon", "points": [{"x": -0.6, "y": -0.45}, {"x": 0.6, "y": -0.45}, {"x": 0.35, "y": 0.1}, {"x": 0.0, "y": 0.65}, {"x": -0.35, "y": 0.1}], "style": {"fill": [0.45, 0.35, 0.5, 1.0], "stroke": [0.95, 0.88, 0.98, 1.0], "stroke_width": 0.05}}]},
       "drops": []

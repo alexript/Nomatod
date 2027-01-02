@@ -2,7 +2,7 @@ use syringa_p::physics::{Aabb, Vec2};
 use syringa_p::platform::{KinematicCharacter, PlatformWorld};
 
 use crate::combat::{CombatTarget, CombatWorld, DamageRejection, EntityId};
-use crate::content::{Attack, EnemyMovement, EnemyMovementKind};
+use crate::content::{Attack, Enemy, EnemyMovement, EnemyMovementKind};
 use crate::enemy_ai::{AiEvent, AiParameters, AiState, EnemyAi, TargetObservation};
 use crate::health::DamageOutcome;
 
@@ -25,6 +25,19 @@ pub struct EnemyActor {
 }
 
 impl EnemyActor {
+    pub fn from_resource(id: EntityId, body: Aabb, enemy: &Enemy) -> Self {
+        let attack = enemy.attacks[0].clone();
+        let ai = AiParameters::from_resource(enemy.behavior.ai, &attack);
+        let behavior = EnemyBehavior {
+            movement: enemy.movement.clone(),
+            attack,
+            patrol_radius: enemy.behavior.patrol_radius,
+            gravity: enemy.behavior.gravity,
+            max_fall_speed: enemy.behavior.max_fall_speed,
+        };
+        Self::new(id, body, enemy.health.round() as u32, ai, behavior)
+    }
+
     pub fn new(
         id: EntityId,
         body: Aabb,
@@ -345,6 +358,64 @@ mod tests {
             damage: DamageTarget::new(EntityId(1), Team::Player),
             body: Aabb::new(Vec2::new(x, y), Vec2::new(x + 1.0, y + 2.0)),
         }
+    }
+
+    #[test]
+    fn resource_behavior_drives_ai_attack_and_movement_parameters() {
+        let enemy: Enemy = serde_json::from_str(
+            r#"{
+                "id": "enemy.resource",
+                "name": "enemy.resource.name",
+                "boss": false,
+                "health": 42.0,
+                "movement": {"kind": "ground", "speed": 5.0, "acceleration": 24.0, "jump_speed": 9.0},
+                "behavior": {
+                    "patrol_radius": 3.5,
+                    "gravity": 28.0,
+                    "max_fall_speed": 16.0,
+                    "ai": {
+                        "detection_range": 18.0,
+                        "field_of_view_degrees": 270.0,
+                        "memory_ticks": 120,
+                        "telegraph_ticks": 24,
+                        "attack_ticks": 4,
+                        "hurt_ticks": 10,
+                        "invulnerability_ticks": 6
+                    }
+                },
+                "attacks": [{
+                    "name": "enemy.resource.attack",
+                    "damage": {"amount": 12.0, "kind": "electric"},
+                    "cooldown_ticks": 45,
+                    "range": 3.0,
+                    "projectile": null
+                }],
+                "appearance": {"shapes": []},
+                "drops": []
+            }"#,
+        )
+        .unwrap();
+        let actor = EnemyActor::from_resource(
+            EntityId(10),
+            Aabb::from_center(Vec2::ZERO, Vec2::new(0.5, 0.5)),
+            &enemy,
+        );
+        let ai = actor.ai().parameters();
+        assert_eq!(ai.detection_range, 18.0);
+        assert_eq!(ai.field_of_view_degrees, 270.0);
+        assert_eq!(ai.memory_ticks, 120);
+        assert_eq!(ai.telegraph_ticks, 24);
+        assert_eq!(ai.attack_ticks, 4);
+        assert_eq!(ai.hurt_ticks, 10);
+        assert_eq!(ai.invulnerability_ticks, 6);
+        assert_eq!(ai.attack_range, 3.0);
+        assert_eq!(ai.recover_ticks, 45);
+        assert_eq!(ai.attack_damage, 12.0);
+        assert_eq!(ai.attack_damage_kind, crate::content::DamageType::Electric);
+        assert_eq!(actor.behavior().patrol_radius, 3.5);
+        assert_eq!(actor.behavior().gravity, 28.0);
+        assert_eq!(actor.behavior().max_fall_speed, 16.0);
+        assert_eq!(actor.behavior().movement.speed, 5.0);
     }
 
     #[test]

@@ -6,8 +6,8 @@ use syringa_p::platform::PlatformWorld;
 
 use crate::combat::{CombatTarget, CombatWorld, DamagePacket, DamageRejection, EntityId};
 use crate::content::{DamageType, Enemy, Id};
-use crate::enemy_actor::{EnemyActor, EnemyBehavior};
-use crate::enemy_ai::{AiEvent, AiParameters, AiState};
+use crate::enemy_actor::EnemyActor;
+use crate::enemy_ai::{AiEvent, AiState};
 use crate::health::DamageOutcome;
 
 const REWARD_ID: &str = "artifact.adaptive_core";
@@ -238,29 +238,10 @@ fn spawn_actor(
     entity_id: EntityId,
     position: Vec2,
 ) -> Result<EnemyActor, ForgeColossusError> {
-    let attack = definition.attacks[0].clone();
-    let ai = AiParameters {
-        detection_range: 20.0,
-        field_of_view_degrees: 360.0,
-        telegraph_ticks: 24,
-        attack_ticks: 4,
-        recover_ticks: attack.cooldown_ticks as u16,
-        invulnerability_ticks: 2,
-        ..AiParameters::default()
-    };
-    let behavior = EnemyBehavior {
-        movement: definition.movement.clone(),
-        attack,
-        patrol_radius: 2.0,
-        gravity: 35.0,
-        max_fall_speed: 20.0,
-    };
-    Ok(EnemyActor::new(
+    Ok(EnemyActor::from_resource(
         entity_id,
         Aabb::from_center(position, Vec2::new(0.9, 0.7)),
-        definition.health.round() as u32,
-        ai,
-        behavior,
+        definition,
     ))
 }
 

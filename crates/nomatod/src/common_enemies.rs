@@ -6,8 +6,7 @@ use syringa_p::physics::{Aabb, Vec2};
 
 use crate::combat::EntityId;
 use crate::content::{Enemy, EnemyMovementKind, Id};
-use crate::enemy_actor::{EnemyActor, EnemyBehavior};
-use crate::enemy_ai::AiParameters;
+use crate::enemy_actor::EnemyActor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommonEnemyKind {
@@ -135,28 +134,10 @@ impl CommonEnemyCatalog {
         let enemy = self
             .definition(kind)
             .ok_or_else(|| CommonEnemyError(format!("missing common enemy {}", kind.id())))?;
-        let ai = AiParameters {
-            detection_range: 14.0,
-            field_of_view_degrees: 360.0,
-            telegraph_ticks: match kind {
-                CommonEnemyKind::Skitter => 16,
-                CommonEnemyKind::Needlewing => 22,
-            },
-            ..AiParameters::default()
-        };
-        let behavior = EnemyBehavior {
-            movement: enemy.movement.clone(),
-            attack: enemy.attacks[0].clone(),
-            patrol_radius: 2.5,
-            gravity: 35.0,
-            max_fall_speed: 20.0,
-        };
-        Ok(EnemyActor::new(
+        Ok(EnemyActor::from_resource(
             entity_id,
             Aabb::from_center(position, kind.body_half_extents()),
-            enemy.health.round() as u32,
-            ai,
-            behavior,
+            enemy,
         ))
     }
 

@@ -4,7 +4,7 @@ use crate::combat::{
     DamagePacket, DamageRejection, DamageSource, DamageTarget, EntityId, HitEvent, Team,
     calculate_hit,
 };
-use crate::content::DamageType;
+use crate::content::{Attack, DamageType, EnemyAiBehavior};
 use crate::health::{DamageOutcome, Health};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,6 +36,24 @@ impl Default for AiParameters {
             invulnerability_ticks: 4,
             attack_damage: 10.0,
             attack_damage_kind: DamageType::Kinetic,
+        }
+    }
+}
+
+impl AiParameters {
+    pub fn from_resource(parameters: EnemyAiBehavior, attack: &Attack) -> Self {
+        Self {
+            detection_range: parameters.detection_range,
+            field_of_view_degrees: parameters.field_of_view_degrees,
+            attack_range: attack.range,
+            memory_ticks: parameters.memory_ticks,
+            telegraph_ticks: parameters.telegraph_ticks,
+            attack_ticks: parameters.attack_ticks,
+            recover_ticks: attack.cooldown_ticks as u16,
+            hurt_ticks: parameters.hurt_ticks,
+            invulnerability_ticks: parameters.invulnerability_ticks,
+            attack_damage: attack.damage.amount,
+            attack_damage_kind: attack.damage.kind,
         }
     }
 }

@@ -12,6 +12,20 @@
         "acceleration": 24.0,
         "jump_speed": 9.0
       },
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 14.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 16,
+          "attack_ticks": 3,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 4
+        }
+      },
       "attacks": [
         {
           "name": "enemy.skitter.attack",
@@ -104,6 +118,20 @@
         "speed": 2.8,
         "acceleration": 16.0,
         "jump_speed": null
+      },
+      "behavior": {
+        "patrol_radius": 2.5,
+        "gravity": 35.0,
+        "max_fall_speed": 20.0,
+        "ai": {
+          "detection_range": 14.0,
+          "field_of_view_degrees": 360.0,
+          "memory_ticks": 90,
+          "telegraph_ticks": 22,
+          "attack_ticks": 3,
+          "hurt_ticks": 8,
+          "invulnerability_ticks": 4
+        }
       },
       "attacks": [
         {

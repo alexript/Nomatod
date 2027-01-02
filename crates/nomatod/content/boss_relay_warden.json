@@ -4,6 +4,20 @@
   "boss": true,
   "health": 180.0,
   "movement": {"kind": "ground", "speed": 4.5, "acceleration": 24.0, "jump_speed": 8.0},
+  "behavior": {
+    "patrol_radius": 2.0,
+    "gravity": 35.0,
+    "max_fall_speed": 20.0,
+    "ai": {
+      "detection_range": 20.0,
+      "field_of_view_degrees": 360.0,
+      "memory_ticks": 90,
+      "telegraph_ticks": 18,
+      "attack_ticks": 4,
+      "hurt_ticks": 8,
+      "invulnerability_ticks": 2
+    }
+  },
   "attacks": [
     {
       "name": "enemy.boss_relay_warden.attack",
