@@ -1,9 +1,10 @@
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use nomatod::campaign_flow::{CampaignFlow, CampaignState, FlowCommand};
 use nomatod::content::{
-    ContentBundle, DamageType, GaitStyle, Id, MovementProfile, Operator, OperatorRole,
-    VectorAppearance,
+    ContentBundle, DamageType, GaitStyle, Id, Localization, MovementProfile, Operator,
+    OperatorRole, PluralRule, VectorAppearance,
 };
 use nomatod::controls::{Action, ControlSettings};
 use nomatod::health::ContactDamage;
@@ -14,7 +15,7 @@ use nomatod::localization::Localizer;
 use nomatod::results::{ResultAction, ResultModel, ResultScreen};
 use nomatod::vertical_slice::{VerticalSliceEvent, VerticalSliceInput, VerticalSliceRoom};
 use syringa_p::graphics::Color;
-use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::text::{TextStyle, VectorFont};
 use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 use syringa_p::input::{GamepadId, Input};
 use syringa_p::physics::{Aabb, Vec2};
@@ -45,12 +46,83 @@ struct Renderer {
     rendered: u32,
 }
 
+fn elongated_localizer() -> Result<Localizer, String> {
+    let mut localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
+        .map_err(|error| error.to_string())?;
+    localizer
+        .add_catalog(Localization {
+            language: "ru".to_owned(),
+            plural_rule: PluralRule::Slavic,
+            entries: BTreeMap::from([
+                (
+                    "ui.hud.health".to_owned(),
+                    "Целостность корпуса".to_owned(),
+                ),
+                ("ui.hud.energy".to_owned(), "Запас энергии".to_owned()),
+                (
+                    "ui.tutorial.movement".to_owned(),
+                    "Обучение перемещению: продолжайте операцию; подсказки не приостанавливают симуляцию и не блокируют управление оператором".to_owned(),
+                ),
+                (
+                    "artifact.stabilizer.name".to_owned(),
+                    "Стабилизатор с усиленным модулем точности".to_owned(),
+                ),
+                (
+                    "ui.paused.return".to_owned(),
+                    "Вернуться к выбору оператора после неудачной попытки".to_owned(),
+                ),
+                (
+                    "ui.results.continue".to_owned(),
+                    "Продолжить кампанию и перейти к следующей операции".to_owned(),
+                ),
+                (
+                    "ui.death.damage".to_owned(),
+                    "Оператор выведен из строя; собранные артефакты и текущая попытка показаны в итогах, доступен повторный запуск без смены оператора и экипировки".to_owned(),
+                ),
+            ]),
+        })
+        .map_err(|error| error.to_string())?;
+    localizer
+        .set_language("ru")
+        .map_err(|error| error.to_string())?;
+    Ok(localizer)
+}
+
+fn verify_elongated_layout(font: &VectorFont<'_>, localizer: &Localizer) -> Result<(), String> {
+    for (key, font_size, max_width, maximum_lines) in [
+        ("ui.tutorial.movement", 0.2, 4.9, 4),
+        ("ui.paused.return", 0.23, 5.6, 2),
+        ("artifact.stabilizer.name", 0.23, 5.2, 2),
+        ("ui.death.damage", 0.27, 13.6, 2),
+    ] {
+        let localized = localizer.text(key).map_err(|error| error.to_string())?;
+        let layout = font.layout(
+            localized,
+            TextStyle {
+                font_size,
+                line_height: font_size * 1.35,
+                max_width: Some(max_width),
+                ..TextStyle::default()
+            },
+        );
+        if layout.lines.len() < 2
+            || layout.lines.len() > maximum_lines
+            || layout.lines.iter().any(|line| line.width > max_width)
+        {
+            return Err(format!("elongated localization does not fit {key}"));
+        }
+    }
+    Ok(())
+}
+
 impl Renderer {
     fn new() -> Result<Self, String> {
+        let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
+        let localizer = elongated_localizer()?;
+        verify_elongated_layout(&font, &localizer)?;
         Ok(Self {
-            font: VectorFont::neurocast().map_err(|error| error.to_string())?,
-            localizer: Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
-                .map_err(|error| error.to_string())?,
+            font,
+            localizer,
             scene: Scene::new(
                 Color::rgba(0.0, 0.0, 0.0, 1.0),
                 Camera2 {

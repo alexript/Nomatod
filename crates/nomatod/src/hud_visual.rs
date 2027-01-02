@@ -29,7 +29,7 @@ pub fn draw_hud(
         localizer,
         "ui.hud.health",
         VectorPoint::new(-7.35, 5.4),
-        0.19,
+        0.2,
         2.2,
         TEXT,
     )?;
@@ -38,7 +38,7 @@ pub fn draw_hud(
         font,
         &format!("{} / {}", model.current_health, model.maximum_health),
         VectorPoint::new(-4.85, 5.4),
-        0.19,
+        0.2,
         1.75,
         TEXT,
     );
@@ -54,21 +54,21 @@ pub fn draw_hud(
         localizer,
         "ui.hud.energy",
         VectorPoint::new(-7.35, 4.57),
-        0.17,
+        0.2,
         1.5,
         CYAN,
     )?;
     ui::energy(
         scene,
-        UiRect::new(VectorPoint::new(-5.7, 4.42), VectorPoint::new(-3.05, 4.66)),
+        UiRect::new(VectorPoint::new(-5.7, 4.42), VectorPoint::new(-4.35, 4.66)),
         model.energy_fraction,
     );
     value(
         scene,
         font,
         &format!("{:.0}", model.energy),
-        VectorPoint::new(-4.0, 4.57),
-        0.16,
+        VectorPoint::new(-4.05, 4.57),
+        0.2,
         0.8,
         TEXT,
     );
@@ -79,7 +79,7 @@ pub fn draw_hud(
             localizer,
             &format!("{}.name", weapon.0),
             VectorPoint::new(-7.35, 4.2),
-            0.16,
+            0.2,
             4.1,
             MUTED,
         )?;
@@ -105,7 +105,7 @@ pub fn draw_hud(
             font,
             &format!("{} / {}", boss.current_health, boss.maximum_health),
             VectorPoint::new(5.25, 5.35),
-            0.19,
+            0.2,
             1.8,
             TEXT,
         );
@@ -152,7 +152,7 @@ pub fn draw_hud(
             font,
             &checkpoint.0,
             VectorPoint::new(-7.2, notice_y - 0.32),
-            0.15,
+            0.2,
             4.0,
             MUTED,
         );
@@ -208,7 +208,7 @@ pub fn draw_hud(
             localizer,
             &tutorial.navigation_prompt,
             VectorPoint::new(2.3, -2.35),
-            0.18,
+            0.2,
             4.9,
             CYAN,
         )?;
@@ -250,7 +250,7 @@ pub fn draw_result(
         font,
         localizer,
         &format!("{}.name", model.operator.0),
-        VectorPoint::new(-6.8, 3.35),
+        VectorPoint::new(-6.8, 3.1),
         0.23,
         6.0,
         MUTED,
@@ -265,7 +265,7 @@ pub fn draw_result(
                 .map_err(|error| error.to_string())?,
             model.attempt
         ),
-        VectorPoint::new(3.8, 3.35),
+        VectorPoint::new(3.8, 3.1),
         0.23,
         3.0,
         MUTED,
@@ -304,7 +304,7 @@ pub fn draw_result(
         ui::panel(
             scene,
             UiRect::new(
-                VectorPoint::new(left, option_y - 0.85),
+                VectorPoint::new(left, option_y - 1.0),
                 VectorPoint::new(left + 6.3, option_y),
             ),
             focused == *id,
@@ -314,7 +314,7 @@ pub fn draw_result(
             font,
             localizer,
             key,
-            VectorPoint::new(left + 0.35, option_y - 0.52),
+            VectorPoint::new(left + 0.35, option_y - 0.45),
             0.23,
             5.6,
             if focused == *id { TEXT } else { MUTED },
