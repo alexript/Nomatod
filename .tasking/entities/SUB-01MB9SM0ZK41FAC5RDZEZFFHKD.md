@@ -5,9 +5,10 @@ kind: subtask
 title: Измерить baseline сборки и найти узкие места
 priority: 20
 parent: TSK-01MB8WZZQ3AHAKEBF5E1DVFX1P
+result: 'Baseline завершён без изменений git. Окружение: aarch64-pc-windows-msvc, rustc/cargo 1.101.0, 8 logical CPU, 8 GB RAM, commit c91a73ae66156fbcffdc13f0aae50af59c73dd2c, CARGO_BUILD_JOBS=2. Сырые данные target/build-diagnostics/before/{environment.txt,cold-build.log,cold-build-timings.html,summary.json,analysis.json} и отдельные logs/HTML для каждой warm команды. Cold 987.458s; incremental syringa-p/nomatod/editor 73.527/71.329/36.818s; check 17.549s; clippy 39.012s; test 569.250s, всё exit 0. Cargo: cold 986.8s, nomatod lib 352.63s (313.52 codegen), syringa-p lib 299.15s (268.14 codegen), nomatod bin 116.61s; editor 47.54s, два engine bins 37.26/36.10s. Вывод: 89-90% codegen у основных libs, измерять line-tables-only и rust-lld с сохранением opt-level; dependency feature removal пока не обосновано.'
 created_at: 2027-01-01T23:33:35.8598344Z
-updated_at: 2027-01-01T23:33:35.8598344Z
-completed_at: null
+updated_at: 2027-01-02T00:06:10.2444733Z
+completed_at: 2027-01-02T00:06:10.2444733Z
 reopened_at: null
 deleted_at: null
 ---
