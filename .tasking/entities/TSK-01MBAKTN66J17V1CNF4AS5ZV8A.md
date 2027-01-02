@@ -5,8 +5,10 @@ kind: task
 title: Юзабельные загрузка, сохранение и откат партитур
 priority: 31
 parent: STO-01MBAKT2FFPK70N8HJ9Y3HHYBJ
+depends_on:
+    - TSK-01MBAKTDCT4NPAQPPPCNPMMKMM
 created_at: 2027-01-02T07:11:36.1340977Z
-updated_at: 2027-01-02T07:11:36.1340977Z
+updated_at: 2027-01-02T07:17:12.0523684Z
 completed_at: null
 reopened_at: null
 deleted_at: null
