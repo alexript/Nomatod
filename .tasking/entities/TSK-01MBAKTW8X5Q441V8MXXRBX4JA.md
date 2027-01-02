@@ -5,8 +5,10 @@ kind: task
 title: Юзабельное редактирование партитур в секвенсоре
 priority: 32
 parent: STO-01MBAKT2FFPK70N8HJ9Y3HHYBJ
+depends_on:
+    - TSK-01MBAKTDCT4NPAQPPPCNPMMKMM
 created_at: 2027-01-02T07:11:43.3894405Z
-updated_at: 2027-01-02T07:11:43.3894405Z
+updated_at: 2027-01-02T07:17:13.2009097Z
 completed_at: null
 reopened_at: null
 deleted_at: null
