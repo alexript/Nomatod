@@ -134,6 +134,7 @@ struct MiniPlotSpec<'a> {
     title: &'a str,
     x_range: (f32, f32),
     y_range: (f32, f32),
+    show_x_ticks: bool,
 }
 
 fn mini_plot(
@@ -147,17 +148,20 @@ fn mini_plot(
     draw_viz_rect(scene, rect, VIZ_PLOT_BG);
     draw_viz_rect_stroke(scene, rect, VIZ_BORDER, 0.01);
     let font_size = (h * 0.12).clamp(0.08, 0.24);
-    TextRun {
-        origin: VectorPoint::new(rect.min.x + w * 0.02, rect.max.y - font_size * 1.2),
-        color: VIZ_TEXT,
-        style: TextStyle {
+    draw_fitted_text(
+        font,
+        scene,
+        VectorPoint::new(rect.min.x + w * 0.02, rect.max.y - font_size * 1.2),
+        spec.title,
+        TextStyle {
             font_size,
             line_height: font_size * 1.1,
             max_width: None,
             align: crate::graphics::text::TextAlign::Left,
         },
-    }
-    .draw(font, scene, spec.title);
+        VIZ_TEXT,
+        w * 0.96,
+    );
     let area = PlotArea {
         rect: UiRect::new(
             VectorPoint::new(rect.min.x + w * 0.08, rect.min.y + h * 0.14),
@@ -185,24 +189,28 @@ fn mini_plot(
         VIZ_BORDER,
         0.01,
     );
-    let tick_style = TextStyle {
-        font_size: font_size * 0.78,
-        line_height: font_size,
-        max_width: None,
-        align: crate::graphics::text::TextAlign::Left,
-    };
-    TextRun {
-        origin: VectorPoint::new(area.rect.min.x, rect.min.y + font_size * 0.05),
-        color: VIZ_MUTED_TEXT,
-        style: tick_style,
+    if spec.show_x_ticks {
+        let tick_style = TextStyle {
+            font_size: font_size * 0.78,
+            line_height: font_size,
+            max_width: None,
+            align: crate::graphics::text::TextAlign::Left,
+        };
+        for (value, anchor) in [(area.x_min, area.rect.min.x), (area.x_max, area.rect.max.x)] {
+            let label = format!("{value:.2}");
+            let label_width = font.layout(&label, tick_style).width;
+            let origin_x = (anchor - label_width * 0.5).clamp(
+                rect.min.x + w * 0.02,
+                (rect.max.x - label_width - w * 0.02).max(rect.min.x + w * 0.02),
+            );
+            TextRun {
+                origin: VectorPoint::new(origin_x, rect.min.y + font_size * 0.05),
+                color: VIZ_MUTED_TEXT,
+                style: tick_style,
+            }
+            .draw(font, scene, &label);
+        }
     }
-    .draw(font, scene, &format!("{:.2}", area.x_min));
-    TextRun {
-        origin: VectorPoint::new(area.rect.max.x - w * 0.22, rect.min.y + font_size * 0.05),
-        color: VIZ_MUTED_TEXT,
-        style: tick_style,
-    }
-    .draw(font, scene, &format!("{:.2}", area.x_max));
     area
 }
 
@@ -303,6 +311,7 @@ pub fn draw_effects_mixer_panel(
             title: "Bus & returns (notch = send)",
             x_range: (0.0, 5.0),
             y_range: (0.0, 1.05),
+            show_x_ticks: false,
         },
     );
     let sends = snapshot.music_sends;
@@ -343,15 +352,21 @@ pub fn draw_effects_mixer_panel(
             draw_viz_line(scene, xa, mark_y, xb, mark_y, VIZ_AMBER, 0.018);
         }
         let label_p = levels_area.map_point(index as f32 + 0.5, 0.0);
+        let label_style = TextStyle {
+            font_size: header_style.font_size * 0.8,
+            line_height: 0.1,
+            max_width: None,
+            align: crate::graphics::text::TextAlign::Left,
+        };
+        let label_width = font.layout(bar_labels[index], label_style).width;
+        let origin_x = (label_p.x - label_width * 0.5).clamp(
+            levels_area.rect.min.x,
+            (levels_area.rect.max.x - label_width).max(levels_area.rect.min.x),
+        );
         TextRun {
-            origin: VectorPoint::new(label_p.x - 0.12, levels_area.rect.min.y - 0.24),
+            origin: VectorPoint::new(origin_x, levels_area.rect.min.y - 0.24),
             color: VIZ_MUTED_TEXT,
-            style: TextStyle {
-                font_size: header_style.font_size * 0.8,
-                line_height: 0.1,
-                max_width: None,
-                align: crate::graphics::text::TextAlign::Left,
-            },
+            style: label_style,
         }
         .draw(font, scene, bar_labels[index]);
     }
@@ -370,6 +385,7 @@ pub fn draw_effects_mixer_panel(
             title: "Delay echoes (T, feedback)",
             x_range: (0.0, horizon),
             y_range: (0.0, 1.05),
+            show_x_ticks: true,
         },
     );
     let echo_peaks = delay_echo_peaks(delay, 12);
@@ -404,6 +420,7 @@ pub fn draw_effects_mixer_panel(
             title: "Reverb tail (dB)",
             x_range: (0.0, rt60_horizon),
             y_range: (-72.0, 0.0),
+            show_x_ticks: true,
         },
     );
     let reverb_curve: Vec<(f32, f32)> = (0..options.curve_points)
@@ -449,6 +466,7 @@ pub fn draw_effects_mixer_panel(
             title: "Distortion transfer y=f(x)",
             x_range: (-1.0, 1.0),
             y_range: (-1.2, 1.2),
+            show_x_ticks: true,
         },
     );
     dist_area.draw_polyline(scene, &curve, VIZ_MAGENTA, 0.02, options.curve_points);
@@ -465,6 +483,7 @@ pub fn draw_effects_mixer_panel(
             title: "Dry (amber) vs Wet (cyan)",
             x_range: (0.0, 1.0),
             y_range: (-1.0, 1.0),
+            show_x_ticks: true,
         },
     );
     let span = input.dry.len().max(input.wet.len()).max(1) as f32;

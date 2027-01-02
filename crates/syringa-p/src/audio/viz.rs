@@ -1071,6 +1071,53 @@ pub struct SpectrumPanelSummary {
     pub points_drawn: usize,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+struct FrequencyTickLabel {
+    x: f32,
+    text: String,
+    origin_x: f32,
+    width: f32,
+}
+
+fn layout_frequency_tick_labels(
+    font: &VectorFont<'_>,
+    ticks: &[f32],
+    position: impl Fn(f32) -> f32,
+    area: PlotArea,
+    frame_rect: UiRect,
+    style: TextStyle,
+) -> Vec<FrequencyTickLabel> {
+    let frame_width = (frame_rect.max.x - frame_rect.min.x).abs();
+    let inset = frame_width * 0.005;
+    let mut labels = Vec::new();
+    let mut next_left = f32::INFINITY;
+    for &freq in ticks.iter().rev() {
+        let text = if freq >= 1000.0 {
+            format!("{}kHz", freq / 1000.0)
+        } else {
+            format!("{freq:.0}Hz")
+        };
+        let width = font.layout(&text, style).width;
+        let x = area.map_unit(position(freq), 0.0).x;
+        let origin_x = (x - width * 0.5).clamp(
+            frame_rect.min.x + inset,
+            (frame_rect.max.x - width - inset).max(frame_rect.min.x + inset),
+        );
+        if origin_x + width + style.font_size * 0.35 > next_left {
+            continue;
+        }
+        next_left = origin_x;
+        labels.push(FrequencyTickLabel {
+            x,
+            text,
+            origin_x,
+            width,
+        });
+    }
+    labels.reverse();
+    labels
+}
+
 pub fn draw_spectrum_panel(
     font: &VectorFont<'_>,
     scene: &mut Scene,
@@ -1180,30 +1227,33 @@ pub fn draw_spectrum_panel(
         ),
         VIZ_PANEL_BG,
     );
-    for freq in ticks {
-        let pos = mapping_config.position_for_freq(freq);
-        let x = area.map_unit(pos, 0.0).x;
-        let label = if freq >= 1000.0 {
-            format!("{}kHz", freq / 1000.0)
-        } else {
-            format!("{freq:.0}Hz")
-        };
-        let w = text_width_approx(&label, label_style.font_size);
+    let labels = layout_frequency_tick_labels(
+        font,
+        &ticks,
+        |freq| mapping_config.position_for_freq(freq),
+        area,
+        frame_rect,
+        label_style,
+    );
+    for label in labels {
         draw_viz_line(
             scene,
-            x,
+            label.x,
             area.rect.min.y - 0.03,
-            x,
+            label.x,
             area.rect.min.y,
             VIZ_TEXT,
             0.012,
         );
         TextRun {
-            origin: VectorPoint::new(x - w * 0.5, area.rect.min.y - label_style.font_size * 1.35),
+            origin: VectorPoint::new(
+                label.origin_x,
+                area.rect.min.y - label_style.font_size * 1.35,
+            ),
             color: VIZ_TEXT,
             style: label_style,
         }
-        .draw(font, scene, &label);
+        .draw(font, scene, &label.text);
     }
 
     // Local maxima above floor, sorted strongest first, separated in bin index.
@@ -1573,6 +1623,49 @@ mod tests {
             );
             assert!(summary.points_drawn > 100);
             assert_scene_valid(&scene, 2_000);
+        }
+    }
+
+    #[test]
+    fn spectrum_tick_labels_keep_right_edge_and_do_not_overlap() {
+        let font = VectorFont::neurocast().unwrap();
+        let frame = UiRect::new(VectorPoint::new(0.0, 0.0), VectorPoint::new(4.0, 2.0));
+        let area = PlotArea {
+            rect: frame,
+            x_min: 0.0,
+            x_max: 1.0,
+            y_min: 0.0,
+            y_max: 1.0,
+        };
+        let config = SpectrogramConfig {
+            sample_rate: 48_000,
+            scale: SpectrogramFrequencyScale::Logarithmic,
+            min_freq_hz: 30.0,
+            max_freq_hz: 24_000.0,
+            ..SpectrogramConfig::default()
+        };
+        let style = TextStyle {
+            font_size: 0.2,
+            line_height: 0.27,
+            max_width: None,
+            align: crate::graphics::text::TextAlign::Left,
+        };
+        let labels = layout_frequency_tick_labels(
+            &font,
+            &[30.0, 100.0, 1_000.0, 10_000.0, 20_000.0],
+            |freq| config.position_for_freq(freq),
+            area,
+            frame,
+            style,
+        );
+        assert!(labels.iter().any(|label| label.text == "20kHz"));
+        assert!(!labels.iter().any(|label| label.text == "10kHz"));
+        for label in &labels {
+            assert!(label.origin_x >= frame.min.x);
+            assert!(label.origin_x + label.width <= frame.max.x);
+        }
+        for pair in labels.windows(2) {
+            assert!(pair[0].origin_x + pair[0].width < pair[1].origin_x);
         }
     }
 
