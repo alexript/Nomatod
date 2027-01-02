@@ -18,5 +18,15 @@ serde_json.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+wgpu = { workspace = true, features = ["dx12"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wgpu = { workspace = true, features = ["gles", "vulkan"] }
+winit = { workspace = true, features = ["wayland", "x11"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
 [lib]
 path = "src/lib.rs"

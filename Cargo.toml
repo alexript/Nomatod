@@ -25,8 +25,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 pollster = "0.4"
 syringa-p = { version = "0.1.0", path = "crates/syringa-p" }
-wgpu = { version = "26", default-features = false, features = ["dx12", "gles", "metal", "vulkan", "wgsl"] }
-winit = { version = "0.30", default-features = false, features = ["rwh_06", "wayland", "x11"] }
+wgpu = { version = "26", default-features = false, features = ["wgsl"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 
 [profile.dev]
 debug = "line-tables-only"
@@ -35,4 +35,4 @@ debug = "line-tables-only"
 opt-level = 2
 
 [profile.dev.package.nomatod]
-opt-level = 1
+opt-level = 0
