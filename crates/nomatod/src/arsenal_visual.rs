@@ -13,7 +13,7 @@ const MUTED: Color = Color::rgba(0.65, 0.74, 0.79, 1.0);
 const CYAN: Color = Color::rgba(0.333, 0.867, 0.878, 1.0);
 const AMBER: Color = Color::rgba(1.0, 0.710, 0.278, 1.0);
 const RED: Color = Color::rgba(0.980, 0.420, 0.420, 1.0);
-const VISIBLE_ARTIFACTS: usize = 7;
+const VISIBLE_ARTIFACTS: usize = 5;
 
 pub fn draw_arsenal(
     scene: &mut Scene,
@@ -103,7 +103,7 @@ fn draw_operators(
             localizer,
             status,
             VectorPoint::new(-7.35, top - 0.51),
-            0.13,
+            0.2,
             3.0,
             if operator.enabled { CYAN } else { MUTED },
         )?;
@@ -138,11 +138,11 @@ fn draw_artifacts(
         .take(VISIBLE_ARTIFACTS)
         .enumerate()
     {
-        let top = 3.78 - row as f32 * 0.64;
+        let top = 3.78 - row as f32 * 0.88;
         ui::panel(
             scene,
             UiRect::new(
-                VectorPoint::new(-3.7, top - 0.57),
+                VectorPoint::new(-3.7, top - 0.82),
                 VectorPoint::new(2.0, top),
             ),
             item.focused,
@@ -152,7 +152,7 @@ fn draw_artifacts(
             font,
             localizer,
             &format!("{}.name", item.id.0),
-            VectorPoint::new(-3.43, top - 0.24),
+            VectorPoint::new(-3.43, top - 0.2),
             0.20,
             4.0,
             if item.enabled { TEXT } else { MUTED },
@@ -169,8 +169,8 @@ fn draw_artifacts(
             scene,
             font,
             &quality,
-            VectorPoint::new(-3.43, top - 0.47),
-            0.14,
+            VectorPoint::new(-3.43, top - 0.72),
+            0.2,
             1.65,
             feedback_color(item.feedback),
         );
@@ -182,8 +182,8 @@ fn draw_artifacts(
             font,
             localizer,
             status,
-            VectorPoint::new(-1.65, top - 0.47),
-            0.13,
+            VectorPoint::new(-1.65, top - 0.72),
+            0.2,
             3.4,
             if item.enabled {
                 feedback_color(item.feedback)
@@ -197,7 +197,7 @@ fn draw_artifacts(
                 font,
                 "◆",
                 VectorPoint::new(1.62, top - 0.25),
-                0.18,
+                0.2,
                 0.25,
                 CYAN,
             );
@@ -259,7 +259,7 @@ fn draw_stats(
             localizer,
             label,
             VectorPoint::new(2.55, y),
-            0.18,
+            0.2,
             2.8,
             MUTED,
         )?;
@@ -309,8 +309,8 @@ fn draw_details(
             font,
             localizer,
             "ui.arsenal.quality",
-            VectorPoint::new(-7.3, -1.83),
-            0.18,
+            VectorPoint::new(-7.3, -2.05),
+            0.2,
             1.3,
             MUTED,
         )?;
@@ -320,8 +320,8 @@ fn draw_details(
             font,
             localizer,
             slot_key(item.slot),
-            VectorPoint::new(-4.45, -1.83),
-            0.18,
+            VectorPoint::new(-4.45, -2.05),
+            0.2,
             2.6,
             CYAN,
         )?;
@@ -331,8 +331,8 @@ fn draw_details(
                 font,
                 localizer,
                 "ui.arsenal.equipped",
-                VectorPoint::new(-1.5, -1.83),
-                0.18,
+                VectorPoint::new(-1.5, -2.05),
+                0.2,
                 3.1,
                 CYAN,
             )?;
@@ -342,7 +342,7 @@ fn draw_details(
             font,
             localizer,
             &format!("{}.description", item.id.0),
-            VectorPoint::new(-7.3, -2.34),
+            VectorPoint::new(-7.3, -2.55),
             0.21,
             8.9,
             TEXT,
@@ -358,8 +358,8 @@ fn draw_details(
             scene,
             font,
             &efficiency,
-            VectorPoint::new(-7.3, -3.25),
-            0.19,
+            VectorPoint::new(-7.3, -3.35),
+            0.2,
             2.6,
             feedback_color(item.feedback),
         );
@@ -368,20 +368,20 @@ fn draw_details(
             font,
             localizer,
             item.feedback.localization_key(),
-            VectorPoint::new(-4.45, -3.25),
-            0.19,
+            VectorPoint::new(-4.45, -3.35),
+            0.2,
             6.1,
             feedback_color(item.feedback),
         )?;
         if let Some(reason) = item.disabled_reason {
-            ui::icon(scene, UiIcon::Warning, VectorPoint::new(-7.12, -3.78), 0.3);
+            ui::icon(scene, UiIcon::Warning, VectorPoint::new(-7.12, -3.87), 0.3);
             text(
                 scene,
                 font,
                 localizer,
                 reason,
-                VectorPoint::new(-6.83, -3.73),
-                0.19,
+                VectorPoint::new(-6.83, -3.82),
+                0.2,
                 8.4,
                 RED,
             )?;
@@ -405,7 +405,7 @@ fn draw_details(
             localizer,
             "ui.arsenal.controls",
             VectorPoint::new(-7.3, -4.48),
-            0.18,
+            0.2,
             8.9,
             MUTED,
         )?;
@@ -418,8 +418,8 @@ fn draw_quality(scene: &mut Scene, quality: u8) {
         let x = -5.85 + index as f32 * 0.25;
         scene.draw(
             VectorPath::rectangle(
-                VectorPoint::new(x, -1.94),
-                VectorPoint::new(x + 0.17, -1.76),
+                VectorPoint::new(x, -2.16),
+                VectorPoint::new(x + 0.17, -1.98),
             ),
             Transform2::IDENTITY,
             Paint::Fill(Fill {

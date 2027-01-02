@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use nomatod::arsenal::{ArsenalEvent, ArsenalFocus, ArsenalModel, ArsenalScreen};
@@ -5,13 +6,14 @@ use nomatod::arsenal_visual::draw_arsenal;
 use nomatod::artifacts::{ArtifactSlot, CompatibilityFeedback};
 use nomatod::content::{
     ArtifactCatalog, ArtifactEffect, Compatibility, ContentBundle, DamageType, GaitStyle, Id,
-    MovementProfile, OPERATOR_IDS, Operator, OperatorRole, VectorAppearance,
+    Localization, MovementProfile, OPERATOR_IDS, Operator, OperatorRole, PluralRule,
+    VectorAppearance,
 };
 use nomatod::controls::{Action, ControlSettings};
 use nomatod::inventory::{BrigadeInventory, InventoryError, InventoryPhase};
 use nomatod::localization::Localizer;
 use syringa_p::graphics::Color;
-use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::text::{TextStyle, VectorFont};
 use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 use syringa_p::input::{GamepadId, Input};
 
@@ -53,6 +55,84 @@ struct Harness {
     rendered: u32,
 }
 
+fn elongated_localizer(artifact_ids: &[Id]) -> Result<Localizer, String> {
+    let mut localizer = Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
+        .map_err(|error| error.to_string())?;
+    let mut entries = BTreeMap::from([
+        (
+            "ui.arsenal.phase.between_levels".to_owned(),
+            "Между операциями: настройте экипировку всех доступных операторов бригады".to_owned(),
+        ),
+        (
+            "ui.arsenal.available".to_owned(),
+            "Доступен для экипировки".to_owned(),
+        ),
+        (
+            "ui.arsenal.active".to_owned(),
+            "Активный оператор".to_owned(),
+        ),
+        (
+            "ui.arsenal.controls".to_owned(),
+            "Влево / вправо: раздел; вверх / вниз: выбор; подтверждение: экипировать".to_owned(),
+        ),
+    ]);
+    let id = artifact_ids
+        .iter()
+        .find(|id| id.0 == "artifact.arden_rifle")
+        .ok_or_else(|| "long-text artifact fixture is missing".to_owned())?;
+    entries.insert(
+        format!("{}.name", id.0),
+        "Калиброванный инструмент дальнего боя с усиленным модулем точности".to_owned(),
+    );
+    entries.insert(
+        format!("{}.description", id.0),
+        "Открывает дополнительную тактическую возможность, изменяя совместимость оружия и итоговые параметры оператора без блокировки альтернативных маршрутов.".to_owned(),
+    );
+    localizer
+        .add_catalog(Localization {
+            language: "ru".to_owned(),
+            plural_rule: PluralRule::Slavic,
+            entries,
+        })
+        .map_err(|error| error.to_string())?;
+    localizer
+        .set_language("ru")
+        .map_err(|error| error.to_string())?;
+    Ok(localizer)
+}
+
+fn verify_elongated_layout(
+    font: &VectorFont<'_>,
+    localizer: &Localizer,
+    artifact_id: &Id,
+) -> Result<(), String> {
+    for (key, font_size, max_width, maximum_lines) in [
+        (format!("{}.name", artifact_id.0), 0.2, 4.0, 2),
+        (format!("{}.name", artifact_id.0), 0.27, 8.9, 2),
+        (format!("{}.description", artifact_id.0), 0.21, 8.9, 3),
+        ("ui.arsenal.controls".to_owned(), 0.2, 8.9, 2),
+    ] {
+        let localized = localizer.text(&key).map_err(|error| error.to_string())?;
+        let layout = font.layout(
+            localized,
+            TextStyle {
+                font_size,
+                line_height: font_size * 1.35,
+                max_width: Some(max_width),
+                ..TextStyle::default()
+            },
+        );
+        let minimum_lines = if key == "ui.arsenal.controls" { 1 } else { 2 };
+        if layout.lines.len() < minimum_lines
+            || layout.lines.len() > maximum_lines
+            || layout.lines.iter().any(|line| line.width > max_width)
+        {
+            return Err(format!("elongated localization does not fit {key}"));
+        }
+    }
+    Ok(())
+}
+
 impl Harness {
     fn new(source: Source) -> Result<Self, String> {
         let content = content()?;
@@ -63,9 +143,9 @@ impl Harness {
             .collect();
         let mut inventory =
             BrigadeInventory::from_content(&content).map_err(|error| error.to_string())?;
-        for id in artifact_ids {
+        for id in &artifact_ids {
             inventory
-                .unlock_artifact(&id)
+                .unlock_artifact(id)
                 .map_err(|error| error.to_string())?;
         }
         let screen = ArsenalScreen::new(&inventory).map_err(|error| error.to_string())?;
@@ -73,15 +153,21 @@ impl Harness {
         if let Source::Gamepad(id) = source {
             input.connect_gamepad(id);
         }
+        let localizer = elongated_localizer(&artifact_ids)?;
+        let font = VectorFont::neurocast().map_err(|error| error.to_string())?;
+        let artifact_id = artifact_ids
+            .iter()
+            .find(|id| id.0 == "artifact.arden_rifle")
+            .ok_or_else(|| "long-text artifact fixture is missing".to_owned())?;
+        verify_elongated_layout(&font, &localizer, artifact_id)?;
         Ok(Self {
             source,
             settings: ControlSettings::default(),
             input,
             inventory,
             screen,
-            font: VectorFont::neurocast().map_err(|error| error.to_string())?,
-            localizer: Localizer::from_json_catalog(include_str!("../content/locales/en.json"))
-                .map_err(|error| error.to_string())?,
+            font,
+            localizer,
             scene: Scene::new(
                 Color::rgba(0.0, 0.0, 0.0, 1.0),
                 Camera2 {
@@ -142,7 +228,6 @@ impl Harness {
             .screen
             .handle_input(&self.settings, &self.input.snapshot(), &mut self.inventory)
             .map_err(|error| error.to_string())?;
-        self.render()?;
         match self.source {
             Source::Keyboard => self.input.set_key(keyboard, false),
             Source::Gamepad(id) => self.input.set_gamepad_button(id, gamepad, false),
@@ -194,6 +279,7 @@ impl Harness {
                 "artifact {id} was not equipped through screen input"
             ));
         }
+        self.render()?;
         Ok(())
     }
 }
@@ -382,6 +468,7 @@ fn run_source(source: Source) -> Result<Signature, String> {
     harness.ensure_focus(ArsenalFocus::Operators)?;
     harness.tap(Action::Down)?;
     let rejection = harness.tap(Action::Confirm)?;
+    harness.render()?;
     let lock_message = harness
         .model()?
         .message
