@@ -21,7 +21,7 @@ use nomatod::settings::{EffectQuality, GameSettings, SettingsMenu};
 use syringa_p::audio::{StereoMixer, VoiceKind, VoiceSpec};
 use syringa_p::graphics::Color;
 use syringa_p::graphics::camera::{CameraParameters, GameCamera};
-use syringa_p::graphics::text::VectorFont;
+use syringa_p::graphics::text::{TextStyle, VectorFont};
 use syringa_p::graphics::vector::{Camera2, Scene, VectorPoint};
 use syringa_p::input::{GamepadButton, GamepadId, Input, Key};
 use syringa_p::particles::{ParticleBudget, ParticleSystem};
@@ -102,7 +102,23 @@ impl Harness {
             .add_catalog(Localization {
                 language: "ru".to_owned(),
                 plural_rule: PluralRule::Slavic,
-                entries: BTreeMap::new(),
+                entries: BTreeMap::from([
+                    (
+                        "ui.paused.return".to_owned(),
+                        "Вернуться к выбору оператора после продолжительной неудачной операции"
+                            .to_owned(),
+                    ),
+                    (
+                        "ui.main_menu.settings".to_owned(),
+                        "Настройки громкости, управления, качества эффектов и языка интерфейса"
+                            .to_owned(),
+                    ),
+                    (
+                        "ui.settings.capture".to_owned(),
+                        "Назначьте новую клавишу действию, затем проверьте отсутствие конфликтов"
+                            .to_owned(),
+                    ),
+                ]),
             })
             .map_err(|error| error.to_string())?;
         let languages = localizer.available_languages().map(str::to_owned).collect();
@@ -321,6 +337,29 @@ fn levels() -> Vec<Level> {
 
 fn run_inner(source: Source, root: &Path) -> Result<Signature, String> {
     let mut harness = Harness::new(source, root)?;
+    harness
+        .localizer
+        .set_language("ru")
+        .map_err(|error| error.to_string())?;
+    let localized = harness
+        .localizer
+        .text("ui.paused.return")
+        .map_err(|error| error.to_string())?;
+    let layout = harness.font.layout(
+        localized,
+        TextStyle {
+            font_size: 0.34,
+            max_width: Some(4.0),
+            ..TextStyle::default()
+        },
+    );
+    if layout.lines.len() < 2 || layout.lines.iter().any(|line| line.width > 4.0) {
+        return Err("elongated localization does not wrap within max_width".to_owned());
+    }
+    harness
+        .localizer
+        .set_language("en")
+        .map_err(|error| error.to_string())?;
     harness.render()?;
     harness.tap(Action::Down)?;
     harness.tap(Action::Confirm)?;
@@ -339,8 +378,11 @@ fn run_inner(source: Source, root: &Path) -> Result<Signature, String> {
     harness.tap(Action::Down)?;
     harness.tap(Action::Right)?;
     let settings = harness.settings();
-    if settings.preferences.music_volume != 0.7
-        || settings.preferences.sfx_volume != 1.0
+    let defaults = GameSettings::default().preferences;
+    let expected_music = ((defaults.music_volume * 10.0).round() - 1.0) / 10.0;
+    let expected_sfx = ((defaults.sfx_volume * 10.0).round() + 1.0) / 10.0;
+    if settings.preferences.music_volume != expected_music
+        || settings.preferences.sfx_volume != expected_sfx
         || settings.preferences.effect_quality != EffectQuality::Low
         || settings.preferences.effect_intensity != 0.9
         || settings.preferences.camera_shake
