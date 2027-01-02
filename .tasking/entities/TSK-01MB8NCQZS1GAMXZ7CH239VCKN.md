@@ -5,8 +5,9 @@ kind: task
 title: Вынести параметры поведения сущностей в ресурсы
 priority: 30
 parent: STO-01MB8NBS3GV92GKXPM3NSQBTRY
+result: 'Задача завершена через три подзадачи. aa439ba: inventory, Enemy behavior/AI serde schema, strict validation и old/new format tests. 5c4e23c: общий EnemyActor::from_resource, миграция всех 24 common/biome/boss resources и удаление Rust telegraph/spawn constants. Финальная проверка: grep-аудит чист для production, vertical-slice baseline/after идентичен (964 ticks), regression 33 сценария и 105 строк совпадают после исключения только недетерминированных performance lines. Доказательства и инвентаризация сохранены в DOC-01MBAE39HM5ATYE9XQS1W0KHZ5 и target/verification/enemy-behavior-regression-comparison.json. fmt, clippy -D warnings, полный workspace test --test-threads=1 зелёные.'
 created_at: 2027-01-01T13:00:28.5377165Z
-updated_at: 2027-01-02T06:32:51.0519512Z
+updated_at: 2027-01-02T06:33:06.3038799Z
 completed_at: 2027-01-02T06:32:51.0519512Z
 reopened_at: null
 deleted_at: null
