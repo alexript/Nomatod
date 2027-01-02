@@ -5,8 +5,10 @@ kind: subtask
 title: Провести визуальный аудит базовых снимков
 priority: 31
 parent: TSK-01MB8NVHF3GAS2Z37TVYFRC600
+depends_on:
+    - SUB-01MB9ZTS2Z2491SZF8V3SFCQZP
 created_at: 2027-01-02T01:22:18.8342218Z
-updated_at: 2027-01-02T01:22:18.8342218Z
+updated_at: 2027-01-02T01:22:26.8472593Z
 completed_at: null
 reopened_at: null
 deleted_at: null
