@@ -5,9 +5,10 @@ kind: subtask
 title: Инвентаризировать параметры и добавить behavior схему
 priority: 30
 parent: TSK-01MB8NCQZS1GAMXZ7CH239VCKN
+result: 'Инвентаризация сохранена в DOC-01MBAE39HM5ATYE9XQS1W0KHZ5: полные схемы weapons/artifacts/operators/enemy_behaviors и прежние Rust-only enemy/AI constants. Enemy получил behavior + behavior.ai с serde defaults для старого JSON; recover/range/damage не дублируются и остаются в attack. ContentBundle validation покрывает finite/ranges, FOV 0–360, positive timings и точные paths. Добавлены old-format/default и new-format roundtrip tests, а также field-path regression. Обновлены два Rust fixtures. Зелёные content tests, fmt, clippy -D warnings и полный cargo test --workspace --test-threads=1 (после устранения orphan nomatod.exe lock). Commit aa439ba.'
 created_at: 2027-01-02T05:18:06.4019167Z
-updated_at: 2027-01-02T05:18:06.4019167Z
-completed_at: null
+updated_at: 2027-01-02T05:44:03.9739368Z
+completed_at: 2027-01-02T05:44:03.9739368Z
 reopened_at: null
 deleted_at: null
 ---
