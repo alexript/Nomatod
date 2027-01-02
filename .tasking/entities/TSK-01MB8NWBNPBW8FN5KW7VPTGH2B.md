@@ -8,8 +8,9 @@ parent: STO-01MB8NTYDSYV6DBX1QMPA7ZSWZ
 depends_on:
     - TSK-01MB8NVC4E2MJFCXE10NK5E35E
     - TSK-01MB8NVHF3GAS2Z37TVYFRC600
+result: 'История разбита и обе части завершены. Resource browser/errors: wrapping полного field path и явный ellipsis, regression tests и новые PNG (f1dede3). Шесть panels/общие audio graphs: все кадры прочитаны, peak labels и legend overflow исправлены, window smoke расширен до 36 кадров/6 панелей (b7d29c6; предыдущий общий layout 62ea086). Все baseline-отклонения закрыты, реестр DOC-01MBA46W89AYT6JKPQPA8NSSNA обновлён статусами «проверено». Требуемые ui-snapshot/window/resource/scenario smoke, fmt, clippy -D warnings и полный workspace tests зелёные.'
 created_at: 2027-01-01T13:09:00.2144497Z
-updated_at: 2027-01-02T05:16:58.5288078Z
+updated_at: 2027-01-02T05:17:18.0604956Z
 completed_at: 2027-01-02T05:16:58.5288078Z
 reopened_at: null
 deleted_at: null
