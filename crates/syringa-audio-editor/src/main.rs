@@ -449,6 +449,7 @@ fn run_ui_snapshot_size(dir: &Path, width: u32, height: u32) -> Result<(), Strin
     for (index, (file_name, panel)) in plan.iter().enumerate() {
         app.state.panel = *panel;
         app.state.sequencer_focus = syringa_audio_editor::SequencerFocus::Params;
+        app.state.selected_row = 0;
         match index {
             0 => {
                 app.state.graph_view.page = OverviewGraphPage::Signal;
