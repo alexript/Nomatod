@@ -6,8 +6,8 @@ title: 01. Реестр текстовых экранов и базовые сн
 priority: 31
 parent: EPI-01MB8NSMWTX85XES0YB910K7P3
 created_at: 2027-01-01T13:07:42.3579472Z
-updated_at: 2027-01-01T13:07:42.3579472Z
-completed_at: null
+updated_at: 2027-01-02T02:16:03.2134252Z
+completed_at: 2027-01-02T02:16:03.2134252Z
 reopened_at: null
 deleted_at: null
 ---
