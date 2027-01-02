@@ -7,9 +7,10 @@ priority: 30
 parent: TSK-01MB8NCQZS1GAMXZ7CH239VCKN
 depends_on:
     - SUB-01MBADAV21HDTZZEB8QG55QMVJ
+result: 'EnemyActor::from_resource теперь собирает EnemyBehavior и AiParameters из Enemy: behavior.ai + attack.range/cooldown/damage. Common, biome1..5 и оба boss spawn используют общий constructor; прежние per-module constants и telegraph_ticks methods удалены. Все 24 enemy/boss JSON содержат прежние фактические patrol/gravity/fall и AI values, включая per-archetype telegraph. Новый runtime test проверяет AI/attack/movement mapping. Статический audit показывает оставшиеся literals только в defaults/tests/diagnostics. Зелёные 255 Nomatod lib tests, fmt, clippy -D warnings и полный workspace test --test-threads=1. Commit 5c4e23c.'
 created_at: 2027-01-02T05:18:06.4019167Z
-updated_at: 2027-01-02T05:18:06.4019167Z
-completed_at: null
+updated_at: 2027-01-02T06:14:06.2178065Z
+completed_at: 2027-01-02T06:14:06.2178065Z
 reopened_at: null
 deleted_at: null
 ---
